@@ -7,6 +7,7 @@ import ShareTestRunModal from '../components/ShareTestRunModal'
 import TestRunProgressCounts from '../components/TestRunProgressCounts'
 import SeverityBadge from '../components/SeverityBadge'
 import { scenarioAPI, testRunAPI } from '../services/api'
+import { useAuthStore } from '../store/authStore'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
 import toast from 'react-hot-toast'
 import {
@@ -55,6 +56,7 @@ const RESULTS = [
 export default function TestRunDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
   const [run, setRun] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState(null)
@@ -88,6 +90,8 @@ export default function TestRunDetailPage() {
   }, [load])
 
   const sealed = run?.status === 'CLOSED'
+  const isOwner = Boolean(run?.createdById && user?.id && run.createdById === user.id)
+  const canEdit = isOwner && !sealed
 
   const advanceToNextCase = (items, currentItemId) => {
     const flat = groupItemsByFeature(items || []).flatMap((g) => g.items)
@@ -129,7 +133,7 @@ export default function TestRunDetailPage() {
   }
 
   const requestStatus = (item, status) => {
-    if (sealed) return
+    if (!canEdit) return
     if (status === 'FAILED' || status === 'BLOCKED') {
       setNotesFor(item.id)
       setPendingStatus(status)
@@ -297,6 +301,12 @@ export default function TestRunDetailPage() {
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <Badge variant={sealed ? 'default' : 'primary'}>{run.status}</Badge>
+              {run.createdBy?.name || run.createdBy?.email ? (
+                <span className="text-xs text-ink-muted">
+                  by {run.createdBy?.name || run.createdBy?.email}
+                  {!isOwner ? ' · read-only' : ''}
+                </span>
+              ) : null}
               <TestRunProgressCounts
                 progress={p}
                 showNotRun
@@ -306,14 +316,16 @@ export default function TestRunDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <ExportFormatButton
-              format="primary"
-              icon={Share2}
-              onClick={() => setShareOpen(true)}
-              title="Share report link"
-            >
-              Share
-            </ExportFormatButton>
+            {isOwner && (
+              <ExportFormatButton
+                format="primary"
+                icon={Share2}
+                onClick={() => setShareOpen(true)}
+                title="Share report link"
+              >
+                Share
+              </ExportFormatButton>
+            )}
             <ExportFormatButton
               format="excel"
               icon={exporting === 'excel' ? Loader2 : FileSpreadsheet}
@@ -334,7 +346,7 @@ export default function TestRunDetailPage() {
             >
               PDF
             </ExportFormatButton>
-            {!sealed && (
+            {canEdit && (
               <ExportFormatButton
                 format="html"
                 icon={closing ? Loader2 : Lock}
@@ -486,7 +498,7 @@ export default function TestRunDetailPage() {
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-subtle mb-2">Result</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {!sealed &&
+                    {canEdit &&
                       RESULTS.map((r) => {
                         const Icon = r.icon
                         const on = activeItem.status === r.value
@@ -505,7 +517,7 @@ export default function TestRunDetailPage() {
                           </button>
                         )
                       })}
-                    {sealed && <Badge>{activeItem.status}</Badge>}
+                    {!canEdit && <Badge>{activeItem.status}</Badge>}
                   </div>
                   {notesFor === activeItem.id && (
                     <div className="mt-2 space-y-2">
@@ -551,7 +563,7 @@ export default function TestRunDetailPage() {
                     </p>
                     <button
                       type="button"
-                      disabled={busyId === activeItem.id || sealed}
+                      disabled={busyId === activeItem.id || !canEdit}
                       onClick={() => startChecklist(activeItem)}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 disabled:opacity-40"
                     >

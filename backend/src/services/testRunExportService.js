@@ -110,8 +110,8 @@ function severityColor(severity) {
   }
 }
 
-export async function buildTestRunExcel(userId, runId) {
-  const run = await getTestRun(userId, runId)
+export async function buildTestRunExcel(userId, runId, { role } = {}) {
+  const run = await getTestRun(userId, runId, { role })
   const issues = await listRelatedIssuesForRun(userId, run)
   const p = run.progress || {}
 
@@ -375,8 +375,8 @@ export function buildTestRunHtml(run, issues = []) {
 </html>`
 }
 
-export async function buildTestRunPdf(userId, runId) {
-  const run = await getTestRun(userId, runId)
+export async function buildTestRunPdf(userId, runId, { role } = {}) {
+  const run = await getTestRun(userId, runId, { role })
   const issues = await listRelatedIssuesForRun(userId, run)
   const html = buildTestRunHtml(run, issues)
   const buffer = await reportService.buildPdf(html)

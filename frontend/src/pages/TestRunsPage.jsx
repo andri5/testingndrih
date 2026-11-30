@@ -358,6 +358,7 @@ export default function TestRunsPage() {
                   <tr className="border-b border-surface-border text-left text-xs uppercase tracking-wider text-ink-subtle">
                     <th className="py-2 pr-3">Title</th>
                     <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3 hidden lg:table-cell">Owner</th>
                     <th className="py-2 pr-3 hidden sm:table-cell">Progress</th>
                     <th className="py-2 pr-3 hidden md:table-cell">Created</th>
                     <th className="py-2 text-right">Open</th>
@@ -371,6 +372,9 @@ export default function TestRunsPage() {
                         <Badge variant={run.status === 'OPEN' ? 'primary' : 'default'}>
                           {run.status}
                         </Badge>
+                      </td>
+                      <td className="py-3 pr-3 hidden lg:table-cell text-xs text-ink-muted">
+                        {run.createdBy?.name || run.createdBy?.email || '—'}
                       </td>
                       <td className="py-3 pr-3 hidden sm:table-cell min-w-[140px]">
                         <div className="flex items-center gap-2">

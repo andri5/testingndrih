@@ -16,6 +16,7 @@ export async function listHandler(req, res, next) {
       status: req.query.status,
       limit: req.query.limit,
       offset: req.query.offset,
+      role: req.user.role,
     })
     res.json({ success: true, ...data })
   } catch (error) {
@@ -25,7 +26,9 @@ export async function listHandler(req, res, next) {
 
 export async function getHandler(req, res, next) {
   try {
-    const run = await testRunService.getTestRun(req.user.id, req.params.id)
+    const run = await testRunService.getTestRun(req.user.id, req.params.id, {
+      role: req.user.role,
+    })
     const issues = await testRunService.listRelatedIssuesForRun(req.user.id, run)
     res.json({ success: true, run: { ...run, issues } })
   } catch (error) {
@@ -99,10 +102,12 @@ export async function startManualHandler(req, res, next) {
 export async function exportHandler(req, res, next) {
   try {
     const format = String(req.query.format || 'pdf').toLowerCase()
+    const access = { role: req.user.role }
     if (format === 'excel' || format === 'xlsx') {
       const { buffer, filename } = await testRunExportService.buildTestRunExcel(
         req.user.id,
-        req.params.id
+        req.params.id,
+        access
       )
       res.setHeader(
         'Content-Type',
@@ -115,7 +120,8 @@ export async function exportHandler(req, res, next) {
     if (format === 'pdf') {
       const { buffer, filename } = await testRunExportService.buildTestRunPdf(
         req.user.id,
-        req.params.id
+        req.params.id,
+        access
       )
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)

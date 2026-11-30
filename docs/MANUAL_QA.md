@@ -137,7 +137,7 @@ API: `POST/GET/DELETE /api/test-runs/:id/share(s)`, `GET /api/test-runs/:id/expo
 | **ADMIN** | All + Settings admin |
 | **LEAD** | All testing (Main + Tools) |
 | **USER (Tester)** | Dashboard, Scenarios, Test Runs, Execution, Environments, Reports, Analytics, Bugs |
-| **VIEWER** | Dashboard, Scenarios, Test Runs, Reports, Analytics, Bugs (no Execution / Tools) |
+| **VIEWER** | Dashboard, Scenarios, Test Runs, Reports, Analytics, Bugs (no Execution / Tools). **Test Runs are team-readable** (can open everyone's runs read-only; Pass/Fail/Close/Share only for the owner). |
 
 Presets live in `backend/src/constants/roles.js` and `frontend/src/constants/roles.js`. Admins can still customize per user in Admin → Users / Menus.
 

@@ -47,19 +47,38 @@ const itemInclude = {
   assignee: { select: { id: true, name: true, email: true } },
 }
 
+/** ADMIN / LEAD / VIEWER can read all team test runs (VIEWER remains write-blocked via owner checks). */
+function canReadTeamRuns(role) {
+  return role === 'ADMIN' || role === 'LEAD' || role === 'VIEWER'
+}
+
+const runDetailInclude = {
+  createdBy: { select: { id: true, name: true, email: true } },
+  items: {
+    orderBy: { sortOrder: 'asc' },
+    include: itemInclude,
+  },
+}
+
 async function getOwnedRun(userId, runId) {
   const run = await prisma.testRun.findFirst({
     where: { id: runId, createdById: userId },
-    include: {
-      createdBy: { select: { id: true, name: true, email: true } },
-      items: {
-        orderBy: { sortOrder: 'asc' },
-        include: itemInclude,
-      },
-    },
+    include: runDetailInclude,
   })
   if (!run) throw httpError('Test run not found', 404)
   return run
+}
+
+async function getAccessibleRun(userId, runId, role) {
+  if (canReadTeamRuns(role)) {
+    const run = await prisma.testRun.findFirst({
+      where: { id: runId },
+      include: runDetailInclude,
+    })
+    if (!run) throw httpError('Test run not found', 404)
+    return run
+  }
+  return getOwnedRun(userId, runId)
 }
 
 function withProgress(run) {
@@ -115,8 +134,8 @@ export async function createTestRun(userId, data = {}) {
   return withProgress(run)
 }
 
-export async function listTestRuns(userId, { status, limit = 20, offset = 0 } = {}) {
-  const where = { createdById: userId }
+export async function listTestRuns(userId, { status, limit = 20, offset = 0, role } = {}) {
+  const where = canReadTeamRuns(role) ? {} : { createdById: userId }
   if (status === 'OPEN' || status === 'CLOSED') where.status = status
 
   const take = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100)
@@ -146,12 +165,13 @@ export async function listTestRuns(userId, { status, limit = 20, offset = 0 } = 
   return { runs, total, limit: take, offset: skip }
 }
 
-export async function getTestRun(userId, runId) {
-  return withProgress(await getOwnedRun(userId, runId))
+export async function getTestRun(userId, runId, { role } = {}) {
+  return withProgress(await getAccessibleRun(userId, runId, role))
 }
 
 /**
  * Bugs/issues linked to cases (or checklist executions) in this test run.
+ * Scoped to the run owner's bugs so VIEWER/LEAD still see the author's reports.
  */
 export async function listRelatedIssuesForRun(userId, run) {
   const items = run?.items || []
@@ -166,9 +186,10 @@ export async function listRelatedIssuesForRun(userId, run) {
   if (scenarioIds.length) or.push({ scenarioId: { in: scenarioIds } })
   if (executionIds.length) or.push({ executionId: { in: executionIds } })
 
+  const ownerId = run.createdById || userId
   const issues = await prisma.issue.findMany({
     where: {
-      userId,
+      userId: ownerId,
       OR: or,
     },
     include: {
