@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { Card, Badge, Spinner, Alert, Button } from '../components/ui'
 import ExportFormatButton from '../components/ExportFormatButton'
+import TestRunProgressCounts from '../components/TestRunProgressCounts'
 import { testRunAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { ListChecks, Plus, Loader2, RefreshCw, Folder, X } from 'lucide-react'
@@ -383,9 +384,8 @@ export default function TestRunsPage() {
                             {run.progress?.done || 0}/{run.progress?.total || 0}
                           </span>
                         </div>
-                        <p className="text-[10px] text-ink-subtle mt-0.5">
-                          {run.progress?.passed || 0}P · {run.progress?.failed || 0}F ·{' '}
-                          {run.progress?.blocked || 0}B · {run.progress?.skipped || 0}S
+                        <p className="text-[10px] mt-0.5">
+                          <TestRunProgressCounts progress={run.progress} />
                         </p>
                       </td>
                       <td className="py-3 pr-3 hidden md:table-cell text-ink-muted text-xs">

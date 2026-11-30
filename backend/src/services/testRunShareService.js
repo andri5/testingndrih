@@ -4,7 +4,7 @@
  */
 import crypto from 'crypto'
 import { prisma } from '../lib/prisma.js'
-import { getTestRun } from './testRunService.js'
+import { getTestRun, listRelatedIssuesForRun } from './testRunService.js'
 
 const TOKEN_PREFIX = 'tsntrun_'
 const DEFAULT_EXPIRES_DAYS = 30
@@ -37,7 +37,7 @@ function serializeShareMeta(row) {
   }
 }
 
-function toPublicRunDto(run) {
+function toPublicRunDto(run, issues = []) {
   return {
     id: run.id,
     title: run.title,
@@ -69,6 +69,28 @@ function toPublicRunDto(run) {
       assignee: item.assignee
         ? { name: item.assignee.name || null, email: item.assignee.email || null }
         : null,
+    })),
+    issues: (issues || []).map((issue) => ({
+      id: issue.id,
+      title: issue.title,
+      description: issue.description || null,
+      status: issue.status,
+      severity: issue.severity,
+      source: issue.source || 'AUTO',
+      stepNumber: issue.stepNumber ?? null,
+      createdAt: issue.createdAt,
+      scenario: issue.scenario
+        ? {
+            name: issue.scenario.name,
+            scenarioCode: issue.scenario.scenarioCode || null,
+          }
+        : null,
+      attachments: (issue.attachments || []).map((a) => ({
+        id: a.id,
+        originalName: a.originalName,
+        mimeType: a.mimeType,
+        url: a.url,
+      })),
     })),
   }
 }
@@ -158,6 +180,7 @@ export async function resolvePublicTestRunShare(rawToken) {
   }
 
   const run = await getTestRun(share.createdByUserId, share.testRunId)
+  const issues = await listRelatedIssuesForRun(share.createdByUserId, run)
 
   await prisma.testRunShareLink
     .update({
@@ -171,6 +194,6 @@ export async function resolvePublicTestRunShare(rawToken) {
       id: share.id,
       expiresAt: share.expiresAt?.toISOString?.() || share.expiresAt || null,
     },
-    run: toPublicRunDto(run),
+    run: toPublicRunDto(run, issues),
   }
 }

@@ -128,7 +128,7 @@ testingndrih/
 | **Auth** | Login, Register, ForgotPassword, ResetPassword |
 | **Core** | Dashboard, Scenarios, ScenarioDetail (dual recording overviews), Execution, Reports, Analytics, Settings |
 | **Admin tools** | SmokeTestPage, StressTestPage, SecurityTest, ApiTesting, VisualRegression, Environments, Chains, ChainBuilder, ChainExecutor, Scheduler, Parallel, BrowserMatrix |
-| **Share** | SharedRunPage (`/share/runs/:token`) |
+| **Share** | SharedRunPage (`/share/runs/:token`), SharedBugPage (`/share/bugs/:token`), SharedTestRunPage (`/share/test-runs/:token`) |
 | **System** | Maintenance, SessionExpired, Forbidden, ServerError, NotFound |
 | **Help** | SmokeTestHelp, StressTestHelp, SecurityTestHelp |
 
@@ -212,7 +212,8 @@ flowchart TB
 
 - Concurrent-run quota: `MAX_CONCURRENT_RUNS_PER_USER` (default 2)
 - Mask FILL password-like values in error payloads (`secretRedaction.js`)
-- **Shareable run links (done):** `ExecutionShareLink` + `GET /api/public/shared-runs/:token` + SPA `/share/runs/:token`; redacted DTO (no step values / scenario URL). Owner creates/revokes from Execution page or Scenario Detail. Screenshot/video files remain on public static mounts (obscurity) for v1.
+- **Shareable execution run links (done):** `ExecutionShareLink` + `GET /api/public/shared-runs/:token` + SPA `/share/runs/:token`; redacted DTO (no step values / scenario URL). Owner creates/revokes from Execution page or Scenario Detail. Screenshot/video files remain on public static mounts (obscurity) for v1.
+- **Shareable Test Run reports (done):** `TestRunShareLink` + `GET /api/public/shared-test-runs/:token` + SPA `/share/test-runs/:token`. Works for **OPEN** (in progress) and **CLOSED** runs. Owner creates/revokes from Test Run detail (**Share**). PDF/Excel via `GET /api/test-runs/:id/export?format=pdf|excel`.
 - Still planned: full flaky productization, deeper media ACL
 
 ---

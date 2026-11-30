@@ -320,6 +320,18 @@ export const reportService = {
         margin: { top: '20mm', bottom: '20mm', left: '15mm', right: '15mm' }
       })
       return pdfBuffer
+    } catch (err) {
+      const msg = String(err?.message || err)
+      if (/Executable doesn't exist|playwright install/i.test(msg)) {
+        const friendly = Object.assign(
+          new Error(
+            'PDF export needs Playwright Chromium. Run: npx playwright install chromium'
+          ),
+          { status: 503 }
+        )
+        throw friendly
+      }
+      throw err
     } finally {
       if (browser) await browser.close()
     }

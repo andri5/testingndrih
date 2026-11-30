@@ -85,6 +85,11 @@ const content = {
             title: 'Set results',
             desc: 'Pass / Fail / Blocked / Skip per case — panel auto-continues to the next case. Use Checklist for step-level Manual Run. Close / Seal when done.',
           },
+          {
+            num: 3,
+            title: 'Share & download',
+            desc: 'On the run detail: Share (public link, works while OPEN), Excel, or PDF — includes related bugs for cases in the run. Progress shows full colored labels: Passed / Failed / Blocked / Skipped.',
+          },
         ],
       },
       {

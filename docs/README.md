@@ -19,7 +19,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 | [API_ENDPOINTS.md](./API_ENDPOINTS.md) | REST API reference |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Dev → approve → deploy `.my.id` + Test Repository UI map |
 | [RUN_INTERNAL.md](./RUN_INTERNAL.md) | Public cloud vs internal staging Run (local / agent) |
-| [MANUAL_QA.md](./MANUAL_QA.md) | Feature folders, Expected result images, Manual Run, Test Runs (Fase A–C) |
+| [MANUAL_QA.md](./MANUAL_QA.md) | Feature folders, Expected result images, Manual Run, Test Runs (share / PDF / Excel, progress labels) |
 | [../README.md](../README.md) | Main readme (quick start, features) |
 
 ---
@@ -74,7 +74,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 
 - **Feature folders** — 1 folder = 1 fitur; 1 case = 1 flow (Test Repository sidebar)
 - **Manual QA** — Manual checklist (Pass/Fail/Blocked/Skipped), case Details with Expected result + images, Attachments, Runs/History
-- **Test Runs** — multi-case cycles grouped by feature folder; Select fitur; PIC; Close/Seal
+- **Test Runs** — multi-case cycles grouped by feature folder; Select fitur; PIC; auto-advance after result; Close/Seal; **Share** link + **PDF/Excel** export (OPEN or CLOSED); progress counts in full colored labels (Passed / Failed / Blocked / Skipped)
 - **Record & playback** — client-direct / proxy recording, step editor, Playwright execution engine
 - **Test chains** — multi-scenario workflows
 - **Admin tools** — sidebar wrench menu: smoke, stress, security, API testing, visual regression, scheduler, parallel, browser matrix

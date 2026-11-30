@@ -2,7 +2,7 @@
  * Test Run report export — Excel (.xlsx) and PDF (via HTML → Chromium).
  */
 import ExcelJS from 'exceljs'
-import { getTestRun } from './testRunService.js'
+import { getTestRun, listRelatedIssuesForRun } from './testRunService.js'
 import { reportService } from './reportService.js'
 
 function escapeHtml(value) {
@@ -48,7 +48,7 @@ function statusColor(status) {
     case 'FAILED':
       return '#DC2626'
     case 'BLOCKED':
-      return '#D97706'
+      return '#B45309'
     case 'SKIPPED':
       return '#64748B'
     default:
@@ -56,8 +56,63 @@ function statusColor(status) {
   }
 }
 
+/** Human-readable result label — never P/F/B/S abbreviations */
+function statusLabel(status) {
+  switch (String(status || '').toUpperCase()) {
+    case 'PASSED':
+      return 'Passed'
+    case 'FAILED':
+      return 'Failed'
+    case 'BLOCKED':
+      return 'Blocked'
+    case 'SKIPPED':
+      return 'Skipped'
+    case 'NOT_RUN':
+      return 'Not run'
+    default:
+      return status || 'Not run'
+  }
+}
+
+function issueStatusLabel(status) {
+  switch (String(status || '').toUpperCase()) {
+    case 'OPEN':
+      return 'Open'
+    case 'IN_PROGRESS':
+      return 'In progress'
+    case 'CLOSED':
+      return 'Closed'
+    default:
+      return status || 'Open'
+  }
+}
+
+function severityLabel(severity) {
+  const s = String(severity || 'MEDIUM').toUpperCase()
+  if (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].includes(s)) {
+    return s.charAt(0) + s.slice(1).toLowerCase()
+  }
+  return s
+}
+
+function severityColor(severity) {
+  switch (String(severity || '').toUpperCase()) {
+    case 'CRITICAL':
+      return '#B91C1C'
+    case 'HIGH':
+      return '#DC2626'
+    case 'MEDIUM':
+      return '#D97706'
+    case 'LOW':
+      return '#2563EB'
+    default:
+      return '#64748B'
+  }
+}
+
 export async function buildTestRunExcel(userId, runId) {
   const run = await getTestRun(userId, runId)
+  const issues = await listRelatedIssuesForRun(userId, run)
   const p = run.progress || {}
 
   const workbook = new ExcelJS.Workbook()
@@ -85,6 +140,7 @@ export async function buildTestRunExcel(userId, runId) {
     { field: 'Skipped', value: p.skipped ?? 0 },
     { field: 'Not run', value: p.notRun ?? 0 },
     { field: 'Progress %', value: p.percentComplete ?? 0 },
+    { field: 'Related bugs', value: issues.length },
   ])
 
   const cases = workbook.addWorksheet('Cases', {
@@ -121,10 +177,58 @@ export async function buildTestRunExcel(userId, runId) {
         priority: item.scenario?.priority || '',
         type: item.scenario?.caseType || '',
         pic: item.assignee?.name || item.assignee?.email || '',
-        result: item.status,
+        result: statusLabel(item.status),
         notes: item.notes || '',
       })
     }
+  }
+
+  const bugs = workbook.addWorksheet('Bugs', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  })
+  bugs.columns = [
+    { header: '#', key: 'num', width: 6 },
+    { header: 'Title', key: 'title', width: 40 },
+    { header: 'Severity', key: 'severity', width: 12 },
+    { header: 'Status', key: 'status', width: 14 },
+    { header: 'Source', key: 'source', width: 10 },
+    { header: 'Test case', key: 'caseName', width: 36 },
+    { header: 'Step', key: 'step', width: 8 },
+    { header: 'Description', key: 'description', width: 48 },
+    { header: 'Created', key: 'created', width: 22 },
+  ]
+  bugs.getRow(1).font = { bold: true }
+  bugs.getRow(1).fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FFE2E8F0' },
+  }
+  if (issues.length === 0) {
+    bugs.addRow({
+      num: '',
+      title: 'No related bugs for cases in this run',
+      severity: '',
+      status: '',
+      source: '',
+      caseName: '',
+      step: '',
+      description: '',
+      created: '',
+    })
+  } else {
+    issues.forEach((issue, idx) => {
+      bugs.addRow({
+        num: idx + 1,
+        title: issue.title,
+        severity: severityLabel(issue.severity),
+        status: issueStatusLabel(issue.status),
+        source: issue.source || 'AUTO',
+        caseName: issue.scenario?.name || '',
+        step: issue.stepNumber ?? '',
+        description: issue.description || '',
+        created: formatWhen(issue.createdAt),
+      })
+    })
   }
 
   return {
@@ -134,10 +238,11 @@ export async function buildTestRunExcel(userId, runId) {
   }
 }
 
-export function buildTestRunHtml(run) {
+export function buildTestRunHtml(run, issues = []) {
   const p = run.progress || {}
   const groups = groupByFolder(run.items || [])
   const pct = p.percentComplete ?? 0
+  const bugList = issues || []
 
   const rowsHtml = groups
     .map((group) => {
@@ -145,6 +250,7 @@ export function buildTestRunHtml(run) {
       const body = group.items
         .map((item, idx) => {
           const color = statusColor(item.status)
+          const label = statusLabel(item.status)
           return `<tr>
             <td class="num">${idx + 1}</td>
             <td>
@@ -152,7 +258,7 @@ export function buildTestRunHtml(run) {
               <div class="meta">${escapeHtml(item.scenario?.priority || '')} · ${escapeHtml(item.scenario?.caseType || '')}</div>
             </td>
             <td>${escapeHtml(item.assignee?.name || item.assignee?.email || '—')}</td>
-            <td><span class="badge" style="color:${color};border-color:${color}33;background:${color}14">${escapeHtml(item.status)}</span></td>
+            <td><span class="badge" style="color:${color};border-color:${color}33;background:${color}14">${escapeHtml(label)}</span></td>
             <td class="notes">${escapeHtml(item.notes || '')}</td>
           </tr>`
         })
@@ -160,6 +266,9 @@ export function buildTestRunHtml(run) {
       return header + body
     })
     .join('')
+
+  const statChip = (count, label, color) =>
+    `<span class="stat" style="color:${color};border-color:${color}33;background:${color}14">${count} ${escapeHtml(label)}</span>`
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -170,7 +279,9 @@ export function buildTestRunHtml(run) {
   body{font-family:Segoe UI,system-ui,sans-serif;color:#0f172a;margin:0;padding:24px;background:#fff}
   h1{font-size:22px;margin:0 0 4px}
   .sub{color:#64748b;font-size:12px;margin:0 0 16px}
-  .stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-size:12px;color:#475569}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;font-size:12px}
+  .stat{display:inline-block;font-weight:700;font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid}
+  .pct{font-weight:600;color:#475569;margin-left:4px}
   .bar{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:20px}
   .bar>i{display:block;height:100%;background:#0d9488;width:${pct}%}
   table{width:100%;border-collapse:collapse;font-size:12px}
@@ -182,6 +293,9 @@ export function buildTestRunHtml(run) {
   .meta{color:#94a3b8;font-size:10px;margin-top:2px}
   .notes{color:#64748b;max-width:180px}
   .badge{display:inline-block;font-weight:700;font-size:10px;padding:2px 8px;border-radius:999px;border:1px solid}
+  .section{margin-top:28px}
+  .section h2{font-size:14px;margin:0 0 10px;color:#0f172a}
+  .bug-empty{font-size:12px;color:#64748b;padding:8px 0}
   .foot{margin-top:20px;font-size:10px;color:#94a3b8}
 </style>
 </head>
@@ -189,12 +303,13 @@ export function buildTestRunHtml(run) {
   <h1>${escapeHtml(run.title)}</h1>
   <p class="sub">Test Run report · ${escapeHtml(run.status)} · Generated ${escapeHtml(formatWhen(new Date()))}</p>
   <div class="stats">
-    <span>${p.passed || 0}P</span>
-    <span>${p.failed || 0}F</span>
-    <span>${p.blocked || 0}B</span>
-    <span>${p.skipped || 0}S</span>
-    <span>${p.notRun || 0} not run</span>
-    <span>${pct}%</span>
+    ${statChip(p.passed || 0, 'Passed', '#059669')}
+    ${statChip(p.failed || 0, 'Failed', '#DC2626')}
+    ${statChip(p.blocked || 0, 'Blocked', '#B45309')}
+    ${statChip(p.skipped || 0, 'Skipped', '#64748B')}
+    ${statChip(p.notRun || 0, 'Not run', '#94A3B8')}
+    ${statChip(bugList.length, 'Bugs', '#BE123C')}
+    <span class="pct">${pct}%</span>
   </div>
   <div class="bar"><i></i></div>
   <table>
@@ -211,6 +326,50 @@ export function buildTestRunHtml(run) {
       ${rowsHtml || '<tr><td colspan="5">Belum ada case</td></tr>'}
     </tbody>
   </table>
+  <div class="section">
+    <h2>Related bugs (${bugList.length})</h2>
+    ${
+      bugList.length === 0
+        ? '<p class="bug-empty">Tidak ada bug terkait case di run ini.</p>'
+        : `<table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Bug</th>
+          <th>Severity</th>
+          <th>Status</th>
+          <th>Test case</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${bugList
+          .map((issue, idx) => {
+            const sev = severityColor(issue.severity)
+            return `<tr>
+            <td class="num">${idx + 1}</td>
+            <td>
+              <div class="name">${escapeHtml(issue.title)}</div>
+              <div class="meta">${escapeHtml(issue.source || 'AUTO')}${
+                issue.stepNumber != null ? ` · step ${issue.stepNumber}` : ''
+              }</div>
+              ${
+                issue.description
+                  ? `<div class="notes">${escapeHtml(issue.description)}</div>`
+                  : ''
+              }
+            </td>
+            <td><span class="badge" style="color:${sev};border-color:${sev}33;background:${sev}14">${escapeHtml(
+              severityLabel(issue.severity)
+            )}</span></td>
+            <td>${escapeHtml(issueStatusLabel(issue.status))}</td>
+            <td>${escapeHtml(issue.scenario?.name || '—')}</td>
+          </tr>`
+          })
+          .join('')}
+      </tbody>
+    </table>`
+    }
+  </div>
   <p class="foot">Test Sambil Ngopi · ${escapeHtml(run.createdBy?.name || run.createdBy?.email || '')}</p>
 </body>
 </html>`
@@ -218,7 +377,8 @@ export function buildTestRunHtml(run) {
 
 export async function buildTestRunPdf(userId, runId) {
   const run = await getTestRun(userId, runId)
-  const html = buildTestRunHtml(run)
+  const issues = await listRelatedIssuesForRun(userId, run)
+  const html = buildTestRunHtml(run, issues)
   const buffer = await reportService.buildPdf(html)
   return {
     buffer,

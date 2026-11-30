@@ -79,10 +79,22 @@
 | POST | `/` | Buat run (`title`, `scenarioIds[]`) |
 | GET | `/:id` | Detail + items + progress |
 | POST | `/:id/close` | Close / seal |
+| GET | `/:id/export?format=pdf\|excel` | Download report PDF atau Excel (OPEN / CLOSED) |
+| POST | `/:id/share` | Buat share link publik (`expiresInDays`) |
+| GET | `/:id/shares` | List share links milik owner |
+| DELETE | `/:id/shares/:shareId` | Revoke share link |
 | POST | `/:id/items` | Tambah cases |
 | PATCH | `/:id/items/:itemId` | Set status / notes / assignee |
 | DELETE | `/:id/items/:itemId` | Hapus case dari run |
 | POST | `/:id/items/:itemId/start-manual` | Mulai checklist Manual untuk item |
+
+### Public Test Run share — `/api/public`
+
+| Method | Path | Deskripsi |
+|--------|------|-----------|
+| GET | `/shared-test-runs/:token` | Baca report Test Run (tanpa login); token prefix `tsntrun_` |
+
+SPA page: `/share/test-runs/:token`.
 
 ---
 

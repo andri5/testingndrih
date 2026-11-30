@@ -90,9 +90,37 @@ Repository list shows **Last result** (Passed / Failed / Running + %).
 1. **Test Runs → Create Run** — cases appear **grouped by feature folder** (1 folder = 1 fitur)
 2. Filter by fitur, or **Select fitur** to pick all cases in that folder (or mix several fitur)
 3. Open run → cases listed under each feature header → Pass/Fail/Blocked/Skip (or **Checklist**)
-4. **Close / Seal** when the cycle is done
+4. After Pass/Fail/Blocked/Skip, the panel **auto-advances** to the next case
+5. **Close / Seal** when the cycle is done (results locked)
 
 Tip: name the run after the features, e.g. `Sprint 12 · Login + Checkout`.
+
+### Progress on the list & detail
+
+Progress counts are shown in full words and colored:
+
+| Label | Meaning | Color |
+|-------|---------|--------|
+| **Passed** | Case marked Pass | Green |
+| **Failed** | Case marked Fail | Red |
+| **Blocked** | Case marked Blocked | Amber |
+| **Skipped** | Case marked Skip | Slate / muted |
+
+Detail / share pages also show **not run** and **%** complete.
+
+### Share & download report (OPEN or CLOSED)
+
+From the Test Run **detail** header (works while the run is still **OPEN** and after **CLOSED**):
+
+| Action | What it does |
+|--------|----------------|
+| **Share** | Creates a public read-only link (`/share/test-runs/:token`) — no login; progress + case results by feature folder + **related bugs**. Create / copy / revoke from the share modal. |
+| **Excel** | Downloads `.xlsx` (Summary + Cases + **Bugs** sheets) |
+| **PDF** | Downloads a printable PDF report (cases + **Related bugs** section) |
+
+Related bugs = issues linked to any case (scenario) or checklist execution in the run. Shown on the detail page, share page, PDF, and Excel.
+
+API: `POST/GET/DELETE /api/test-runs/:id/share(s)`, `GET /api/test-runs/:id/export?format=pdf|excel`, public `GET /api/public/shared-test-runs/:token`.
 
 ### Bulk on Scenarios
 

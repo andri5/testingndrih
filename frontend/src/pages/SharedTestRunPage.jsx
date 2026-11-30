@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Clock, Folder, ClipboardList } from 'lucide-react'
+import { Clock, Folder, ClipboardList, Bug } from 'lucide-react'
+import TestRunProgressCounts from '../components/TestRunProgressCounts'
+import SeverityBadge from '../components/SeverityBadge'
 
 const API_BASE = '/api'
 
@@ -22,18 +24,33 @@ function groupItemsByFeature(items = []) {
   return groups
 }
 
-function resultClass(status) {
+function resultStyle(status) {
   switch (status) {
     case 'PASSED':
-      return 'text-emerald-700'
+      return {
+        label: 'Passed',
+        className: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      }
     case 'FAILED':
-      return 'text-red-700'
+      return {
+        label: 'Failed',
+        className: 'text-red-700 bg-red-50 border-red-200',
+      }
     case 'BLOCKED':
-      return 'text-amber-800'
+      return {
+        label: 'Blocked',
+        className: 'text-amber-800 bg-amber-50 border-amber-200',
+      }
     case 'SKIPPED':
-      return 'text-ink-muted'
+      return {
+        label: 'Skipped',
+        className: 'text-slate-600 bg-slate-50 border-slate-200',
+      }
     default:
-      return 'text-ink-subtle'
+      return {
+        label: 'Not run',
+        className: 'text-ink-subtle bg-surface-muted border-surface-border',
+      }
   }
 }
 
@@ -115,10 +132,7 @@ export default function SharedTestRunPage() {
               <h1 className="text-xl font-bold text-ink">{run.title}</h1>
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-ink-muted">
                 <span className="font-semibold text-ink">{run.status}</span>
-                <span>
-                  {p.passed || 0}P · {p.failed || 0}F · {p.blocked || 0}B · {p.skipped || 0}S ·{' '}
-                  {p.notRun || 0} not run · {p.percentComplete || 0}%
-                </span>
+                <TestRunProgressCounts progress={p} showNotRun showPercent />
                 {shareMeta?.expiresAt && (
                   <span className="inline-flex items-center gap-1 text-ink-subtle">
                     <Clock size={12} />
@@ -159,7 +173,9 @@ export default function SharedTestRunPage() {
                             </div>
                           </td>
                         </tr>
-                        {group.items.map((item, idx) => (
+                        {group.items.map((item, idx) => {
+                          const result = resultStyle(item.status)
+                          return (
                           <tr key={item.id} className="border-b border-surface-border/70 align-top">
                             <td className="py-3 px-3 text-ink-subtle">{idx + 1}</td>
                             <td className="py-3 px-3">
@@ -176,16 +192,96 @@ export default function SharedTestRunPage() {
                             <td className="py-3 px-3 hidden sm:table-cell text-ink-muted text-xs">
                               {item.assignee?.name || item.assignee?.email || '—'}
                             </td>
-                            <td className={`py-3 px-3 text-xs font-semibold ${resultClass(item.status)}`}>
-                              · {item.status}
+                            <td className="py-3 px-3">
+                              <span
+                                className={`inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full border ${result.className}`}
+                              >
+                                {result.label}
+                              </span>
                             </td>
                           </tr>
-                        ))}
+                          )
+                        })}
                       </Fragment>
                     ))}
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            <div className="linear-card p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand flex items-center gap-1.5 mb-3">
+                <Bug size={14} /> Related bugs ({(run.issues || []).length})
+              </p>
+              {(run.issues || []).length === 0 ? (
+                <p className="text-sm text-ink-muted">Tidak ada bug terkait case di run ini.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {(run.issues || []).map((issue) => (
+                    <li
+                      key={issue.id}
+                      className="rounded-lg border border-surface-border bg-surface-muted/40 px-3 py-2.5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-ink text-sm">{issue.title}</p>
+                          {issue.scenario?.name && (
+                            <p className="text-xs text-ink-subtle mt-0.5">
+                              Case: {issue.scenario.name}
+                              {issue.stepNumber != null ? ` · step ${issue.stepNumber}` : ''}
+                            </p>
+                          )}
+                          {issue.description && (
+                            <p className="text-xs text-ink-muted mt-1 whitespace-pre-wrap">
+                              {issue.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 shrink-0">
+                          <SeverityBadge severity={issue.severity} />
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded border bg-surface text-ink-muted border-surface-border">
+                            {String(issue.status || '').replace('_', ' ')}
+                          </span>
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded border bg-surface text-ink-muted border-surface-border">
+                            {issue.source || 'AUTO'}
+                          </span>
+                        </div>
+                      </div>
+                      {(issue.attachments || []).length > 0 && (
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          {issue.attachments.map((a) =>
+                            String(a.mimeType || '').startsWith('image/') ? (
+                              <a
+                                key={a.id}
+                                href={a.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block"
+                              >
+                                <img
+                                  src={a.url}
+                                  alt={a.originalName || 'attachment'}
+                                  className="h-16 w-auto rounded border border-surface-border object-cover"
+                                />
+                              </a>
+                            ) : (
+                              <a
+                                key={a.id}
+                                href={a.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs text-brand hover:underline"
+                              >
+                                {a.originalName || 'Attachment'}
+                              </a>
+                            )
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )}

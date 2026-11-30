@@ -339,6 +339,7 @@ export const testRunAPI = {
       params: { format },
       responseType: 'blob',
       timeout: 120000,
+      skipGlobalErrorRedirect: true,
     }),
   createShare: (id, data = {}) => apiClient.post(`/test-runs/${id}/share`, data),
   listShares: (id) => apiClient.get(`/test-runs/${id}/shares`),

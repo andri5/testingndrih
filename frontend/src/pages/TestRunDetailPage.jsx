@@ -4,6 +4,8 @@ import Layout from '../components/Layout'
 import { Card, Badge, Spinner, Alert, Button } from '../components/ui'
 import ExportFormatButton from '../components/ExportFormatButton'
 import ShareTestRunModal from '../components/ShareTestRunModal'
+import TestRunProgressCounts from '../components/TestRunProgressCounts'
+import SeverityBadge from '../components/SeverityBadge'
 import { scenarioAPI, testRunAPI } from '../services/api'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
 import toast from 'react-hot-toast'
@@ -21,6 +23,7 @@ import {
   Share2,
   FileSpreadsheet,
   FileText,
+  Bug,
 } from 'lucide-react'
 
 function groupItemsByFeature(items = []) {
@@ -294,10 +297,12 @@ export default function TestRunDetailPage() {
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <Badge variant={sealed ? 'default' : 'primary'}>{run.status}</Badge>
-              <span className="text-xs text-ink-muted">
-                {p.passed || 0}P · {p.failed || 0}F · {p.blocked || 0}B · {p.skipped || 0}S ·{' '}
-                {p.notRun || 0} not run · {p.percentComplete || 0}%
-              </span>
+              <TestRunProgressCounts
+                progress={p}
+                showNotRun
+                showPercent
+                className="text-xs"
+              />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -604,6 +609,54 @@ export default function TestRunDetailPage() {
           </>
         )}
         </div>
+
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-subtle inline-flex items-center gap-1.5">
+              <Bug size={14} className="text-brand" />
+              Related bugs ({(run.issues || []).length})
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/issues')}
+              className="text-xs font-semibold text-brand hover:underline"
+            >
+              Open Bugs →
+            </button>
+          </div>
+          {(run.issues || []).length === 0 ? (
+            <p className="text-sm text-ink-muted">
+              Belum ada bug terkait case di run ini. Bug dari Fail/Blocked atau menu Bugs akan muncul di sini, Share, PDF, dan Excel.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {(run.issues || []).map((issue) => (
+                <li
+                  key={issue.id}
+                  className="rounded-lg border border-surface-border bg-surface-muted/40 px-3 py-2"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink">{issue.title}</p>
+                      {issue.scenario?.name && (
+                        <p className="text-xs text-ink-subtle mt-0.5">
+                          Case: {issue.scenario.name}
+                          {issue.stepNumber != null ? ` · step ${issue.stepNumber}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <SeverityBadge severity={issue.severity} />
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded border border-surface-border text-ink-muted">
+                        {String(issue.status || '').replace('_', ' ')}
+                      </span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
 
       <ShareTestRunModal runId={id} open={shareOpen} onClose={() => setShareOpen(false)} />

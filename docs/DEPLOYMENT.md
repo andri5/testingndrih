@@ -50,7 +50,7 @@ Lalu approve **Review deployments**.
 |------------------|------|---------|
 | Dashboard | `/dashboard` | Ringkasan |
 | Scenarios | `/scenarios` | **Test Repository** + feature folders (1 folder = 1 fitur) |
-| Test Runs | `/test-runs` | Multi-case runs grouped by feature |
+| Test Runs | `/test-runs` | Multi-case runs by feature; detail: Share + PDF/Excel; public `/share/test-runs/:token` |
 | Execution | `/execution` | Run history |
 | Environments | `/environments` | Variabel `{{var}}` |
 | Reports / Analytics | `/reports`, `/analytics` | Laporan |

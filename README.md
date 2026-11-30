@@ -63,7 +63,7 @@
 - **Scenario / test case management** — create, edit, duplicate, search; Details (precondition, priority/type with colors, PIC, steps)
 - **Expected result** — case-level text + screenshot attachments; shown during Manual Run
 - **Manual Run** — checklist Pass/Fail/Blocked/Skipped with notes & optional bug create (default mode)
-- **Test Runs** — multi-case cycles **grouped by feature**; filter / Select fitur; per-case result; Close/Seal
+- **Test Runs** — multi-case cycles **grouped by feature**; filter / Select fitur; per-case result; auto-advance; Close/Seal; **Share** report link + **PDF/Excel** download (while OPEN or after CLOSED); progress as colored Passed / Failed / Blocked / Skipped
 - **Attachments / Runs / History tabs** — evidence files, case execution history, field audit log
 - **Step editor** — NAVIGATE, CLICK, FILL, WAIT, ASSERTION, SCREENSHOT, API_CALL, and more
 - **Browser recording** — only in Automated mode; client-direct (default) or proxy; playback via Playwright

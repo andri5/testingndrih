@@ -26,7 +26,8 @@ export async function listHandler(req, res, next) {
 export async function getHandler(req, res, next) {
   try {
     const run = await testRunService.getTestRun(req.user.id, req.params.id)
-    res.json({ success: true, run })
+    const issues = await testRunService.listRelatedIssuesForRun(req.user.id, run)
+    res.json({ success: true, run: { ...run, issues } })
   } catch (error) {
     next(error)
   }
@@ -125,6 +126,14 @@ export async function exportHandler(req, res, next) {
     err.status = 400
     throw err
   } catch (error) {
+    // Prefer JSON for clients that use responseType=blob
+    const status = error.status || 500
+    if (!res.headersSent) {
+      return res.status(status).json({
+        success: false,
+        message: error.message || 'Export failed',
+      })
+    }
     next(error)
   }
 }

@@ -150,6 +150,64 @@ export async function getTestRun(userId, runId) {
   return withProgress(await getOwnedRun(userId, runId))
 }
 
+/**
+ * Bugs/issues linked to cases (or checklist executions) in this test run.
+ */
+export async function listRelatedIssuesForRun(userId, run) {
+  const items = run?.items || []
+  const scenarioIds = [
+    ...new Set(items.map((i) => i.scenarioId || i.scenario?.id).filter(Boolean)),
+  ]
+  const executionIds = [...new Set(items.map((i) => i.executionId).filter(Boolean))]
+
+  if (!scenarioIds.length && !executionIds.length) return []
+
+  const or = []
+  if (scenarioIds.length) or.push({ scenarioId: { in: scenarioIds } })
+  if (executionIds.length) or.push({ executionId: { in: executionIds } })
+
+  const issues = await prisma.issue.findMany({
+    where: {
+      userId,
+      OR: or,
+    },
+    include: {
+      scenario: { select: { id: true, name: true, scenarioCode: true } },
+      attachments: {
+        orderBy: { createdAt: 'asc' },
+        take: 8,
+        select: {
+          id: true,
+          originalName: true,
+          mimeType: true,
+          size: true,
+          url: true,
+        },
+      },
+    },
+    orderBy: [{ status: 'asc' }, { severity: 'desc' }, { createdAt: 'desc' }],
+  })
+
+  return issues.map((issue) => ({
+    id: issue.id,
+    title: issue.title,
+    description: issue.description || null,
+    status: issue.status,
+    severity: issue.severity,
+    source: issue.source || 'AUTO',
+    stepNumber: issue.stepNumber ?? null,
+    createdAt: issue.createdAt,
+    scenario: issue.scenario
+      ? {
+          id: issue.scenario.id,
+          name: issue.scenario.name,
+          scenarioCode: issue.scenario.scenarioCode || null,
+        }
+      : null,
+    attachments: issue.attachments || [],
+  }))
+}
+
 export async function closeTestRun(userId, runId) {
   const run = await getOwnedRun(userId, runId)
   if (run.status === 'CLOSED') return withProgress(run)
