@@ -3,7 +3,6 @@ import Layout from '../components/Layout'
 import api from '../services/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Alert } from '../components/ui'
 import { Loader, CheckCircle2, XCircle, Clock } from 'lucide-react'
-import InfoTip from '../components/InfoTip'
 
 export default function ParallelExecutionPage() {
   const [scenarios, setScenarios] = useState([])
@@ -142,7 +141,6 @@ export default function ParallelExecutionPage() {
         <div className="mb-8">
           <h1 className={`text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
             {t.title}
-            <InfoTip tipId="parallel.page" />
           </h1>
           <p className={`${'text-gray-600'}`}>
             {t.description}

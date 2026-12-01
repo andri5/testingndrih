@@ -24,7 +24,6 @@ import {
   Loader2,
 } from 'lucide-react'
 import ShareRunModal from '../components/ShareRunModal'
-import InfoTip from '../components/InfoTip'
 
 const i18n = {
     title: 'Test Execution',
@@ -251,7 +250,6 @@ export default function ExecutionPage() {
         <div>
           <h1 className="text-3xl font-bold text-[#E0E0E2] inline-flex items-center gap-2">
             {t.title}
-            <InfoTip tipId="execution.page" />
           </h1>
           <p className="text-[#A0A0A4] mt-2">
             {t.subtitle}

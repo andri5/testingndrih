@@ -431,6 +431,16 @@ export async function startItemManualChecklist(userId, runId, itemId) {
   const item = run.items.find((i) => i.id === itemId)
   if (!item) throw httpError('Run item not found', 404)
 
+  const stepCount = await prisma.testStep.count({
+    where: { scenarioId: item.scenarioId },
+  })
+  if (!stepCount) {
+    throw httpError(
+      'Checklist tidak bisa dimulai: case ini belum punya step. Tambah step di case dulu.',
+      400
+    )
+  }
+
   try {
     const started = await startManualExecution(userId, item.scenarioId)
     await prisma.testRunItem.update({

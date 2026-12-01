@@ -4,7 +4,6 @@ import { analyticsAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { TrendingUp, Calendar, Zap, Activity } from 'lucide-react'
-import InfoTip from '../components/InfoTip'
 
 const COLORS = {
   passed: '#34D399',
@@ -65,7 +64,6 @@ export default function AnalyticsPage() {
           <h1 className="text-2xl font-bold text-[#E0E0E2] flex items-center gap-2">
             <TrendingUp size={24} className="text-[#0F766E]" />
             Test Analytics Dashboard
-            <InfoTip tipId="analytics.page" />
           </h1>
           <p className="text-[#8A8A8F] mt-1">Ringkasan hasil eksekusi — pass vs fail</p>
         </div>

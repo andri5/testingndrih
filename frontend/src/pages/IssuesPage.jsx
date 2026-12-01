@@ -10,7 +10,6 @@ import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjecti
 import SeverityBadge from '../components/SeverityBadge'
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 import { useAuthStore } from '../store/authStore'
-import InfoTip from '../components/InfoTip'
 import ActionTip from '../components/ActionTip'
 import { canMutateBugs } from '../constants/roles'
 
@@ -227,7 +226,6 @@ export default function IssuesPage() {
             <h1 className="text-2xl font-bold text-ink flex items-center gap-2">
               <Bug size={22} className="text-brand" />
               Bug Management
-              <InfoTip tipId="bugs.page" />
             </h1>
             <p className="text-sm text-ink-muted mt-1">
               {canWriteBugs

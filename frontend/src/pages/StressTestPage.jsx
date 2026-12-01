@@ -7,7 +7,6 @@ import ExportButtons from '../components/ExportButtons'
 import Layout from '../components/Layout'
 import { Zap, AlertCircle, Loader, Play, BarChart3, Gauge, TrendingUp, Layers } from 'lucide-react'
 import { analyzeStressTestResults } from '../utils/testAnalysis'
-import InfoTip from '../components/InfoTip'
 
 const i18n = {
     title: 'Stress Tests',
@@ -113,7 +112,6 @@ export default function StressTestPage() {
               <Zap className="w-7 h-7 sm:w-8 sm:h-8 text-teal-500 shrink-0" />
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white truncate inline-flex items-center gap-2">
                 {t.title}
-                <InfoTip tipId="stress-test.page" className="shrink-0" />
               </h1>
             </div>
             <a

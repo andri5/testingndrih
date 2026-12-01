@@ -10,7 +10,6 @@ import { scenarioAPI, testRunAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
-import InfoTip from '../components/InfoTip'
 import ActionTip from '../components/ActionTip'
 import toast from 'react-hot-toast'
 import {
@@ -310,6 +309,15 @@ export default function TestRunDetailPage() {
   }
 
   const startChecklist = async (item) => {
+    const stepCount =
+      activeItem?.id === item.id ? steps.length : item.scenario?.steps ?? 0
+    if (!stepCount) {
+      const msg =
+        'Checklist tidak bisa dimulai: case ini belum punya step. Buka case lalu tambah step dulu.'
+      setError(msg)
+      toast.error(msg)
+      return
+    }
     setBusyId(item.id)
     setError(null)
     try {
@@ -317,7 +325,11 @@ export default function TestRunDetailPage() {
       if (res.data.run) setRun(res.data.run)
       navigate(`/scenarios/${item.scenarioId}`)
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal mulai checklist')
+      const msg =
+        err.response?.data?.message ||
+        'Gagal mulai checklist. Pastikan case punya step dan run masih OPEN.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusyId(null)
     }
@@ -455,13 +467,13 @@ export default function TestRunDetailPage() {
             <button
               type="button"
               onClick={() => navigate('/test-runs')}
-              className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-brand mb-2"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-brand mb-3"
             >
-              <ArrowLeft size={14} /> Test Runs
+              <ArrowLeft size={14} />
+              Back to Test Runs
             </button>
-            <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2 flex-wrap">
-              <span>{run.title}</span>
-              <InfoTip tipId="test-run-detail.page" />
+            <h1 className="text-2xl font-bold text-ink leading-snug break-words pr-2">
+              {run.title}
             </h1>
             {run.description ? (
               <p className="text-sm text-ink-muted mt-1 whitespace-pre-wrap">{run.description}</p>
@@ -884,7 +896,12 @@ export default function TestRunDetailPage() {
                     <ActionTip tipId="test-run-detail.checklist">
                       <button
                         type="button"
-                        disabled={busyId === activeItem.id || !canEdit}
+                        disabled={
+                          busyId === activeItem.id ||
+                          !canEdit ||
+                          stepsLoading ||
+                          steps.length === 0
+                        }
                         onClick={() => startChecklist(activeItem)}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 disabled:opacity-40"
                       >
@@ -902,7 +919,9 @@ export default function TestRunDetailPage() {
                       <Spinner size="sm" />
                     </div>
                   ) : steps.length === 0 ? (
-                    <p className="text-xs text-ink-muted">Belum ada step.</p>
+                    <p className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1.5">
+                      Belum ada step — Checklist nonaktif. Tambah step di halaman case dulu.
+                    </p>
                   ) : (
                     <ol className="space-y-2">
                       {steps.map((step, i) => (

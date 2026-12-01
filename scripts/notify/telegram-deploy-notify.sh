@@ -1,13 +1,10 @@
 #!/bin/bash
-# Build & send playful Telegram deploy notifications (GitHub Actions).
+# Short Telegram deploy notifications (GitHub Actions).
 # Usage:
 #   MODE=success TAG=v1.6.0 ./scripts/notify/telegram-deploy-notify.sh
 #   MODE=failure TAG=v1.6.0 ./scripts/notify/telegram-deploy-notify.sh
 #
-# Env:
-#   DEPLOY_TAG          — release tag (v1.x.y) or main / main@<sha>
-#   RELEASE_NOTES_TAG   — optional explicit tag whose GitHub Release body to show
-#   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, GITHUB_TOKEN, GITHUB_REPOSITORY, …
+# Env: DEPLOY_TAG, RELEASE_NOTES_TAG, TELEGRAM_*, GITHUB_*, PROD_SITE_URL
 set -euo pipefail
 
 MODE="${1:-${MODE:-success}}"
@@ -21,11 +18,6 @@ CHAT_ID="${TELEGRAM_CHAT_ID:-}"
 GH_TOKEN="${GITHUB_TOKEN:-}"
 NOTES_TAG_HINT="${RELEASE_NOTES_TAG:-}"
 
-AUTHORS_CACHE=""
-RELEASE_URL_CACHE=""
-NOTES_TAG_CACHE=""
-HEAD_COMMIT_BLOCK=""
-
 if [ -z "${TOKEN}" ] || [ -z "${CHAT_ID}" ]; then
   echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — skipping notification"
   exit 0
@@ -33,9 +25,8 @@ fi
 
 send_message() {
   local text="$1"
-  # Telegram hard limit 4096 chars
-  if [ "${#text}" -gt 4000 ]; then
-    text="${text:0:3990}"$'\n\n…(dipotong)'
+  if [ "${#text}" -gt 3500 ]; then
+    text="${text:0:3480}"$'\n…'
   fi
   local payload
   payload=$(jq -n \
@@ -62,17 +53,6 @@ gh_api() {
     "https://api.github.com/repos/${REPO}${path}"
 }
 
-committer_label() {
-  jq -r '
-    if .commit.author.name != null and .commit.author.name != "" then .commit.author.name
-    elif .author.login != null and .author.login != "" then .author.login
-    elif .commit.committer.name != null and .commit.committer.name != "" then .commit.committer.name
-    else "unknown"
-    end
-  '
-}
-
-# Resolve SHA when deploying main / main@sha / a release tag
 resolve_head_sha() {
   local tag="$1"
   if [[ "${tag}" == main@* ]]; then
@@ -96,127 +76,54 @@ latest_release_tag() {
   gh_api "/releases/latest" 2>/dev/null | jq -r '.tag_name // empty' || true
 }
 
-fetch_head_commit_block() {
-  local tag="$1"
-  local sha
-  sha=$(resolve_head_sha "${tag}")
-  if [ -z "${GH_TOKEN}" ] || [ -z "${REPO}" ] || [ -z "${sha}" ]; then
-    return
+# Conventional commit subject → short Indonesian bullet
+summarize_subject() {
+  local subject="$1"
+  local kind="" rest="${subject}"
+  if [[ "${subject}" =~ ^([A-Za-z]+)(\([^)]*\))?\!?:\ (.+)$ ]]; then
+    kind=$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')
+    rest="${BASH_REMATCH[3]}"
   fi
-
-  local commit_json
-  commit_json=$(gh_api "/commits/${sha}") || return
-
-  local subject author short_sha
-  subject=$(echo "${commit_json}" | jq -r '.commit.message | split("\n")[0]')
-  author=$(echo "${commit_json}" | committer_label)
-  short_sha=$(echo "${sha}" | cut -c1-7)
-
-  HEAD_COMMIT_BLOCK=$(
-    printf '🎯 <b>Commit deploy ini:</b>\n<code>%s</code> — %s\n👤 Nama committer: <b>%s</b>' \
-      "${short_sha}" \
-      "$(printf '%s' "${subject}" | html_escape)" \
-      "$(printf '%s' "${author}" | html_escape)"
-  )
+  # Drop trailing "with v1.x.x" from older commit subjects
+  rest=$(printf '%s' "${rest}" | sed -E 's/[[:space:]]+with v?[0-9]+\.[0-9]+\.[0-9]+.*$//')
+  case "${kind}" in
+    feat) printf 'Fitur: %s' "${rest}" ;;
+    fix) printf 'Perbaikan: %s' "${rest}" ;;
+    docs) printf 'Docs: %s' "${rest}" ;;
+    refactor) printf 'Refactor: %s' "${rest}" ;;
+    perf) printf 'Performa: %s' "${rest}" ;;
+    chore|ci|build|style|test) printf 'CR: %s' "${rest}" ;;
+    *) printf '%s' "${subject}" ;;
+  esac
 }
 
-# Convert markdown-ish release notes to Telegram-friendly plain/HTML lines
-format_release_notes_body() {
-  local body="$1"
-  if [ -z "${body}" ] || [ "${body}" = "null" ]; then
+# Read product version from appVersion.js or package.json at a git ref (via API file contents)
+product_version_at_ref() {
+  local ref="$1"
+  [ -z "${ref}" ] && return
+  local enc path b64 raw
+  for path in "frontend/src/constants/appVersion.js" "package.json"; do
+    enc=$(printf '%s' "${path}" | sed 's|/|%2F|g')
+    b64=$(gh_api "/contents/${enc}?ref=${ref}" 2>/dev/null | jq -r '.content // empty' || true)
+    [ -z "${b64}" ] || [ "${b64}" = "null" ] && continue
+    raw=$(printf '%s' "${b64}" | tr -d '\n' | base64 -d 2>/dev/null || true)
+    [ -z "${raw}" ] && continue
+    if [[ "${path}" == *appVersion.js ]]; then
+      printf '%s' "${raw}" | sed -nE "s/.*APP_VERSION[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" | head -n1
+      return
+    fi
+    printf '%s' "${raw}" | jq -r '.version // empty' 2>/dev/null || true
     return
-  fi
-  printf '%s' "${body}" \
-    | sed 's/\r//g' \
-    | sed -E 's/^#{1,6}[[:space:]]*//g' \
-    | sed -E 's/\*\*([^*]+)\*\*/\1/g' \
-    | sed -E 's/`([^`]+)`/\1/g' \
-    | sed -E 's/^\*[[:space:]]+/• /g' \
-    | sed -E 's/^-[[:space:]]+/• /g' \
-    | sed '/^[[:space:]]*$/d' \
-    | head -n 25 \
-    | html_escape
+  done
 }
 
-fetch_release_notes_for_tag() {
+# Compact change list: max 5 bullets from commits since base → head
+build_short_changes() {
   local tag="$1"
-  [ -z "${tag}" ] && return
-  local json
-  json=$(gh_api "/releases/tags/${tag}" 2>/dev/null || true)
-  [ -z "${json}" ] && return
-
-  RELEASE_URL_CACHE=$(echo "${json}" | jq -r '.html_url // empty')
-  NOTES_TAG_CACHE="${tag}"
-  local body
-  body=$(echo "${json}" | jq -r '.body // empty')
-  format_release_notes_body "${body}"
-}
-
-fetch_commits_between() {
-  local base="$1"
-  local head="$2"
-  [ -z "${base}" ] || [ -z "${head}" ] && return
-
-  local compare_json
-  compare_json=$(gh_api "/compare/${base}...${head}" 2>/dev/null || true)
-  [ -z "${compare_json}" ] && return
-
-  AUTHORS_CACHE=$(echo "${compare_json}" | jq -r '
-    [.commits[]? |
-      (if .commit.author.name != null and .commit.author.name != "" then .commit.author.name
-       elif .author.login != null then .author.login
-       elif .commit.committer.name != null then .commit.committer.name
-       else "unknown" end)
-    ] | unique | .[:8] | join(", ")
-  ' 2>/dev/null || true)
-
-  echo "${compare_json}" | jq -r '
-    [.commits[]? |
-      "• " + (.commit.message | split("\n")[0]) + "\n  👤 " +
-      (if .commit.author.name != null and .commit.author.name != "" then .commit.author.name
-       elif .author.login != null then .author.login
-       elif .commit.committer.name != null then .commit.committer.name
-       else "unknown" end)
-    ] | .[:12][]
-  ' 2>/dev/null | html_escape || true
-}
-
-# Prefer CHANGELOG.md section for a version (checked-out workspace)
-fetch_changelog_md_section() {
-  local version="$1"
-  local file="CHANGELOG.md"
-  [ -f "${file}" ] || return
-  version="${version#v}"
-  [ -z "${version}" ] && return
-
-  # Capture from "## [x.y.z]" or "# [x.y.z]" until next heading
-  awk -v ver="${version}" '
-    BEGIN { show=0 }
-    $0 ~ "^#+ \\[" ver "\\]" { show=1; next }
-    show && $0 ~ "^#+ \\[" { exit }
-    show { print }
-  ' "${file}" \
-    | sed '/^[[:space:]]*$/d' \
-    | head -n 20 \
-    | sed -E 's/^#+[[:space:]]*//; s/^\*[[:space:]]+/• /; s/^-[[:space:]]+/• /' \
-    | html_escape || true
-}
-
-fetch_changelog_block() {
-  local tag="$1"
-  local notes=""
-  local commits_block=""
-  local notes_tag=""
-  local head_sha=""
-
-  if [ -z "${GH_TOKEN}" ] || [ -z "${REPO}" ]; then
-    echo "• Detail changelog tidak tersedia (token/repo kosong)"
-    return
-  fi
-
+  local head_sha notes_tag compare_json subjects
   head_sha=$(resolve_head_sha "${tag}")
+  [ -z "${head_sha}" ] && return
 
-  # Which release notes to show?
   if [ -n "${NOTES_TAG_HINT}" ]; then
     notes_tag="${NOTES_TAG_HINT}"
   elif [[ "${tag}" == v* ]]; then
@@ -225,97 +132,91 @@ fetch_changelog_block() {
     notes_tag=$(latest_release_tag)
   fi
 
+  if [ -n "${notes_tag}" ] && [ "${notes_tag}" != "${head_sha}" ] && [ "${notes_tag}" != "${tag}" ]; then
+    compare_json=$(gh_api "/compare/${notes_tag}...${head_sha}" 2>/dev/null || true)
+  fi
+
+  if [ -z "${compare_json}" ]; then
+    # Fallback: last few commits on head
+    compare_json=$(gh_api "/commits?sha=${head_sha}&per_page=5" 2>/dev/null | jq '{commits: .}' || true)
+  fi
+
+  subjects=$(echo "${compare_json}" | jq -r '
+    [.commits[]? | .commit.message | split("\n")[0]] | .[:8][]
+  ' 2>/dev/null || true)
+
+  if [ -z "${subjects}" ]; then
+    local one
+    one=$(gh_api "/commits/${head_sha}" | jq -r '.commit.message | split("\n")[0]')
+    subjects="${one}"
+  fi
+
+  local line summary count=0
+  while IFS= read -r line; do
+    [ -z "${line}" ] && continue
+    # Skip pure chore/ci noise unless nothing else yet
+    summary=$(summarize_subject "${line}")
+    printf '• %s\n' "$(printf '%s' "${summary}" | html_escape)"
+    count=$((count + 1))
+    [ "${count}" -ge 5 ] && break
+  done <<< "${subjects}"
+
+  # Product version bump (feature release) when detectable
+  local ver_head ver_base
+  ver_head=$(product_version_at_ref "${head_sha}")
   if [ -n "${notes_tag}" ]; then
-    notes=$(fetch_release_notes_for_tag "${notes_tag}")
-    if [ -z "${notes}" ]; then
-      notes=$(fetch_changelog_md_section "${notes_tag}")
+    ver_base=$(product_version_at_ref "${notes_tag}")
+  fi
+  if [ -n "${ver_head}" ]; then
+    if [ -n "${ver_base}" ] && [ "${ver_base}" != "${ver_head}" ]; then
+      printf '• Versi produk: <b>%s → %s</b> (fitur)\n' \
+        "$(printf '%s' "${ver_base}" | html_escape)" \
+        "$(printf '%s' "${ver_head}" | html_escape)"
+    elif [[ "${tag}" == v* ]]; then
+      printf '• Versi produk: <b>%s</b>\n' "$(printf '%s' "${ver_head}" | html_escape)"
     fi
   fi
+}
 
-  # Commits since previous release (or notes_tag) → deploy head
-  local base_for_compare="${notes_tag}"
-  if [ -z "${base_for_compare}" ] && [[ "${tag}" == v* ]]; then
-    base_for_compare=$(gh_api "/tags?per_page=30" | jq -r --arg t "${tag}" '
-      [.[] | .name] as $names
-      | ($names | index($t)) as $i
-      | if $i != null and $i > 0 then $names[$i - 1] else empty end')
+short_ref_label() {
+  local tag="$1"
+  if [[ "${tag}" == main@* ]]; then
+    printf 'main@%s' "$(printf '%s' "${tag#main@}" | cut -c1-7)"
+  else
+    printf '%s' "${tag:-main}"
   fi
-
-  local compare_head="${head_sha:-${tag}}"
-  if [ -n "${base_for_compare}" ] && [ -n "${compare_head}" ] && [ "${base_for_compare}" != "${compare_head}" ]; then
-    commits_block=$(fetch_commits_between "${base_for_compare}" "${compare_head}")
-  fi
-
-  {
-    if [ -n "${notes}" ]; then
-      echo "<b>📦 Catatan rilis${notes_tag:+ (${notes_tag})}:</b>"
-      echo "${notes}"
-      echo ""
-    fi
-    if [ -n "${commits_block}" ]; then
-      echo "<b>🔎 Commit terkait deploy:</b>"
-      echo "${commits_block}"
-    elif [ -z "${notes}" ]; then
-      echo "• (belum ada catatan rilis — cek GitHub Releases)"
-    fi
-  }
 }
 
 if [ "${MODE}" = "success" ]; then
-  CHANGELOG=$(fetch_changelog_block "${TAG}")
-  fetch_head_commit_block "${TAG}"
-  AUTHORS="${AUTHORS_CACHE:-${ACTOR}}"
-  RELEASE_LINK="${RELEASE_URL_CACHE:-${RUN_URL}}"
-  NOTES_LABEL="${NOTES_TAG_CACHE:-${NOTES_TAG_HINT:-}}"
-
+  CHANGES=$(build_short_changes "${TAG}")
+  if [ -z "${CHANGES}" ]; then
+    CHANGES="• Deploy production (detail di log)"
+  fi
+  REF_LABEL=$(short_ref_label "${TAG}")
   DEPLOYED_AT=$(date -u '+%d %b %Y %H:%M UTC')
 
-  HEAD_SECTION=""
-  if [ -n "${HEAD_COMMIT_BLOCK:-}" ]; then
-    HEAD_SECTION="${HEAD_COMMIT_BLOCK}"$'\n\n'
-  fi
-
-  DISPLAY_TAG="${TAG:-unknown}"
-  if [ -n "${NOTES_LABEL}" ] && [[ "${DISPLAY_TAG}" == main* ]]; then
-    DISPLAY_TAG="${DISPLAY_TAG} (rilis ${NOTES_LABEL})"
-  fi
-
   read -r -d '' MESSAGE <<EOF || true
-☕🚀 <b>NGOPI DULU — DEPLOY SUKSES!</b>
-
-Production udah live. Bug? Mereka lagi ngantri di luar pintu.
+✅ <b>Deploy production sukses</b>
 
 🌐 <a href="${SITE_URL}">testsambilngopi.my.id</a>
-🏷 Versi / target: <code>${DISPLAY_TAG}</code>
-👤 Deploy dipicu oleh: <b>${ACTOR}</b>
-🕐 Waktu: ${DEPLOYED_AT}
+🏷 <code>${REF_LABEL}</code>
+👤 ${ACTOR} · 🕐 ${DEPLOYED_AT}
 
-${HEAD_SECTION}<b>📝 Perubahan / catatan rilis:</b>
-${CHANGELOG}
-
-<b>🧑‍💻 Nama-nama committer:</b>
-${AUTHORS}
-
-<i>“Bukan bug, itu fitur spontan — kecuali user yang komplain.”</i>
-
-🔗 <a href="${RELEASE_LINK}">Lihat release</a> · <a href="${RUN_URL}">Log deploy</a>
+<b>Perubahan</b>
+${CHANGES}
+🔗 <a href="${RUN_URL}">Log deploy</a>
 EOF
 
   send_message "${MESSAGE}"
 
 elif [ "${MODE}" = "failure" ]; then
+  REF_LABEL=$(short_ref_label "${TAG}")
   read -r -d '' MESSAGE <<EOF || true
-💥☕ <b>NGOPI TUMPAH — DEPLOY GAGAL!</b>
+❌ <b>Deploy production gagal</b>
 
-Production belum ke-update. Kopi jangan dibuang, log-nya yang dibuka.
-
-🌐 Target: <a href="${SITE_URL}">testsambilngopi.my.id</a>
-🏷 Versi target: <code>${TAG:-unknown}</code>
-👤 Dipicu oleh: <b>${ACTOR}</b>
-
-<i>“Santai — yang gagal deploy, bukan harapan kita.”</i>
-
-🔗 <a href="${RUN_URL}">Buka log error</a>
+🏷 <code>${REF_LABEL}</code>
+👤 ${ACTOR}
+🔗 <a href="${RUN_URL}">Buka log</a>
 EOF
 
   send_message "${MESSAGE}"

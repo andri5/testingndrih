@@ -51,7 +51,16 @@ import {
 
 const SIDEBAR_EXPANDED_KEY = 'tsn.sidebarExpanded'
 const FOLDER_PANE_OPEN_KEY = 'tsn.folderPaneOpen'
+const SIDEBAR_WIDTH_KEY = 'tsn.sidebarWidth'
+const FOLDER_PANE_WIDTH_KEY = 'tsn.folderPaneWidth'
 const COMPACT_MQ = '(max-width: 1279px)'
+const SIDEBAR_ICON_W = 56
+const SIDEBAR_W_MIN = 180
+const SIDEBAR_W_MAX = 360
+const SIDEBAR_W_DEFAULT = 208
+const FOLDER_W_MIN = 200
+const FOLDER_W_MAX = 420
+const FOLDER_W_DEFAULT = 256
 
 function readSidebarExpanded() {
   try {
@@ -73,6 +82,28 @@ function readFolderPaneOpen() {
   }
 }
 
+function readPersistedWidth(key, fallback, min, max) {
+  try {
+    const n = parseInt(localStorage.getItem(key) || '', 10)
+    if (!Number.isFinite(n)) return fallback
+    return Math.min(max, Math.max(min, n))
+  } catch {
+    return fallback
+  }
+}
+
+function ResizeHandle({ onDragStart, title = 'Drag to resize' }) {
+  return (
+    <button
+      type="button"
+      aria-label={title}
+      title={title}
+      onMouseDown={onDragStart}
+      className="absolute inset-y-0 right-0 w-1.5 cursor-col-resize z-40 border-0 p-0 bg-transparent hover:bg-brand/30 active:bg-brand/40 transition-colors"
+    />
+  )
+}
+
 export default function Layout({ children, showFolderPane = false, onFolderSelectionChange, onFolderDrop }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -88,8 +119,16 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   )
   const [profilePicture, setProfilePicture] = useState(null)
   const [folderPaneOpen, setFolderPaneOpen] = useState(readFolderPaneOpen)
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    readPersistedWidth(SIDEBAR_WIDTH_KEY, SIDEBAR_W_DEFAULT, SIDEBAR_W_MIN, SIDEBAR_W_MAX)
+  )
+  const [folderPaneWidth, setFolderPaneWidth] = useState(() =>
+    readPersistedWidth(FOLDER_PANE_WIDTH_KEY, FOLDER_W_DEFAULT, FOLDER_W_MIN, FOLDER_W_MAX)
+  )
+  const [isResizing, setIsResizing] = useState(false)
   const userMenuRef = useRef(null)
   const toolsRef = useRef(null)
+  const dragRef = useRef(null)
   const allowedMenuKeys = useMemo(() => new Set(resolveUserMenuKeys(user)), [user])
 
   // Folder tree only on the repository list — not on /scenarios/:id detail
@@ -102,6 +141,48 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   const overlayFolderOpen = folderPaneVisible && folderPaneOpen && isCompact
   const inFlowFolderOpen = folderPaneVisible && folderPaneOpen && !isCompact
   const showNavLabels = sidebarExpanded
+
+  const beginResize = (kind, event) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startW = kind === 'sidebar' ? sidebarWidth : folderPaneWidth
+    let latest = startW
+    dragRef.current = { kind, startX, startW }
+    setIsResizing(true)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+
+    const onMove = (e) => {
+      const drag = dragRef.current
+      if (!drag) return
+      const delta = e.clientX - drag.startX
+      if (drag.kind === 'sidebar') {
+        latest = Math.min(SIDEBAR_W_MAX, Math.max(SIDEBAR_W_MIN, drag.startW + delta))
+        setSidebarWidth(latest)
+      } else {
+        latest = Math.min(FOLDER_W_MAX, Math.max(FOLDER_W_MIN, drag.startW + delta))
+        setFolderPaneWidth(latest)
+      }
+    }
+    const onUp = () => {
+      const drag = dragRef.current
+      dragRef.current = null
+      setIsResizing(false)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+      if (!drag) return
+      try {
+        const key = drag.kind === 'sidebar' ? SIDEBAR_WIDTH_KEY : FOLDER_PANE_WIDTH_KEY
+        localStorage.setItem(key, String(latest))
+      } catch {
+        /* ignore */
+      }
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
 
   useEffect(() => {
     const mq = window.matchMedia(COMPACT_MQ)
@@ -237,8 +318,14 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
     { key: 'browser-matrix', name: 'Browser Test', path: '/browser-matrix', icon: AppWindow },
   ].filter((item) => allowedMenuKeys.has(item.key))
 
-  const pageTitle =
-    location.pathname.startsWith('/admin')
+  // Avoid duplicating list title on detail routes (e.g. /test-runs/:id already has a big h1)
+  const isDetailRoute =
+    /^\/test-runs\/[^/]+/.test(location.pathname) ||
+    /^\/scenarios\/[^/]+/.test(location.pathname) ||
+    /^\/chains\/[^/]+/.test(location.pathname)
+  const pageTitle = isDetailRoute
+    ? ''
+    : location.pathname.startsWith('/admin')
       ? 'Admin'
       : location.pathname.startsWith('/settings')
         ? 'Settings'
@@ -272,6 +359,8 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
         )}
       </Link>
     )
+    // Tip only on compact icon rail — labeled nav is clear enough
+    if (showNavLabels) return link
     return (
       <Tooltip text={tip} position="right" multiline delay={250}>
         {link}
@@ -302,31 +391,29 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
           const Icon = item.icon
           const isActive =
             location.pathname === item.path || location.pathname.startsWith(item.path + '/')
-          const tip = resolveTip(`nav.${item.key}`, user?.role) || item.name
           return (
-            <Tooltip key={item.path} text={tip} position="right" multiline delay={250}>
-              <Link
-                role="menuitem"
-                to={item.path}
-                onClick={() => {
-                  setToolsOpen(false)
-                  onNavigate?.()
-                }}
-                className={
-                  labels
-                    ? [
-                        'flex items-center gap-2 px-2.5 py-2 rounded-md text-sm transition-colors',
-                        isActive
-                          ? 'bg-brand/80 text-white'
-                          : 'text-white/65 hover:bg-white/10 hover:text-white',
-                      ].join(' ')
-                    : 'flex items-center gap-2.5 px-3 py-2 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink'
-                }
-              >
-                <Icon size={labels ? 14 : 15} className={`shrink-0 ${labels ? '' : 'text-brand'}`} />
-                <span className="truncate">{item.name}</span>
-              </Link>
-            </Tooltip>
+            <Link
+              key={item.path}
+              role="menuitem"
+              to={item.path}
+              onClick={() => {
+                setToolsOpen(false)
+                onNavigate?.()
+              }}
+              className={
+                labels
+                  ? [
+                      'flex items-center gap-2 px-2.5 py-2 rounded-md text-sm transition-colors',
+                      isActive
+                        ? 'bg-brand/80 text-white'
+                        : 'text-white/65 hover:bg-white/10 hover:text-white',
+                    ].join(' ')
+                  : 'flex items-center gap-2.5 px-3 py-2 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink'
+              }
+            >
+              <Icon size={labels ? 14 : 15} className={`shrink-0 ${labels ? '' : 'text-brand'}`} />
+              <span className="truncate">{item.name}</span>
+            </Link>
           )
         })}
       </div>
@@ -339,39 +426,47 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
         className={['relative shrink-0', labels ? 'w-full mt-1' : 'mt-1']}
         ref={toolsRef}
       >
-        <Tooltip
-          text={resolveTip('nav.tools', user?.role) || 'Tools'}
-          position="right"
-          multiline
-          delay={250}
-        >
-          <button
-            type="button"
-            aria-expanded={toolsOpen}
-            aria-haspopup="menu"
-            onClick={() => setToolsOpen((v) => !v)}
-            className={[
-              'rounded-lg flex items-center transition-colors',
-              labels
-                ? 'w-full h-10 px-2.5 gap-2.5 justify-start'
-                : 'w-10 h-10 justify-center',
-              toolsActive
-                ? 'bg-brand text-white'
-                : 'text-white/70 hover:bg-white/10 hover:text-white',
-            ].join(' ')}
-          >
-            <Wrench size={18} className="shrink-0" strokeWidth={2} />
-            {labels && (
-              <>
-                <span className="text-sm font-medium flex-1 text-left truncate">Tools</span>
-                <ChevronDown
-                  size={14}
-                  className={`shrink-0 opacity-70 transition-transform ${toolsOpen ? 'rotate-180' : ''}`}
-                />
-              </>
-            )}
-          </button>
-        </Tooltip>
+        {(() => {
+          const toolsBtn = (
+            <button
+              type="button"
+              aria-expanded={toolsOpen}
+              aria-haspopup="menu"
+              onClick={() => setToolsOpen((v) => !v)}
+              className={[
+                'rounded-lg flex items-center transition-colors',
+                labels
+                  ? 'w-full h-10 px-2.5 gap-2.5 justify-start'
+                  : 'w-10 h-10 justify-center',
+                toolsActive
+                  ? 'bg-brand text-white'
+                  : 'text-white/70 hover:bg-white/10 hover:text-white',
+              ].join(' ')}
+            >
+              <Wrench size={18} className="shrink-0" strokeWidth={2} />
+              {labels && (
+                <>
+                  <span className="text-sm font-medium flex-1 text-left truncate">Tools</span>
+                  <ChevronDown
+                    size={14}
+                    className={`shrink-0 opacity-70 transition-transform ${toolsOpen ? 'rotate-180' : ''}`}
+                  />
+                </>
+              )}
+            </button>
+          )
+          if (labels) return toolsBtn
+          return (
+            <Tooltip
+              text={resolveTip('nav.tools', user?.role) || 'Tools'}
+              position="right"
+              multiline
+              delay={250}
+            >
+              {toolsBtn}
+            </Tooltip>
+          )
+        })()}
         {toolsOpen && (
           labels ? (
             <div className="mt-1 ml-2 pl-2 border-l border-white/15 space-y-1 max-h-[min(40vh,16rem)] overflow-y-auto">
@@ -433,50 +528,65 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             <HelpCircle size={18} className="shrink-0" />
             {labels && <span className="text-sm font-medium">How to use</span>}
           </button>
-          {user?.role === 'ADMIN' && (
-            <Tooltip
-              text={resolveTip('nav.admin', user?.role) || 'Admin'}
-              position="right"
-              multiline
-              delay={250}
-            >
+          {user?.role === 'ADMIN' &&
+            (() => {
+              const adminLink = (
+                <Link
+                  to="/admin"
+                  onClick={() => onNavigate?.()}
+                  className={[
+                    'rounded-lg flex items-center transition-colors',
+                    labels ? 'w-full h-10 px-2.5 gap-2.5' : 'w-10 h-10 justify-center',
+                    location.pathname.startsWith('/admin')
+                      ? 'bg-brand text-white'
+                      : 'text-white/70 hover:bg-white/10 hover:text-white',
+                  ].join(' ')}
+                >
+                  <Shield size={18} className="shrink-0" />
+                  {labels && <span className="text-sm font-medium">Admin</span>}
+                </Link>
+              )
+              if (labels) return adminLink
+              return (
+                <Tooltip
+                  text={resolveTip('nav.admin', user?.role) || 'Admin'}
+                  position="right"
+                  multiline
+                  delay={250}
+                >
+                  {adminLink}
+                </Tooltip>
+              )
+            })()}
+          {(() => {
+            const settingsLink = (
               <Link
-                to="/admin"
+                to="/settings"
                 onClick={() => onNavigate?.()}
                 className={[
                   'rounded-lg flex items-center transition-colors',
                   labels ? 'w-full h-10 px-2.5 gap-2.5' : 'w-10 h-10 justify-center',
-                  location.pathname.startsWith('/admin')
+                  location.pathname.startsWith('/settings')
                     ? 'bg-brand text-white'
                     : 'text-white/70 hover:bg-white/10 hover:text-white',
                 ].join(' ')}
               >
-                <Shield size={18} className="shrink-0" />
-                {labels && <span className="text-sm font-medium">Admin</span>}
+                <Settings size={18} className="shrink-0" />
+                {labels && <span className="text-sm font-medium">Settings</span>}
               </Link>
-            </Tooltip>
-          )}
-          <Tooltip
-            text={resolveTip('nav.settings', user?.role) || 'Settings'}
-            position="right"
-            multiline
-            delay={250}
-          >
-            <Link
-              to="/settings"
-              onClick={() => onNavigate?.()}
-              className={[
-                'rounded-lg flex items-center transition-colors',
-                labels ? 'w-full h-10 px-2.5 gap-2.5' : 'w-10 h-10 justify-center',
-                location.pathname.startsWith('/settings')
-                  ? 'bg-brand text-white'
-                  : 'text-white/70 hover:bg-white/10 hover:text-white',
-              ].join(' ')}
-            >
-              <Settings size={18} className="shrink-0" />
-              {labels && <span className="text-sm font-medium">Settings</span>}
-            </Link>
-          </Tooltip>
+            )
+            if (labels) return settingsLink
+            return (
+              <Tooltip
+                text={resolveTip('nav.settings', user?.role) || 'Settings'}
+                position="right"
+                multiline
+                delay={250}
+              >
+                {settingsLink}
+              </Tooltip>
+            )
+          })()}
         </div>
       </>
     )
@@ -484,12 +594,14 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
 
   return (
     <div className="flex h-screen bg-transparent overflow-hidden">
-      {/* In-flow rail: icons only on compact; expanded width only on xl+ */}
+      {/* In-flow rail: icons only on compact; expanded width only on xl+ (drag to resize) */}
       <aside
         className={[
-          'shrink-0 flex flex-col py-3 gap-1 bg-brand-hero text-white z-30 transition-[width] duration-200 ease-out',
-          inFlowExpanded ? 'w-52 px-2' : 'w-14 items-center',
+          'relative shrink-0 flex flex-col py-3 gap-1 bg-brand-hero text-white z-30',
+          inFlowExpanded ? 'px-2' : 'items-center',
+          isResizing ? '' : 'transition-[width] duration-200 ease-out',
         ].join(' ')}
+        style={{ width: inFlowExpanded ? sidebarWidth : SIDEBAR_ICON_W }}
       >
         <div className={[
           'flex items-center mb-2',
@@ -579,6 +691,12 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
               </div>
             </>
           )}
+        {inFlowExpanded && (
+          <ResizeHandle
+            title="Geser untuk atur lebar sidebar"
+            onDragStart={(e) => beginResize('sidebar', e)}
+          />
+        )}
       </aside>
 
       {/* Compact expanded nav overlay — does not shrink main content */}
@@ -590,7 +708,10 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             aria-label="Close sidebar"
             onClick={() => setSidebarExpanded(false)}
           />
-          <aside className="fixed inset-y-0 left-14 z-50 w-52 flex flex-col py-3 px-2 gap-1 bg-brand-hero text-white shadow-2xl">
+          <aside
+            className="fixed inset-y-0 left-14 z-50 flex flex-col py-3 px-2 gap-1 bg-brand-hero text-white shadow-2xl"
+            style={{ width: Math.min(sidebarWidth, 320) }}
+          >
             <div className="flex items-center justify-between px-1 mb-2">
               <span className="text-xs font-semibold tracking-wide truncate text-white/90 pl-1">
                 Menu
@@ -622,7 +743,8 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             onClick={() => setFolderPaneOpen(false)}
           />
           <aside
-            className="folder-pane fixed inset-y-0 left-14 z-50 w-[min(16rem,calc(100vw-3.5rem))] bg-surface-sidebar border-r border-surface-border shadow-2xl overflow-y-auto"
+            className="folder-pane fixed inset-y-0 left-14 z-50 bg-surface-sidebar border-r border-surface-border shadow-2xl overflow-y-auto"
+            style={{ width: `min(${folderPaneWidth}px, calc(100vw - 3.5rem))` }}
             data-folder-pane
           >
             <ScenarioFolderTree
@@ -638,17 +760,17 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
         </>
       )}
 
-      {/* Folder pane: in-flow push on desktop only */}
+      {/* Folder pane: in-flow push on desktop only (drag edge to resize) */}
       {folderPaneVisible && !isCompact && (
         <aside
           className={[
-            'folder-pane shrink-0 z-20 bg-surface-sidebar border-r border-surface-border overflow-hidden',
-            'transition-[width] duration-200 ease-out',
-            inFlowFolderOpen ? 'w-64' : 'w-0',
+            'folder-pane relative shrink-0 z-20 bg-surface-sidebar border-r border-surface-border overflow-hidden',
+            isResizing ? '' : 'transition-[width] duration-200 ease-out',
           ].join(' ')}
+          style={{ width: inFlowFolderOpen ? folderPaneWidth : 0 }}
           data-folder-pane
         >
-          <div className="w-64 h-full overflow-y-auto">
+          <div className="h-full overflow-y-auto" style={{ width: folderPaneWidth }}>
             <ScenarioFolderTree
               readOnly={!canWriteFolders}
               onSelectionChange={(key) => {
@@ -658,6 +780,12 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
               onCollapse={() => setFolderPaneOpen(false)}
             />
           </div>
+          {inFlowFolderOpen && (
+            <ResizeHandle
+              title="Geser untuk atur lebar folder pane"
+              onDragStart={(e) => beginResize('folder', e)}
+            />
+          )}
         </aside>
       )}
 

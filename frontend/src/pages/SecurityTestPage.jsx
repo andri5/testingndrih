@@ -9,7 +9,6 @@ import ExportButtons from '../components/ExportButtons'
 import Layout from '../components/Layout'
 import { Shield, AlertCircle, Loader } from 'lucide-react'
 import { analyzeSecurityTestResults } from '../utils/testAnalysis'
-import InfoTip from '../components/InfoTip'
 
 const i18n = {
     title: 'Security Testing',
@@ -123,7 +122,6 @@ export default function SecurityTestPage() {
               <Shield className="w-7 h-7 sm:w-8 sm:h-8 text-red-500 shrink-0" />
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white truncate inline-flex items-center gap-2">
                 {t.title}
-                <InfoTip tipId="security-test.page" className="shrink-0" />
               </h1>
             </div>
             <a

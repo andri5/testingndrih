@@ -7,7 +7,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { chainAPI } from '../services/api'
 import { Plus, Trash2, Edit, Play, Clock } from 'lucide-react'
-import InfoTip from '../components/InfoTip'
 
 export default function ChainsPage() {
   const navigate = useNavigate()
@@ -82,7 +81,6 @@ export default function ChainsPage() {
           <div className="min-w-0">
             <h1 className={`text-2xl sm:text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
               {t.title}
-              <InfoTip tipId="chains.page" />
             </h1>
             <p className={'text-gray-600'}>{t.description}</p>
           </div>

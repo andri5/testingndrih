@@ -5,7 +5,6 @@ import { scenarioAPI, visualRegressionAPI } from '../services/api'
 import { useSettingsStore } from '../store/settingsStore'
 import toast from 'react-hot-toast'
 import { Image, Play, Camera, CheckCircle2 } from 'lucide-react'
-import InfoTip from '../components/InfoTip'
 
 const STATUS_VARIANT = {
   PASSED: 'success',
@@ -166,7 +165,6 @@ export default function VisualRegressionPage() {
           <h1 className="text-xl font-semibold text-[#E0E0E2] flex items-center gap-2">
             <Image size={22} className="text-[#0F766E]" />
             {t.title}
-            <InfoTip tipId="visual-regression.page" />
           </h1>
           <p className="text-sm text-[#666] mt-0.5">{t.subtitle}</p>
         </div>

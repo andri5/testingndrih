@@ -13,7 +13,6 @@ import { QuickRecordModal } from '../components/QuickRecordModal'
 import { ImportPreviewModal } from '../components/ImportPreviewModal'
 import CaseDetailSidePanel from '../components/CaseDetailSidePanel'
 import { Tooltip } from '../components/ui'
-import InfoTip from '../components/InfoTip'
 import ActionTip from '../components/ActionTip'
 import { useScenarioStore } from '../store/scenarioStore'
 import { useFolderStore } from '../store/folderStore'
@@ -691,7 +690,6 @@ export default function ScenariosPage() {
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold text-ink inline-flex items-center gap-2">
               {t.title}
-              <InfoTip tipId="cases.page" />
             </h1>
             <p className="text-ink-muted mt-1">{t.subtitle}</p>
             <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -1036,7 +1034,6 @@ export default function ScenariosPage() {
                     Showing {pagination.skip + 1}-
                     {Math.min(pagination.skip + pageSize, pagination.total)} of {pagination.total}
                     {' · '}page {casePage + 1}/{caseTotalPages}
-                    <InfoTip tipId="cases.pagination" iconSize={12} />
                   </p>
                   <div className="flex gap-2">
                     <Button

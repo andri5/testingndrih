@@ -142,7 +142,7 @@ export const PAGE_TIPS = {
   },
   'test-run-detail.close': writer('Seal run — result terkunci, tidak bisa diubah / retest.'),
   'test-run-detail.checklist': writer(
-    'Mulai Manual Run step-by-step untuk case ini (terhubung execution).'
+    'Mulai Manual Run per step. Nonaktif jika case belum punya step.'
   ),
 
   'execution.page': {

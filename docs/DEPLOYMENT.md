@@ -38,7 +38,7 @@ GitHub → Actions → **Deploy Production** → Run workflow:
 |--------|----------------|
 | `use_main` | **true** (default) |
 | `force_no_cache` | true setelah perubahan UI besar |
-| `notify_telegram` | true |
+| `notify_telegram` | true (pesan singkat: ringkasan perubahan + bump versi produk bila ada) |
 
 Lalu approve **Review deployments**.
 

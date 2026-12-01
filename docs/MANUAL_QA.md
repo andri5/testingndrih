@@ -98,7 +98,7 @@ Repository list shows **Last result** (Passed / Failed / Running + %).
 
 ### Role-aware tips
 
-Hover the **?** next to page titles (and sidebar nav items) for short guidance. Text differs by role (e.g. VIEWER sees read-only wording). Primary actions (Create, Retest, Share, …) also show hover tips.
+Hover tips stay on **primary actions** (Create, Edit, Delete, Retest, Share, Checklist, …) and on the **compact icon sidebar** (when labels are hidden). Text differs by role (e.g. VIEWER sees read-only wording). Page titles no longer show `?` icons.
 
 ### Test Runs menu
 

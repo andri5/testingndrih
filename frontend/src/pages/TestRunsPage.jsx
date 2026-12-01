@@ -9,7 +9,6 @@ import toast from 'react-hot-toast'
 import { ListChecks, Plus, Loader2, RefreshCw, Folder, X, Pencil, Trash2 } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
-import InfoTip from '../components/InfoTip'
 import ActionTip from '../components/ActionTip'
 
 function groupScenariosByFeature(scenarios = []) {
@@ -193,7 +192,6 @@ export default function TestRunsPage() {
           <div>
             <h1 className="text-3xl font-bold text-ink inline-flex items-center gap-2">
               Test Runs
-              <InfoTip tipId="test-runs.page" />
             </h1>
             <p className="text-ink-muted mt-1 text-sm">
               Test Run = siklus multi-case per fitur — pilih folder, set Pass/Fail, lalu seal.
@@ -514,7 +512,6 @@ export default function TestRunsPage() {
                   <p className="text-xs text-ink-muted tabular-nums inline-flex items-center gap-1.5">
                     Showing {page * PAGE_SIZE + 1}-{Math.min((page + 1) * PAGE_SIZE, total)} of{' '}
                     {total}
-                    <InfoTip tipId="test-runs.pagination" iconSize={12} />
                   </p>
                   <div className="flex gap-2">
                     <Button
