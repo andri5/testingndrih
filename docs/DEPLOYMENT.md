@@ -44,6 +44,26 @@ Lalu approve **Review deployments**.
 
 ---
 
+## Product version (`APP_VERSION` / `package.json`)
+
+Versi di Settings = **rilis fitur**, bukan “berapa kali deploy”.  
+Jangan naikkan versi tiap push prod supaya tidak spam nomor.
+
+| Jenis perubahan | Naikkan `APP_VERSION`? | Contoh |
+|-----------------|------------------------|--------|
+| Fitur baru | **Ya** — minor `1.34 → 1.35` | scenario code `ERISP-00042`, share PDF, project filter |
+| Bug fix / CR kecil / polish UI | **Tidak** — commit + deploy saja | hapus tombol ganda, rapikan layout panel, sticky footer |
+| Breaking / rilis besar | **Ya** — major `2.0.0` | jarang |
+
+Catatan:
+
+- Push prod untuk fix/CR tetap boleh (commit → `main` → Deploy Production + approve).
+- Sync `frontend/src/constants/appVersion.js` dengan root `package.json` **hanya** saat bump fitur.
+- Conventional commit tetap dipakai (`feat` / `fix` / …); itu untuk history git, terpisah dari keputusan bump product version di atas.
+- Workflow **semantic-release** (tag GitHub) boleh jalan dari commit `feat`/`fix`; product version di UI hanya diubah manual saat ada fitur baru yang ingin ditandai di Settings.
+
+---
+
 ## Peta UI production (referensi QA)
 
 | Menu (icon rail) | Path | Catatan |

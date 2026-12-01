@@ -27,9 +27,17 @@ cd frontend && npm run dev
 4. Commit dengan [Conventional Commits](#semantic-commit)
 5. Push dan buka **Pull Request ke `main`**
 6. Pastikan CI hijau (test, lint, E2E, commitlint)
-7. Setelah merge → semantic-release membuat versi → deploy prod butuh **approval manual**
+7. Setelah merge → CI; deploy prod butuh **approval manual** (Actions → Deploy Production)
 
 Branch `develop` tidak dipakai. Lihat [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) untuk alur rilis lengkap.
+
+### Product version (Settings / `APP_VERSION`)
+
+- **Naikkan** hanya untuk **fitur baru** (minor), atau breaking (major).
+- **Jangan naikkan** untuk bug fix, CR kecil, atau polish UI — commit + deploy saja.
+- Detail: [`docs/DEPLOYMENT.md` → Product version](docs/DEPLOYMENT.md#product-version-app_version--packagejson).
+
+Conventional Commits (`feat` / `fix`) tetap dipakai untuk history git; itu terpisah dari bump nomor di Settings.
 
 ## Semantic commit
 

@@ -17,7 +17,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 | [TESTING.md](./TESTING.md) | Jest, Vitest, Playwright E2E, CI coverage |
 | [SECURITY_TESTING.md](./SECURITY_TESTING.md) | Pentest checklist, OWASP Jest suite, in-app scanner |
 | [API_ENDPOINTS.md](./API_ENDPOINTS.md) | REST API reference |
-| [DEPLOYMENT.md](./DEPLOYMENT.md) | Dev → approve → deploy `.my.id` + Test Repository UI map |
+| [DEPLOYMENT.md](./DEPLOYMENT.md) | Dev → approve → deploy `.my.id` + UI map + **product version policy** |
 | [RUN_INTERNAL.md](./RUN_INTERNAL.md) | Public cloud vs internal staging Run (local / agent) |
 | [MANUAL_QA.md](./MANUAL_QA.md) | Feature folders, Expected result images, Manual Run, Test Runs (share / PDF / Excel, progress labels) |
 | [../README.md](../README.md) | Main readme (quick start, features) |

@@ -350,6 +350,8 @@ local → PR → merge main → CI → Release → Deploy
 **Day-to-day:** Actions → **Deploy Production** → `use_main=true` (default) → approve → runner Idle.  
 Big UI changes: set `force_no_cache=true`.
 
+**Product version (Settings):** bump `APP_VERSION` / root `package.json` **only for new features** — not for every bug fix or small CR. See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md#product-version-app_version--packagejson).
+
 ---
 
 ## Security (public repository)
