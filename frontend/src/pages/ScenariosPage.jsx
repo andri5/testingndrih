@@ -326,7 +326,7 @@ export default function ScenariosPage() {
   const handleCreateScenario = async (formData) => {
     try {
       await createScenario(formData.name, formData.description, formData.url, {
-        folderId: activeFolderId || undefined,
+        folderId: formData.folderId ?? null,
       })
       setShowCreateForm(false)
       refreshList()
@@ -338,7 +338,13 @@ export default function ScenariosPage() {
 
   const handleUpdateScenario = async (formData) => {
     try {
-      await updateScenario(editingScenario.id, formData.name, formData.description, formData.url)
+      await updateScenario(
+        editingScenario.id,
+        formData.name,
+        formData.description,
+        formData.url,
+        { folderId: formData.folderId ?? null }
+      )
       setEditingScenario(null)
       refreshList()
       fetchFolders()
@@ -846,7 +852,7 @@ export default function ScenariosPage() {
               </p>
             ) : (
               <p className="text-sm text-[#8A8A8F] mb-4 -mt-2">
-                Isi nama case. URL boleh dikosongkan — tambah steps di panel setelah case dibuat.
+                Isi nama case dan pilih folder. URL boleh dikosongkan — tambah steps di panel setelah case dibuat.
               </p>
             )}
 
@@ -854,6 +860,8 @@ export default function ScenariosPage() {
               onSubmit={editingScenario ? handleUpdateScenario : handleCreateScenario}
               initialScenario={editingScenario}
               isLoading={isLoading}
+              folderOptions={folderOptions}
+              defaultFolderId={activeFolderId}
             />
           </Card>
         )}

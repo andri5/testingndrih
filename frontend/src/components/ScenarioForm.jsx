@@ -18,11 +18,25 @@ function isValidUrl(string) {
   }
 }
 
-export function ScenarioForm({ onSubmit, initialScenario = null, isLoading = false }) {
+function initialFolderId(initialScenario, defaultFolderId) {
+  if (initialScenario) {
+    return initialScenario.folderId || initialScenario.folder?.id || ''
+  }
+  return defaultFolderId || ''
+}
+
+export function ScenarioForm({
+  onSubmit,
+  initialScenario = null,
+  isLoading = false,
+  folderOptions = [],
+  defaultFolderId = null,
+}) {
   const [formData, setFormData] = useState({
     name: initialScenario?.name || '',
     description: initialScenario?.description || '',
-    url: initialScenario?.url || ''
+    url: initialScenario?.url || '',
+    folderId: initialFolderId(initialScenario, defaultFolderId),
   })
   const [errors, setErrors] = useState({})
   const [showAlert, setShowAlert] = useState(false)
@@ -31,12 +45,12 @@ export function ScenarioForm({ onSubmit, initialScenario = null, isLoading = fal
     const { name, value } = e.target
     setFormData((prev) => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }))
     if (errors[name]) {
       setErrors((prev) => ({
         ...prev,
-        [name]: ''
+        [name]: '',
       }))
     }
   }
@@ -75,15 +89,21 @@ export function ScenarioForm({ onSubmit, initialScenario = null, isLoading = fal
     }
 
     const payload = {
-      ...formData,
       name: formData.name.trim(),
+      description: formData.description,
       url: normalizeUrlInput(formData.url),
+      folderId: formData.folderId ? formData.folderId : null,
     }
 
     try {
       await onSubmit(payload)
       if (!initialScenario) {
-        setFormData({ name: '', description: '', url: '' })
+        setFormData({
+          name: '',
+          description: '',
+          url: '',
+          folderId: defaultFolderId || '',
+        })
       }
       setErrors({})
       setShowAlert(false)
@@ -113,6 +133,30 @@ export function ScenarioForm({ onSubmit, initialScenario = null, isLoading = fal
         required
       />
 
+      <div>
+        <label className="block text-sm font-medium text-ink-muted mb-1" htmlFor="scenario-folder">
+          Simpan di folder
+        </label>
+        <select
+          id="scenario-folder"
+          name="folderId"
+          value={formData.folderId}
+          onChange={handleChange}
+          disabled={isLoading}
+          className="w-full px-3 py-2.5 text-sm rounded-lg border border-surface-border bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand disabled:opacity-50"
+        >
+          <option value="">No folder</option>
+          {folderOptions.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-[11px] text-ink-subtle">
+          Idealnya pilih folder fitur (leaf) di dalam project.
+        </p>
+      </div>
+
       <Input
         label="URL to Test (optional)"
         name="url"
@@ -127,7 +171,7 @@ export function ScenarioForm({ onSubmit, initialScenario = null, isLoading = fal
       />
 
       <div>
-        <label className="block text-sm font-medium text-[#A0A0A4] mb-1">
+        <label className="block text-sm font-medium text-ink-muted mb-1">
           Description (Optional)
         </label>
         <textarea
@@ -137,15 +181,11 @@ export function ScenarioForm({ onSubmit, initialScenario = null, isLoading = fal
           onChange={handleChange}
           disabled={isLoading}
           rows="3"
-          className="w-full px-4 py-2 bg-[#161618] border border-[rgba(255,255,255,0.1)] text-[#E0E0E2] placeholder-[#4A4A52] rounded-lg focus:ring-1 focus:ring-[#0F766E] focus:border-[#0F766E] outline-none transition"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-surface-border bg-surface text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand disabled:opacity-50"
         />
       </div>
 
-      <Button
-        type="submit"
-        variant="primary"
-        disabled={isLoading}
-      >
+      <Button type="submit" variant="primary" disabled={isLoading}>
         {isLoading ? 'Saving...' : initialScenario ? 'Update Case' : 'Create Case'}
       </Button>
     </form>

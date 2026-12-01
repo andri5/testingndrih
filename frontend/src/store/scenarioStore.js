@@ -147,10 +147,14 @@ export const useScenarioStore = create((set, get) => ({
     }
   },
 
-  updateScenario: async (scenarioId, name, description, url) => {
+  updateScenario: async (scenarioId, name, description, url, extra = {}) => {
     set({ isLoading: true, error: null })
     try {
-      const response = await apiClient.put(`/scenarios/${scenarioId}`, { name, description, url })
+      const body = { name, description, url }
+      if (extra.folderId !== undefined) {
+        body.folderId = extra.folderId || null
+      }
+      const response = await apiClient.put(`/scenarios/${scenarioId}`, body)
       const updatedScenario = response.data.scenario || response.data
       
       const { scenarios } = get()
@@ -160,6 +164,7 @@ export const useScenarioStore = create((set, get) => ({
         selectedScenario: updatedScenario,
         isLoading: false 
       })
+      await useFolderStore.getState().fetchFolders()
       return updatedScenario
     } catch (error) {
       const errorMessage = error.response?.data?.message || 'Failed to update scenario'
