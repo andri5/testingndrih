@@ -11,6 +11,7 @@ export const NON_ADMIN_ROLES = ['LEAD', 'USER', 'VIEWER']
  */
 export const QA_WRITER_ROLES = ['ADMIN', 'LEAD', 'USER']
 export const ENV_ACCESS_ROLES = ['ADMIN', 'LEAD']
+export const TEAM_READER_ROLES = ['ADMIN', 'LEAD', 'VIEWER']
 
 export const ROLE_DEFINITIONS = [
   {
@@ -63,6 +64,11 @@ export const ROLE_MENU_SUMMARY = {
 /** Cases, runs, executions, bugs, import, recorder — not VIEWER. */
 export function canMutateQa(role) {
   return QA_WRITER_ROLES.includes(role)
+}
+
+/** ADMIN / LEAD / VIEWER may open team test runs and related case details. */
+export function canReadTeamQa(role) {
+  return TEAM_READER_ROLES.includes(role)
 }
 
 /** VIEWER may browse Bugs but cannot create / edit / attach / share. */

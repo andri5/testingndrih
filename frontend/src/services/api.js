@@ -183,8 +183,11 @@ export const scenarioAPI = {
     apiClient.post('/search/advanced', params),
 
   // Test Steps
-  getSteps: (scenarioId, skip = 0, take = 10) =>
-    apiClient.get(`/scenarios/${scenarioId}/steps`, { params: { skip, take } }),
+  getSteps: (scenarioId, skip = 0, take = 10, config = {}) =>
+    apiClient.get(`/scenarios/${scenarioId}/steps`, {
+      params: { skip, take },
+      ...config,
+    }),
   
   createStep: (scenarioId, stepNumber, type, description, selector, value, metadata, expectedResult) =>
     apiClient.post(`/scenarios/${scenarioId}/steps`, {

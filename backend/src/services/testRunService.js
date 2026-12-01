@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js'
+import { canReadTeamQa } from '../constants/roles.js'
 import { startManualExecution } from './manualExecutionService.js'
 
 const ITEM_STATUSES = new Set(['NOT_RUN', 'PASSED', 'FAILED', 'BLOCKED', 'SKIPPED'])
@@ -47,11 +48,6 @@ const itemInclude = {
   assignee: { select: { id: true, name: true, email: true } },
 }
 
-/** ADMIN / LEAD / VIEWER can read all team test runs (VIEWER remains write-blocked via owner checks). */
-function canReadTeamRuns(role) {
-  return role === 'ADMIN' || role === 'LEAD' || role === 'VIEWER'
-}
-
 const runDetailInclude = {
   createdBy: { select: { id: true, name: true, email: true } },
   items: {
@@ -70,7 +66,7 @@ async function getOwnedRun(userId, runId) {
 }
 
 async function getAccessibleRun(userId, runId, role) {
-  if (canReadTeamRuns(role)) {
+  if (canReadTeamQa(role)) {
     const run = await prisma.testRun.findFirst({
       where: { id: runId },
       include: runDetailInclude,
@@ -135,7 +131,7 @@ export async function createTestRun(userId, data = {}) {
 }
 
 export async function listTestRuns(userId, { status, limit = 20, offset = 0, role } = {}) {
-  const where = canReadTeamRuns(role) ? {} : { createdById: userId }
+  const where = canReadTeamQa(role) ? {} : { createdById: userId }
   if (status === 'OPEN' || status === 'CLOSED') where.status = status
 
   const take = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100)

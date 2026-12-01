@@ -245,7 +245,7 @@ export default function TestRunDetailPage() {
     let cancelled = false
     setStepsLoading(true)
     scenarioAPI
-      .getSteps(scenarioId, 0, 200)
+      .getSteps(scenarioId, 0, 200, { skipGlobalErrorRedirect: true })
       .then((res) => {
         if (!cancelled) setSteps(res.data.steps || res.data || [])
       })

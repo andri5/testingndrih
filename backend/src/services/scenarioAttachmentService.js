@@ -165,7 +165,7 @@ export async function addScenarioAttachments(userId, scenarioId, files = [], opt
 }
 
 export async function listScenarioAttachments(userId, scenarioId, options = {}) {
-  await getScenarioById(scenarioId, userId)
+  await getScenarioById(scenarioId, userId, { role: options.role })
   const where = { scenarioId }
   if (options.kind) {
     where.kind = normalizeKind(options.kind)

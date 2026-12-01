@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js'
+import { canReadTeamQa } from '../constants/roles.js'
 import {
   assertFolderBelongsToUser,
   collectDescendantIds,
@@ -198,9 +199,10 @@ export async function getUserScenarios(userId, options = {}) {
 }
 
 /**
- * Get a single scenario by ID
+ * Get a single scenario by ID.
+ * Owners always; ADMIN/LEAD/VIEWER may read any case (team view, e.g. from Test Runs).
  */
-export async function getScenarioById(scenarioId, userId) {
+export async function getScenarioById(scenarioId, userId, { role } = {}) {
   try {
     const scenario = await prisma.scenario.findUnique({
       where: { id: scenarioId },
@@ -229,25 +231,27 @@ export async function getScenarioById(scenarioId, userId) {
     })
 
     if (!scenario) {
-      throw new Error('Scenario not found')
+      throw Object.assign(new Error('Scenario not found'), { status: 404 })
     }
 
-    // Verify ownership
-    if (scenario.userId !== userId) {
-      throw new Error('Unauthorized access to this scenario')
+    if (scenario.userId !== userId && !canReadTeamQa(role)) {
+      throw Object.assign(new Error('Unauthorized access to this scenario'), { status: 403 })
     }
 
     return scenario
   } catch (error) {
-    throw new Error(`Failed to fetch scenario: ${error.message}`)
+    if (error.status) throw error
+    throw Object.assign(new Error(`Failed to fetch scenario: ${error.message}`), {
+      status: 500,
+    })
   }
 }
 
 /**
  * Runs history for a single test case (Testiny Runs tab).
  */
-export async function getScenarioRuns(scenarioId, userId, { limit = 20, offset = 0 } = {}) {
-  await getScenarioById(scenarioId, userId)
+export async function getScenarioRuns(scenarioId, userId, { limit = 20, offset = 0, role } = {}) {
+  await getScenarioById(scenarioId, userId, { role })
 
   const where = { userId, scenarioId }
   const take = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100)

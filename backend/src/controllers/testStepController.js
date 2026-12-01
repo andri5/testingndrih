@@ -55,7 +55,8 @@ export async function getTestStepsHandler(req, res, next) {
       skip: Math.max(0, parseInt(skip) || 0),
       take: Math.min(100, Math.max(1, parseInt(take) || 50)),
       orderBy: ['stepNumber', 'createdAt'].includes(orderBy) ? orderBy : 'stepNumber',
-      orderDirection: ['asc', 'desc'].includes(orderDirection) ? orderDirection : 'asc'
+      orderDirection: ['asc', 'desc'].includes(orderDirection) ? orderDirection : 'asc',
+      role: req.user.role,
     }
 
     const result = await getTestSteps(scenarioId, userId, options)

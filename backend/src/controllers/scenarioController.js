@@ -149,7 +149,7 @@ export async function getScenarioHandler(req, res, next) {
     const { id } = req.params
     const userId = req.user.id
 
-    const scenario = await getScenarioById(id, userId)
+    const scenario = await getScenarioById(id, userId, { role: req.user.role })
 
     res.json({
       success: true,
@@ -168,7 +168,11 @@ export async function getScenarioRunsHandler(req, res, next) {
   try {
     const { id } = req.params
     const { limit = '20', offset = '0' } = req.query
-    const data = await getScenarioRuns(id, req.user.id, { limit, offset })
+    const data = await getScenarioRuns(id, req.user.id, {
+      limit,
+      offset,
+      role: req.user.role,
+    })
     res.json({ success: true, ...data })
   } catch (error) {
     next(error)
@@ -195,7 +199,7 @@ export async function listScenarioAttachmentsHandler(req, res, next) {
     const attachments = await scenarioAttachmentService.listScenarioAttachments(
       req.user.id,
       req.params.id,
-      { kind: req.query?.kind }
+      { kind: req.query?.kind, role: req.user.role }
     )
     res.json({ success: true, attachments })
   } catch (error) {

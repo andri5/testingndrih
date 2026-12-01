@@ -1,4 +1,14 @@
 import { prisma } from '../lib/prisma.js'
+import { canReadTeamQa } from '../constants/roles.js'
+
+function assertCanReadScenario(scenario, userId, role) {
+  if (!scenario) {
+    throw Object.assign(new Error('Scenario not found or unauthorized'), { status: 404 })
+  }
+  if (scenario.userId !== userId && !canReadTeamQa(role)) {
+    throw Object.assign(new Error('Scenario not found or unauthorized'), { status: 403 })
+  }
+}
 
 /**
  * Create a test step for a scenario
@@ -83,17 +93,20 @@ export async function createTestStep(scenarioId, userId, data) {
  * Get all test steps for a scenario
  */
 export async function getTestSteps(scenarioId, userId, options = {}) {
-  const { skip = 0, take = 50, orderBy = 'stepNumber', orderDirection = 'asc' } = options
+  const {
+    skip = 0,
+    take = 50,
+    orderBy = 'stepNumber',
+    orderDirection = 'asc',
+    role,
+  } = options
 
   try {
-    // Verify scenario belongs to user
     const scenario = await prisma.scenario.findUnique({
-      where: { id: scenarioId }
+      where: { id: scenarioId },
+      select: { id: true, userId: true },
     })
-
-    if (!scenario || scenario.userId !== userId) {
-      throw new Error('Scenario not found or unauthorized')
-    }
+    assertCanReadScenario(scenario, userId, role)
 
     const steps = await prisma.testStep.findMany({
       where: { scenarioId },
@@ -130,7 +143,10 @@ export async function getTestSteps(scenarioId, userId, options = {}) {
       hasMore: skip + take < total
     }
   } catch (error) {
-    throw new Error(`Failed to get test steps: ${error.message}`)
+    if (error.status) throw error
+    throw Object.assign(new Error(`Failed to get test steps: ${error.message}`), {
+      status: 500,
+    })
   }
 }
 

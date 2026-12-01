@@ -2,8 +2,10 @@ import {
   canMutateBugs,
   canMutateEnvironments,
   canMutateQa,
+  canReadTeamQa,
   ENV_ACCESS_ROLES,
   QA_WRITER_ROLES,
+  TEAM_READER_ROLES,
 } from '../roles.js'
 
 describe('role access matrix', () => {
@@ -26,5 +28,11 @@ describe('role access matrix', () => {
     expect(canMutateEnvironments('LEAD')).toBe(true)
     expect(canMutateEnvironments('USER')).toBe(false)
     expect(canMutateEnvironments('VIEWER')).toBe(false)
+  })
+
+  it('team readers can open other users cases/runs for view', () => {
+    expect(TEAM_READER_ROLES).toEqual(['ADMIN', 'LEAD', 'VIEWER'])
+    expect(canReadTeamQa('VIEWER')).toBe(true)
+    expect(canReadTeamQa('USER')).toBe(false)
   })
 })
