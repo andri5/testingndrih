@@ -398,18 +398,6 @@ export default function CaseDetailSidePanel({
             ) : null}
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
-            {tab === 'details' && (
-              <button
-                type="button"
-                title="Simpan detail case"
-                onClick={handleSave}
-                disabled={saving || loading || !scenario}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-brand text-white hover:bg-brand-hover disabled:opacity-50 shadow-sm"
-              >
-                {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-                Save
-              </button>
-            )}
             <button
               type="button"
               title="Jalankan di halaman case"
