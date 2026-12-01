@@ -98,6 +98,28 @@ export async function startManualHandler(req, res, next) {
   }
 }
 
+export async function retestItemHandler(req, res, next) {
+  try {
+    const run = await testRunService.retestRunItem(
+      req.user.id,
+      req.params.id,
+      req.params.itemId
+    )
+    res.json({ success: true, run })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function retestFailedHandler(req, res, next) {
+  try {
+    const run = await testRunService.retestFailedItems(req.user.id, req.params.id)
+    res.json({ success: true, run })
+  } catch (error) {
+    next(error)
+  }
+}
+
 /** GET /api/test-runs/:id/export?format=pdf|excel */
 export async function exportHandler(req, res, next) {
   try {

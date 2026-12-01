@@ -337,6 +337,8 @@ export const testRunAPI = {
   updateItem: (id, itemId, data) => apiClient.patch(`/test-runs/${id}/items/${itemId}`, data),
   removeItem: (id, itemId) => apiClient.delete(`/test-runs/${id}/items/${itemId}`),
   startManual: (id, itemId) => apiClient.post(`/test-runs/${id}/items/${itemId}/start-manual`),
+  retestItem: (id, itemId) => apiClient.post(`/test-runs/${id}/items/${itemId}/retest`),
+  retestFailed: (id) => apiClient.post(`/test-runs/${id}/retest-failed`),
   exportReport: (id, format = 'pdf') =>
     apiClient.get(`/test-runs/${id}/export`, {
       params: { format },

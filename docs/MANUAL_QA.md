@@ -102,7 +102,8 @@ Repository list shows **Last result** (Passed / Failed / Running + %).
 2. Filter by fitur, or **Select fitur** to pick all cases in that folder (or mix several fitur)
 3. Open run → cases listed under each feature header → Pass/Fail/Blocked/Skip (or **Checklist**)
 4. After Pass/Fail/Blocked/Skip, the panel **auto-advances** to the next case
-5. **Close / Seal** when the cycle is done (results locked)
+5. Each case shows **Diuji Nx** (attempt count in this run). Use **Retest** on a finished case (or **Retest failed** in the header) to reset to NOT_RUN and bump the attempt — run stays the same
+6. **Close / Seal** when the cycle is done (results locked)
 
 Tip: name the run after the features, e.g. `Sprint 12 · Login + Checkout`.
 

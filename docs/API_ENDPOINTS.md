@@ -79,6 +79,7 @@
 | POST | `/` | Buat run (`title`, `scenarioIds[]`) |
 | GET | `/:id` | Detail + items + progress |
 | POST | `/:id/close` | Close / seal |
+| POST | `/:id/retest-failed` | Retest semua item FAILED/BLOCKED (reset NOT_RUN, +1 attempt) |
 | GET | `/:id/export?format=pdf\|excel` | Download report PDF atau Excel (OPEN / CLOSED) |
 | POST | `/:id/share` | Buat share link publik (`expiresInDays`) |
 | GET | `/:id/shares` | List share links milik owner |
@@ -87,6 +88,7 @@
 | PATCH | `/:id/items/:itemId` | Set status / notes / assignee |
 | DELETE | `/:id/items/:itemId` | Hapus case dari run |
 | POST | `/:id/items/:itemId/start-manual` | Mulai checklist Manual untuk item |
+| POST | `/:id/items/:itemId/retest` | Retest satu item (reset NOT_RUN, +1 attempt) |
 
 ### Public Test Run share — `/api/public`
 

@@ -25,6 +25,7 @@ import {
   FileSpreadsheet,
   FileText,
   Bug,
+  RotateCcw,
 } from 'lucide-react'
 
 function groupItemsByFeature(items = []) {
@@ -71,6 +72,7 @@ export default function TestRunDetailPage() {
   const [stepsLoading, setStepsLoading] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [exporting, setExporting] = useState(null)
+  const [retestingFailed, setRetestingFailed] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -217,6 +219,61 @@ export default function TestRunDetailPage() {
     }
   }
 
+  const handleRetest = async (item) => {
+    if (!canEdit || item.status === 'NOT_RUN') return
+    if (!window.confirm(`Retest "${item.scenario?.name || 'case'}"? Result & notes akan di-reset.`)) {
+      return
+    }
+    setBusyId(item.id)
+    setError(null)
+    try {
+      const res = await testRunAPI.retestItem(id, item.id)
+      setRun(res.data.run)
+      setNotesFor(null)
+      setPendingStatus(null)
+      toast.success(`Retest · attempt ${res.data.run?.items?.find((i) => i.id === item.id)?.attemptCount || ''}`)
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal retest'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleRetestFailed = async () => {
+    if (!canEdit) return
+    const count = (run?.items || []).filter(
+      (i) => i.status === 'FAILED' || i.status === 'BLOCKED'
+    ).length
+    if (!count) {
+      toast.error('Tidak ada case Failed/Blocked')
+      return
+    }
+    if (
+      !window.confirm(
+        `Retest ${count} case Failed/Blocked? Result & notes mereka akan di-reset.`
+      )
+    ) {
+      return
+    }
+    setRetestingFailed(true)
+    setError(null)
+    try {
+      const res = await testRunAPI.retestFailed(id)
+      setRun(res.data.run)
+      setNotesFor(null)
+      setPendingStatus(null)
+      toast.success(`${count} case siap diuji ulang`)
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal retest failed'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setRetestingFailed(false)
+    }
+  }
+
   const featureGroups = useMemo(
     () => groupItemsByFeature(run?.items || []),
     [run?.items]
@@ -282,6 +339,9 @@ export default function TestRunDetailPage() {
   }
 
   const p = run.progress || {}
+  const failedOrBlockedCount = (run.items || []).filter(
+    (i) => i.status === 'FAILED' || i.status === 'BLOCKED'
+  ).length
 
   return (
     <Layout>
@@ -346,12 +406,24 @@ export default function TestRunDetailPage() {
             >
               PDF
             </ExportFormatButton>
+            {canEdit && failedOrBlockedCount > 0 && (
+              <ExportFormatButton
+                format="html"
+                icon={retestingFailed ? Loader2 : RotateCcw}
+                onClick={handleRetestFailed}
+                disabled={retestingFailed || closing || !!exporting}
+                className={retestingFailed ? '[&_svg]:animate-spin' : ''}
+                title="Reset Failed/Blocked ke NOT_RUN (+1 attempt)"
+              >
+                Retest failed ({failedOrBlockedCount})
+              </ExportFormatButton>
+            )}
             {canEdit && (
               <ExportFormatButton
                 format="html"
                 icon={closing ? Loader2 : Lock}
                 onClick={handleClose}
-                disabled={closing || !!exporting}
+                disabled={closing || !!exporting || retestingFailed}
                 className={closing ? '[&_svg]:animate-spin' : ''}
               >
                 Close / Seal
@@ -418,6 +490,9 @@ export default function TestRunDetailPage() {
                         {item.scenario?.priority || 'MEDIUM'} · {item.scenario?.caseType || 'Functional'} ·{' '}
                         {item.scenario?.steps ?? 0} steps
                       </p>
+                      <span className="inline-flex mt-1 text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded border border-surface-border text-ink-muted bg-surface-muted/60">
+                        Diuji {item.attemptCount ?? 1}x
+                      </span>
                       {item.notes && (
                         <p className="text-xs text-amber-800 mt-1 bg-amber-50 rounded px-2 py-1">
                           Notes: {item.notes}
@@ -482,6 +557,12 @@ export default function TestRunDetailPage() {
                       {activeItem.scenario?.priority || 'MEDIUM'} · {activeItem.scenario?.caseType || 'Functional'} ·{' '}
                       {activeItem.assignee?.name || activeItem.assignee?.email || 'Tanpa PIC'}
                     </p>
+                    <p className="text-[11px] text-ink-muted mt-1 tabular-nums">
+                      Diuji {activeItem.attemptCount ?? 1}x di run ini
+                      {activeItem.lastRetestAt
+                        ? ` · retest ${new Date(activeItem.lastRetestAt).toLocaleString('id-ID')}`
+                        : ''}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -496,7 +577,27 @@ export default function TestRunDetailPage() {
 
               <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-subtle mb-2">Result</p>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">
+                      Result
+                    </p>
+                    {canEdit && activeItem.status !== 'NOT_RUN' && (
+                      <button
+                        type="button"
+                        disabled={busyId === activeItem.id}
+                        onClick={() => handleRetest(activeItem)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand disabled:opacity-40"
+                        title="Reset ke NOT_RUN dan +1 attempt"
+                      >
+                        {busyId === activeItem.id ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <RotateCcw size={12} />
+                        )}
+                        Retest
+                      </button>
+                    )}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {canEdit &&
                       RESULTS.map((r) => {

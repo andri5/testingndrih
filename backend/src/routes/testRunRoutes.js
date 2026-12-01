@@ -10,6 +10,8 @@ import {
   addItemsHandler,
   removeItemHandler,
   startManualHandler,
+  retestItemHandler,
+  retestFailedHandler,
   exportHandler,
 } from '../controllers/testRunController.js'
 import { testRunShareController } from '../controllers/testRunShareController.js'
@@ -25,9 +27,11 @@ router.get('/:id/shares', testRunShareController.list)
 router.delete('/:id/shares/:shareId', requireQaWriter, testRunShareController.revoke)
 router.get('/:id', getHandler)
 router.post('/:id/close', requireQaWriter, closeHandler)
+router.post('/:id/retest-failed', requireQaWriter, retestFailedHandler)
 router.post('/:id/items', requireQaWriter, addItemsHandler)
 router.patch('/:id/items/:itemId', requireQaWriter, updateItemHandler)
 router.delete('/:id/items/:itemId', requireQaWriter, removeItemHandler)
 router.post('/:id/items/:itemId/start-manual', requireQaWriter, startManualHandler)
+router.post('/:id/items/:itemId/retest', requireQaWriter, retestItemHandler)
 
 export default router

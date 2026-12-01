@@ -321,6 +321,72 @@ export async function removeRunItem(userId, runId, itemId) {
   return withProgress(await getOwnedRun(userId, runId))
 }
 
+const RETESTABLE = new Set(['PASSED', 'FAILED', 'BLOCKED', 'SKIPPED'])
+
+/**
+ * Reset one item to NOT_RUN for another attempt inside the same OPEN run.
+ */
+export async function retestRunItem(userId, runId, itemId) {
+  const run = await getOwnedRun(userId, runId)
+  if (run.status === 'CLOSED') {
+    throw httpError('Test run is closed (sealed). Retest is not allowed.', 400)
+  }
+
+  const item = run.items.find((i) => i.id === itemId)
+  if (!item) throw httpError('Run item not found', 404)
+  if (!RETESTABLE.has(item.status)) {
+    throw httpError('Only cases with a result can be retested', 400)
+  }
+
+  await prisma.testRunItem.update({
+    where: { id: itemId },
+    data: {
+      status: 'NOT_RUN',
+      notes: null,
+      executionId: null,
+      attemptCount: (item.attemptCount || 1) + 1,
+      lastRetestAt: new Date(),
+    },
+  })
+
+  return withProgress(await getOwnedRun(userId, runId))
+}
+
+/**
+ * Retest all FAILED and BLOCKED items in an OPEN run.
+ */
+export async function retestFailedItems(userId, runId) {
+  const run = await getOwnedRun(userId, runId)
+  if (run.status === 'CLOSED') {
+    throw httpError('Test run is closed (sealed). Retest is not allowed.', 400)
+  }
+
+  const targets = run.items.filter(
+    (i) => i.status === 'FAILED' || i.status === 'BLOCKED'
+  )
+  if (!targets.length) {
+    throw httpError('No failed or blocked cases to retest', 400)
+  }
+
+  const now = new Date()
+  await prisma.$transaction(
+    targets.map((item) =>
+      prisma.testRunItem.update({
+        where: { id: item.id },
+        data: {
+          status: 'NOT_RUN',
+          notes: null,
+          executionId: null,
+          attemptCount: (item.attemptCount || 1) + 1,
+          lastRetestAt: now,
+        },
+      })
+    )
+  )
+
+  return withProgress(await getOwnedRun(userId, runId))
+}
+
 /**
  * Start (or resume) a manual checklist for a run item and link executionId.
  */

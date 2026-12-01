@@ -74,7 +74,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 
 - **Feature folders** — 1 folder = 1 fitur; 1 case = 1 flow (Test Repository sidebar)
 - **Manual QA** — Manual checklist (Pass/Fail/Blocked/Skipped), case Details with Expected result + images, Attachments, Runs/History
-- **Test Runs** — multi-case cycles grouped by feature folder; Select fitur; PIC; auto-advance after result; Close/Seal; **Share** link + **PDF/Excel** export (OPEN or CLOSED); progress counts in full colored labels (Passed / Failed / Blocked / Skipped)
+- **Test Runs** — multi-case cycles grouped by feature folder; Select fitur; PIC; auto-advance after result; attempt count + **Retest** / **Retest failed**; Close/Seal; **Share** link + **PDF/Excel** export (OPEN or CLOSED); progress counts in full colored labels (Passed / Failed / Blocked / Skipped)
 - **Record & playback** — client-direct / proxy recording, step editor, Playwright execution engine
 - **Test chains** — multi-scenario workflows
 - **Admin tools** — sidebar wrench menu: smoke, stress, security, API testing, visual regression, scheduler, parallel, browser matrix

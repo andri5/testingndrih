@@ -333,6 +333,9 @@ model TestRunItem {
   status       TestRunItemStatus @default(NOT_RUN)
   notes        String?
   sortOrder    Int               @default(0)
+  /// How many times this case has been (re)tested in this run; starts at 1
+  attemptCount Int               @default(1)
+  lastRetestAt DateTime?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   testRunId    String
