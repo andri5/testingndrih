@@ -76,13 +76,17 @@ latest_release_tag() {
   gh_api "/releases/latest" 2>/dev/null | jq -r '.tag_name // empty' || true
 }
 
-# Conventional commit subject → short Indonesian bullet
+# Conventional commit subject → short Indonesian bullet (sed — no bash [[ =~ ]])
 summarize_subject() {
   local subject="$1"
-  local kind="" rest="${subject}"
-  if [[ "${subject}" =~ ^([A-Za-z]+)(\([^)]*\))?\!?:\ (.+)$ ]]; then
-    kind=$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')
-    rest="${BASH_REMATCH[3]}"
+  local kind rest
+  kind=$(printf '%s' "${subject}" | sed -E 's/^([A-Za-z]+)(\([^)]*\))?(!)?:[[:space:]].*/\1/; t; s/.*//')
+  kind=$(printf '%s' "${kind}" | tr '[:upper:]' '[:lower:]')
+  if [ -n "${kind}" ] && [ "${kind}" != "${subject}" ]; then
+    rest=$(printf '%s' "${subject}" | sed -E 's/^[A-Za-z]+(\([^)]*\))?(!)?:[[:space:]]+//')
+  else
+    kind=""
+    rest="${subject}"
   fi
   # Drop trailing "with v1.x.x" from older commit subjects
   rest=$(printf '%s' "${rest}" | sed -E 's/[[:space:]]+with v?[0-9]+\.[0-9]+\.[0-9]+.*$//')
