@@ -110,7 +110,9 @@ export default function ScenariosPage() {
     ]
   }, [folderTree, selectedProjectId])
   const t = i18n
-  const pageSize = pagination.take || 50
+  const pageSize = pagination.take || 15
+  const casePage = Math.floor((pagination.skip || 0) / pageSize)
+  const caseTotalPages = Math.max(1, Math.ceil((pagination.total || 0) / pageSize))
 
   const refreshList = useCallback(
     (search = '') => {
@@ -475,9 +477,14 @@ export default function ScenariosPage() {
     }
   }
 
-  const handleLoadMore = () => {
-    const newSkip = pagination.skip + pagination.take
-    fetchScenarios(newSkip, pagination.take)
+  const handlePrevPage = () => {
+    if (pagination.skip <= 0) return
+    fetchScenarios(Math.max(0, pagination.skip - pageSize), pageSize)
+  }
+
+  const handleNextPage = () => {
+    if (!pagination.hasMore) return
+    fetchScenarios(pagination.skip + pageSize, pageSize)
   }
 
   // ── Template Library ────────────────────────────────────────────────────────
@@ -1016,11 +1023,31 @@ export default function ScenariosPage() {
                 onCreateEmpty={canWrite ? () => setShowCreateForm(true) : undefined}
                 createEmptyLabel={t.createManual}
               />
-              {pagination.hasMore && (
-                <div className="flex justify-center">
-                  <Button variant="secondary" size="sm" onClick={handleLoadMore} disabled={isLoading}>
-                    Load more
-                  </Button>
+              {pagination.total > pageSize && (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+                  <p className="text-xs text-ink-muted tabular-nums">
+                    Showing {pagination.skip + 1}-
+                    {Math.min(pagination.skip + pageSize, pagination.total)} of {pagination.total}
+                    {' · '}page {casePage + 1}/{caseTotalPages}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handlePrevPage}
+                      disabled={isLoading || pagination.skip <= 0}
+                    >
+                      ← Prev
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleNextPage}
+                      disabled={isLoading || !pagination.hasMore}
+                    >
+                      Next →
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

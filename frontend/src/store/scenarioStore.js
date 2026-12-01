@@ -17,12 +17,12 @@ export const useScenarioStore = create((set, get) => ({
   pagination: {
     total: 0,
     skip: 0,
-    take: 50,
+    take: 15,
     hasMore: false
   },
 
   // Actions
-  fetchScenarios: async (skip = 0, take = 50, search = '', filters = {}) => {
+  fetchScenarios: async (skip = 0, take = 15, search = '', filters = {}) => {
     set({ isLoading: true, error: null })
     try {
       const { favoritesOnly, tag } = {
@@ -72,7 +72,7 @@ export const useScenarioStore = create((set, get) => ({
   moveScenarios: async (ids, folderId = null, sortOrders = null) => {
     await scenarioAPI.move(ids, folderId, sortOrders)
     await useFolderStore.getState().fetchFolders()
-    await get().fetchScenarios(0, get().pagination.take || 50)
+    await get().fetchScenarios(0, get().pagination.take || 15)
   },
 
   fetchTags: async () => {

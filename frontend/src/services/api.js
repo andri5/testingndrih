@@ -107,7 +107,7 @@ export const scenarioAPI = {
   create: (name, description, url, extra = {}) =>
     apiClient.post('/scenarios', { name, description, url, ...extra }),
   
-  getAll: (skip = 0, take = 50, params = {}) =>
+  getAll: (skip = 0, take = 15, params = {}) =>
     apiClient.get('/scenarios', { params: { skip, take, ...params } }),
   
   getById: (id) =>

@@ -34,8 +34,10 @@ export default function TestRunsPage() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const canWrite = canMutateQa(user?.role)
+  const PAGE_SIZE = 15
   const [runs, setRuns] = useState([])
   const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
   const [filter, setFilter] = useState('') // '' | OPEN | CLOSED
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -54,8 +56,8 @@ export default function TestRunsPage() {
     try {
       const res = await testRunAPI.list({
         ...(filter ? { status: filter } : {}),
-        limit: 40,
-        offset: 0,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
       })
       setRuns(res.data.runs || [])
       setTotal(res.data.total || 0)
@@ -68,7 +70,9 @@ export default function TestRunsPage() {
 
   useEffect(() => {
     load()
-  }, [filter])
+  }, [filter, page])
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const featureGroups = useMemo(() => groupScenariosByFeature(scenarios), [scenarios])
 
@@ -191,7 +195,10 @@ export default function TestRunsPage() {
             <button
               key={f.id || 'all'}
               type="button"
-              onClick={() => setFilter(f.id)}
+              onClick={() => {
+                setFilter(f.id)
+                setPage(0)
+              }}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
                 filter === f.id ? 'bg-brand-soft text-brand' : 'text-ink-muted hover:bg-surface-muted'
               }`}
@@ -350,7 +357,12 @@ export default function TestRunsPage() {
         )}
 
         <Card>
-          <p className="text-xs text-ink-muted mb-3">{total} test run</p>
+          <p className="text-xs text-ink-muted mb-3">
+            {total} test run
+            {total > PAGE_SIZE
+              ? ` · page ${page + 1}/${totalPages}`
+              : ''}
+          </p>
           {loading && runs.length === 0 ? (
             <div className="flex justify-center py-12">
               <Spinner size="lg" />
@@ -360,63 +372,91 @@ export default function TestRunsPage() {
               Belum ada test run — Create Run dan pilih case per feature folder.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-surface-border text-left text-xs uppercase tracking-wider text-ink-subtle">
-                    <th className="py-2 pr-3">Title</th>
-                    <th className="py-2 pr-3">Status</th>
-                    <th className="py-2 pr-3 hidden lg:table-cell">Owner</th>
-                    <th className="py-2 pr-3 hidden sm:table-cell">Progress</th>
-                    <th className="py-2 pr-3 hidden md:table-cell">Created</th>
-                    <th className="py-2 text-right">Open</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.map((run) => (
-                    <tr key={run.id} className="border-b border-surface-border/70 hover:bg-surface-muted/40">
-                      <td className="py-3 pr-3 font-medium text-ink">{run.title}</td>
-                      <td className="py-3 pr-3">
-                        <Badge variant={run.status === 'OPEN' ? 'primary' : 'default'}>
-                          {run.status}
-                        </Badge>
-                      </td>
-                      <td className="py-3 pr-3 hidden lg:table-cell text-xs text-ink-muted">
-                        {run.createdBy?.name || run.createdBy?.email || '—'}
-                      </td>
-                      <td className="py-3 pr-3 hidden sm:table-cell min-w-[140px]">
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
-                            <div
-                              className="h-full bg-brand rounded-full"
-                              style={{ width: `${run.progress?.percentComplete || 0}%` }}
-                            />
-                          </div>
-                          <span className="text-xs text-ink-muted w-16 text-right">
-                            {run.progress?.done || 0}/{run.progress?.total || 0}
-                          </span>
-                        </div>
-                        <p className="text-[10px] mt-0.5">
-                          <TestRunProgressCounts progress={run.progress} />
-                        </p>
-                      </td>
-                      <td className="py-3 pr-3 hidden md:table-cell text-ink-muted text-xs">
-                        {new Date(run.createdAt).toLocaleString()}
-                      </td>
-                      <td className="py-3 text-right">
-                        <ExportFormatButton
-                          format="csv"
-                          onClick={() => navigate(`/test-runs/${run.id}`)}
-                          className="!px-2"
-                        >
-                          Open
-                        </ExportFormatButton>
-                      </td>
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-surface-border text-left text-xs uppercase tracking-wider text-ink-subtle">
+                      <th className="py-2 pr-3">Title</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3 hidden lg:table-cell">Owner</th>
+                      <th className="py-2 pr-3 hidden sm:table-cell">Progress</th>
+                      <th className="py-2 pr-3 hidden md:table-cell">Created</th>
+                      <th className="py-2 text-right">Open</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {runs.map((run) => (
+                      <tr key={run.id} className="border-b border-surface-border/70 hover:bg-surface-muted/40">
+                        <td className="py-3 pr-3 font-medium text-ink">{run.title}</td>
+                        <td className="py-3 pr-3">
+                          <Badge variant={run.status === 'OPEN' ? 'primary' : 'default'}>
+                            {run.status}
+                          </Badge>
+                        </td>
+                        <td className="py-3 pr-3 hidden lg:table-cell text-xs text-ink-muted">
+                          {run.createdBy?.name || run.createdBy?.email || '—'}
+                        </td>
+                        <td className="py-3 pr-3 hidden sm:table-cell min-w-[140px]">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                              <div
+                                className="h-full bg-brand rounded-full"
+                                style={{ width: `${run.progress?.percentComplete || 0}%` }}
+                              />
+                            </div>
+                            <span className="text-xs text-ink-muted w-16 text-right">
+                              {run.progress?.done || 0}/{run.progress?.total || 0}
+                            </span>
+                          </div>
+                          <p className="text-[10px] mt-0.5">
+                            <TestRunProgressCounts progress={run.progress} />
+                          </p>
+                        </td>
+                        <td className="py-3 pr-3 hidden md:table-cell text-ink-muted text-xs">
+                          {new Date(run.createdAt).toLocaleString()}
+                        </td>
+                        <td className="py-3 text-right">
+                          <ExportFormatButton
+                            format="csv"
+                            onClick={() => navigate(`/test-runs/${run.id}`)}
+                            className="!px-2"
+                          >
+                            Open
+                          </ExportFormatButton>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {total > PAGE_SIZE && (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-4 border-t border-surface-border">
+                  <p className="text-xs text-ink-muted tabular-nums">
+                    Showing {page * PAGE_SIZE + 1}-{Math.min((page + 1) * PAGE_SIZE, total)} of{' '}
+                    {total}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={page === 0 || loading}
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    >
+                      ← Prev
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={page >= totalPages - 1 || loading}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next →
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </Card>
       </div>
