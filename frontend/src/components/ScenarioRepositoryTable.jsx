@@ -75,7 +75,7 @@ function ActionsMenu({ open, onOpenChange, onOpen, onEdit, onDuplicate, onDelete
   )
 }
 
-function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, onMoveRequest, compact = false }) {
+function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, onMoveRequest }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
 
@@ -88,87 +88,26 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
 
-  const moveControl = (
-    <FolderMovePicker
-      folderOptions={folderOptions}
-      currentFolderId={s.folderId || s.folder?.id || null}
-      onSelect={(folderId) => onMoveRequest?.(s.id, folderId)}
-      variant="icon"
-      className="shrink-0"
-    />
-  )
-
-  // Side panel open: keep row tidy — Move + ⋯ (no icon pile under the panel)
-  if (compact) {
-    return (
-      <div className="relative flex items-center justify-end gap-1" ref={ref}>
-        {moveControl}
-        <ActionsMenu
-          open={open}
-          onOpenChange={setOpen}
-          onOpen={onOpen}
-          onEdit={onEdit}
-          onDuplicate={onDuplicate}
-          onDelete={onDelete}
-          s={s}
-        />
-      </div>
-    )
-  }
-
+  // Always compact: Move + ⋯ (Open / Edit / Duplicate / Delete in menu)
   return (
-    <>
-      <div className="hidden md:flex items-center justify-end gap-1.5">
-        {moveControl}
-        <button
-          type="button"
-          title="Buka detail test case"
-          aria-label="Buka detail test case"
-          onClick={() => onOpen(s)}
-          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-brand-soft text-brand hover:bg-teal-200 text-[11px] font-semibold"
-        >
-          <FileText size={14} />
-          Open
-        </button>
-        <button
-          type="button"
-          title="Edit name, description, URL"
-          onClick={() => onEdit?.(s)}
-          className="p-1.5 rounded-md hover:bg-surface-muted text-ink-muted hover:text-brand"
-        >
-          <Pencil size={14} />
-        </button>
-        <button
-          type="button"
-          title="Duplicate"
-          onClick={() => onDuplicate(s)}
-          className="p-1.5 rounded-md hover:bg-surface-muted text-ink-muted"
-        >
-          <Copy size={14} />
-        </button>
-        <button
-          type="button"
-          title="Delete"
-          onClick={() => onDelete(s)}
-          className="p-1.5 rounded-md hover:bg-red-50 text-red-500"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-
-      <div className="relative md:hidden flex items-center justify-end gap-1" ref={ref}>
-        {moveControl}
-        <ActionsMenu
-          open={open}
-          onOpenChange={setOpen}
-          onOpen={onOpen}
-          onEdit={onEdit}
-          onDuplicate={onDuplicate}
-          onDelete={onDelete}
-          s={s}
-        />
-      </div>
-    </>
+    <div className="relative flex items-center justify-end gap-1" ref={ref}>
+      <FolderMovePicker
+        folderOptions={folderOptions}
+        currentFolderId={s.folderId || s.folder?.id || null}
+        onSelect={(folderId) => onMoveRequest?.(s.id, folderId)}
+        variant="icon"
+        className="shrink-0"
+      />
+      <ActionsMenu
+        open={open}
+        onOpenChange={setOpen}
+        onOpen={onOpen}
+        onEdit={onEdit}
+        onDuplicate={onDuplicate}
+        onDelete={onDelete}
+        s={s}
+      />
+    </div>
   )
 }
 
@@ -293,11 +232,9 @@ export default function ScenarioRepositoryTable({
           Drag ke sidebar untuk pindah feature folder.
         </p>
       ) : null}
-      {compact ? (
-        <p className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-surface-border bg-sky-50/80">
-          Klik baris untuk ganti case di panel · Move atau ⋯ untuk Edit / Duplicate / Delete.
-        </p>
-      ) : null}
+      <p className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-surface-border bg-sky-50/50">
+        Klik baris untuk buka panel · Move atau ⋯ untuk Open / Edit / Duplicate / Delete.
+      </p>
       <div className="table-wrap max-w-full overflow-x-hidden">
         <table className={`w-full text-sm ${compact ? 'table-fixed' : ''}`}>
           <thead className="bg-surface-muted/80 border-b border-surface-border text-left">
@@ -571,7 +508,6 @@ export default function ScenarioRepositoryTable({
                           onDuplicate={onDuplicate}
                           onDelete={onDelete}
                           onMoveRequest={onMoveRequest}
-                          compact={compact}
                         />
                       )}
                     </td>
