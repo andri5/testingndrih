@@ -15,6 +15,66 @@ import {
 import SeverityBadge from './SeverityBadge'
 import FolderMovePicker from './FolderMovePicker'
 
+function ActionsMenu({ open, onOpenChange, onOpen, onEdit, onDuplicate, onDelete, s }) {
+  return (
+    <>
+      <button
+        type="button"
+        title="Actions"
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
+        className="p-1.5 rounded-md hover:bg-surface-muted text-ink-muted border border-transparent hover:border-surface-border"
+      >
+        <MoreHorizontal size={16} />
+      </button>
+      {open ? (
+        <div className="absolute right-0 top-full mt-1 z-40 w-44 rounded-lg border border-surface-border bg-white shadow-lg py-1">
+          <button
+            type="button"
+            className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"
+            onClick={() => {
+              onOpenChange(false)
+              onOpen(s)
+            }}
+          >
+            <FileText size={14} /> Open detail
+          </button>
+          <button
+            type="button"
+            className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"
+            onClick={() => {
+              onOpenChange(false)
+              onEdit?.(s)
+            }}
+          >
+            <Pencil size={14} /> Edit
+          </button>
+          <button
+            type="button"
+            className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"
+            onClick={() => {
+              onOpenChange(false)
+              onDuplicate(s)
+            }}
+          >
+            <Copy size={14} /> Duplicate
+          </button>
+          <button
+            type="button"
+            className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+            onClick={() => {
+              onOpenChange(false)
+              onDelete(s)
+            }}
+          >
+            <Trash2 size={14} /> Delete
+          </button>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, onMoveRequest, compact = false }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
@@ -28,7 +88,6 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
 
-  // Icon on all breakpoints — chip under title / Folder column carries the label
   const moveControl = (
     <FolderMovePicker
       folderOptions={folderOptions}
@@ -39,14 +98,26 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
     />
   )
 
-  // Panel open (compact): keep Move reachable — Edit/Delete stay behind full Actions
+  // Side panel open: keep row tidy — Move + ⋯ (no icon pile under the panel)
   if (compact) {
-    return <div className="flex justify-end">{moveControl}</div>
+    return (
+      <div className="relative flex items-center justify-end gap-1" ref={ref}>
+        {moveControl}
+        <ActionsMenu
+          open={open}
+          onOpenChange={setOpen}
+          onOpen={onOpen}
+          onEdit={onEdit}
+          onDuplicate={onDuplicate}
+          onDelete={onDelete}
+          s={s}
+        />
+      </div>
+    )
   }
 
   return (
     <>
-      {/* Desktop / tablet actions */}
       <div className="hidden md:flex items-center justify-end gap-1.5">
         {moveControl}
         <button
@@ -85,73 +156,32 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
         </button>
       </div>
 
-      {/* Mobile compact menu */}
       <div className="relative md:hidden flex items-center justify-end gap-1" ref={ref}>
         {moveControl}
-        <button
-          type="button"
-          title="Actions"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="p-2 rounded-md hover:bg-surface-muted text-ink-muted"
-        >
-          <MoreHorizontal size={16} />
-        </button>
-        {open && (
-          <div className="absolute right-0 top-full mt-1 z-30 w-44 rounded-lg border border-surface-border bg-white shadow-lg py-1">
-            <button
-              type="button"
-              className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"
-              onClick={() => {
-                setOpen(false)
-                onOpen(s)
-              }}
-            >
-              <FileText size={14} /> Open detail
-            </button>
-            <button
-              type="button"
-              className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"
-              onClick={() => {
-                setOpen(false)
-                onEdit?.(s)
-              }}
-            >
-              <Pencil size={14} /> Edit
-            </button>
-            <button
-              type="button"
-              className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"
-              onClick={() => {
-                setOpen(false)
-                onDuplicate(s)
-              }}
-            >
-              <Copy size={14} /> Duplicate
-            </button>
-            <button
-              type="button"
-              className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-              onClick={() => {
-                setOpen(false)
-                onDelete(s)
-              }}
-            >
-              <Trash2 size={14} /> Delete
-            </button>
-          </div>
-        )}
+        <ActionsMenu
+          open={open}
+          onOpenChange={setOpen}
+          onOpen={onOpen}
+          onEdit={onEdit}
+          onDuplicate={onDuplicate}
+          onDelete={onDelete}
+          s={s}
+        />
       </div>
     </>
   )
 }
 
 
-function LastResultBadge({ result }) {
+function LastResultBadge({ result, compact = false }) {
   if (!result) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-ink-subtle">
-        <Circle size={12} /> Not Run
+      <span
+        className={`inline-flex items-center gap-1 text-xs text-ink-subtle ${compact ? 'justify-center' : ''}`}
+        title="Not Run"
+      >
+        <Circle size={12} />
+        {compact ? null : 'Not Run'}
       </span>
     )
   }
@@ -159,45 +189,70 @@ function LastResultBadge({ result }) {
   const done = (result.passedSteps || 0) + (result.failedSteps || 0)
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null
   const typeHint = result.testType === 'MANUAL' ? 'Manual' : null
+  const labelExtra = pct != null ? ` · ${pct}%` : ''
 
   if (result.status === 'PASSED') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-emerald-600 font-medium" title={typeHint || undefined}>
-        <CheckCircle2 size={13} /> Passed{pct != null ? ` · ${pct}%` : ''}
+      <span
+        className={`inline-flex items-center gap-1 text-xs text-emerald-600 font-medium ${compact ? 'justify-center' : ''}`}
+        title={`${typeHint ? `${typeHint} · ` : ''}Passed${labelExtra}`}
+      >
+        <CheckCircle2 size={13} />
+        {compact ? null : `Passed${labelExtra}`}
       </span>
     )
   }
   if (result.status === 'FAILED') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-red-600 font-medium" title={typeHint || undefined}>
-        <XCircle size={13} /> Failed{pct != null ? ` · ${pct}%` : ''}
+      <span
+        className={`inline-flex items-center gap-1 text-xs text-red-600 font-medium ${compact ? 'justify-center' : ''}`}
+        title={`${typeHint ? `${typeHint} · ` : ''}Failed${labelExtra}`}
+      >
+        <XCircle size={13} />
+        {compact ? null : `Failed${labelExtra}`}
       </span>
     )
   }
   if (result.status === 'RUNNING') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-brand font-medium" title={typeHint || undefined}>
-        <Circle size={12} className="fill-brand text-brand" /> Running{pct != null ? ` · ${pct}%` : ''}
+      <span
+        className={`inline-flex items-center gap-1 text-xs text-brand font-medium ${compact ? 'justify-center' : ''}`}
+        title={`${typeHint ? `${typeHint} · ` : ''}Running${labelExtra}`}
+      >
+        <Circle size={12} className="fill-brand text-brand" />
+        {compact ? null : `Running${labelExtra}`}
       </span>
     )
   }
   if (result.status === 'BLOCKED') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-amber-700 font-medium">
-        <Circle size={12} /> Blocked
+      <span
+        className={`inline-flex items-center gap-1 text-xs text-amber-700 font-medium ${compact ? 'justify-center' : ''}`}
+        title="Blocked"
+      >
+        <Circle size={12} />
+        {compact ? null : 'Blocked'}
       </span>
     )
   }
   if (result.status === 'SKIPPED') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-ink-muted font-medium">
-        <Circle size={12} /> Skipped
+      <span
+        className={`inline-flex items-center gap-1 text-xs text-ink-muted font-medium ${compact ? 'justify-center' : ''}`}
+        title="Skipped"
+      >
+        <Circle size={12} />
+        {compact ? null : 'Skipped'}
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-      <Circle size={12} /> {result.status}
+    <span
+      className={`inline-flex items-center gap-1 text-xs text-ink-muted ${compact ? 'justify-center' : ''}`}
+      title={result.status}
+    >
+      <Circle size={12} />
+      {compact ? null : result.status}
     </span>
   )
 }
@@ -239,11 +294,10 @@ export default function ScenarioRepositoryTable({
       ) : null}
       {compact ? (
         <p className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-surface-border bg-sky-50/80">
-          Klik baris untuk ganti case di panel · tombol Pindah / chip folder / drag ⋮⋮ ke sidebar · tutup panel untuk
-          Edit/Delete.
+          Klik baris untuk ganti case di panel · Move atau ⋯ untuk Edit / Duplicate / Delete.
         </p>
       ) : null}
-      <div className={`table-wrap max-w-full ${compact ? 'overflow-x-hidden' : ''}`}>
+      <div className="table-wrap max-w-full overflow-x-hidden">
         <table className={`w-full text-sm ${compact ? 'table-fixed' : ''}`}>
           <thead className="bg-surface-muted/80 border-b border-surface-border text-left">
             <tr className="text-xs uppercase tracking-wider text-ink-subtle">
@@ -266,19 +320,23 @@ export default function ScenarioRepositoryTable({
               <th className={`px-3 py-2.5 font-semibold ${compact ? 'hidden' : 'hidden sm:table-cell'}`}>
                 Steps
               </th>
-              <th className={`${compact ? 'w-[5.5rem]' : ''} px-2 sm:px-3 py-2.5 font-semibold`}>
+              <th
+                className={`px-2 sm:px-3 py-2.5 font-semibold ${
+                  compact ? 'hidden' : ''
+                }`}
+              >
                 Severity
               </th>
               <th
-                className={`px-3 py-2.5 font-semibold ${
+                className={`px-2 py-2.5 font-semibold ${
                   compact ? 'hidden' : 'hidden lg:table-cell'
                 }`}
               >
                 Last result
               </th>
               <th
-                className={`px-2 sm:px-3 py-2.5 font-semibold text-right ${
-                  compact ? 'w-[3.25rem]' : 'w-[1%] whitespace-nowrap'
+                className={`px-1.5 sm:px-2 py-2.5 font-semibold text-right ${
+                  compact ? 'w-[4.5rem]' : 'w-[1%] whitespace-nowrap'
                 }`}
               >
                 {compact ? '' : 'Actions'}
@@ -435,12 +493,15 @@ export default function ScenarioRepositoryTable({
                             {s.scenarioCode}
                           </p>
                         ) : null}
-                        {/* Chip under title: mobile / compact only (desktop uses Folder column) */}
+                        {/* Meta under title: severity + folder (compact / mobile) */}
                         <div
-                          className={`mt-1 pl-6 max-w-full min-w-0 ${compact ? '' : 'md:hidden'}`}
+                          className={`mt-1 pl-6 max-w-full min-w-0 flex flex-wrap items-center gap-1.5 ${
+                            compact ? '' : 'md:hidden'
+                          }`}
                           data-row-action
                           onClick={(e) => e.stopPropagation()}
                         >
+                          <SeverityBadge priority={s.priority} className="shrink-0" />
                           <FolderMovePicker
                             folderOptions={folderOptions}
                             currentFolderId={s.folderId || s.folder?.id || null}
@@ -448,7 +509,7 @@ export default function ScenarioRepositoryTable({
                             variant="chip"
                             chipLabel={s.folder?.name || 'No folder'}
                             align="left"
-                            className="max-w-[min(100%,14rem)]"
+                            className="max-w-[min(100%,12rem)]"
                           />
                         </div>
                         {s.description && !compact ? (
@@ -485,16 +546,16 @@ export default function ScenarioRepositoryTable({
                     >
                       {s.stepCount ?? s.steps ?? 0}
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className={`px-3 py-2.5 ${compact ? 'hidden' : ''}`}>
                       <SeverityBadge priority={s.priority} />
                     </td>
                     <td
-                      className={`px-3 py-2.5 ${compact ? 'hidden' : 'hidden lg:table-cell'}`}
+                      className={`px-2 py-2.5 ${compact ? 'hidden' : 'hidden lg:table-cell'}`}
                     >
                       <LastResultBadge result={s.lastResult} />
                     </td>
                     <td
-                      className="px-2 sm:px-3 py-2.5"
+                      className="px-1.5 sm:px-2 py-2.5 overflow-visible"
                       data-row-action
                       onClick={(e) => e.stopPropagation()}
                     >

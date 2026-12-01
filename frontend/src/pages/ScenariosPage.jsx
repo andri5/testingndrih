@@ -973,11 +973,11 @@ export default function ScenariosPage() {
           <div
             className={
               panelCaseId
-                ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] gap-3 min-w-0 w-full items-start'
+                ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] gap-4 min-w-0 w-full items-start'
                 : 'min-w-0 w-full'
             }
           >
-            <div className="min-w-0 w-full max-w-full overflow-hidden space-y-3">
+            <div className="min-w-0 w-full max-w-full overflow-hidden space-y-3 relative z-0">
               <ScenarioRepositoryTable
                 scenarios={scenarios}
                 selectedIds={selectedIds}
@@ -1023,7 +1023,7 @@ export default function ScenariosPage() {
                   aria-label="Close detail panel"
                   onClick={() => setPanelCaseId(null)}
                 />
-                <div className="fixed inset-y-0 right-0 z-40 w-[min(100%,24rem)] sm:w-[28rem] lg:static lg:z-0 lg:w-auto lg:max-w-none min-w-0 h-[100dvh] lg:h-auto lg:max-h-[calc(100vh-5.5rem)] lg:sticky lg:top-3">
+                <div className="fixed inset-y-0 right-0 z-40 w-[min(100%,24rem)] sm:w-[28rem] lg:static lg:z-10 lg:w-auto lg:max-w-none min-w-0 h-[100dvh] max-h-[100dvh] lg:h-[calc(100vh-5.5rem)] lg:max-h-[calc(100vh-5.5rem)] lg:sticky lg:top-3 flex flex-col min-h-0 isolate">
                   <CaseDetailSidePanel
                     scenarioId={panelCaseId}
                     scenarioIds={panelScenarioIds}

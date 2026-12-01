@@ -364,7 +364,7 @@ export default function CaseDetailSidePanel({
   }
 
   return (
-    <aside className="h-full min-h-[100dvh] lg:min-h-[min(70vh,calc(100vh-5.5rem))] max-h-[100dvh] lg:max-h-[calc(100vh-5.5rem)] flex flex-col bg-white border border-surface-border rounded-none lg:rounded-xl shadow-xl lg:shadow-sm overflow-hidden w-full">
+    <aside className="h-full min-h-0 max-h-full flex flex-col bg-white border border-surface-border rounded-none lg:rounded-xl shadow-xl lg:shadow-sm overflow-hidden w-full">
       {/* Header */}
       <div className="shrink-0 px-3 sm:px-4 py-3 border-b border-surface-border bg-surface-muted/30">
         <div className="flex items-start gap-2">
@@ -398,6 +398,18 @@ export default function CaseDetailSidePanel({
             ) : null}
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
+            {tab === 'details' && (
+              <button
+                type="button"
+                title="Simpan detail case"
+                onClick={handleSave}
+                disabled={saving || loading || !scenario}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-brand text-white hover:bg-brand-hover disabled:opacity-50 shadow-sm"
+              >
+                {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                Save
+              </button>
+            )}
             <button
               type="button"
               title="Jalankan di halaman case"
@@ -747,8 +759,8 @@ export default function CaseDetailSidePanel({
         )}
       </div>
 
-      {/* Footer */}
-      <div className="shrink-0 border-t border-surface-border px-3 sm:px-4 py-2.5 bg-white flex flex-wrap items-center gap-2 justify-between">
+      {/* Footer — always pinned inside panel height */}
+      <div className="shrink-0 sticky bottom-0 z-10 border-t border-surface-border px-3 sm:px-4 py-2.5 bg-white/95 backdrop-blur-sm flex flex-wrap items-center gap-2 justify-between pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1 text-xs text-ink-muted">
           <button
             type="button"
