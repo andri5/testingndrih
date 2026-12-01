@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Briefcase,
   ChevronDown,
   ChevronRight,
   Folder,
@@ -30,11 +31,24 @@ function readFolderDragId(dt) {
   return plain.startsWith('folder:') ? plain.slice('folder:'.length) : ''
 }
 
-function FolderNode({ node, depth, selectedKey, expandedIds, onSelect, onToggle, onDropScenario, onRename, onDelete, onCreateChild }) {
+function FolderNode({
+  node,
+  depth,
+  selectedKey,
+  expandedIds,
+  onSelect,
+  onToggle,
+  onDropScenario,
+  onRename,
+  onDelete,
+  onCreateChild,
+  isProjectRoot = false,
+}) {
   const isExpanded = expandedIds.has(node.id)
   const isActive = selectedKey === node.id
   const [menuOpen, setMenuOpen] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const Icon = isProjectRoot ? Briefcase : isExpanded ? FolderOpen : Folder
 
   return (
     <div>
@@ -87,9 +101,16 @@ function FolderNode({ node, depth, selectedKey, expandedIds, onSelect, onToggle,
             <span className="w-3" />
           )}
         </button>
-        {isExpanded ? <FolderOpen size={15} className="shrink-0 text-brand" /> : <Folder size={15} className="shrink-0 text-brand" />}
-        <span className="flex-1 truncate font-medium">{node.name}</span>
-        <span className="text-[10px] text-ink-subtle tabular-nums">{node.countRecursive ?? node.count ?? 0}</span>
+        <Icon size={15} className="shrink-0 text-brand" />
+        <span className="flex-1 truncate font-medium min-w-0">{node.name}</span>
+        {isProjectRoot ? (
+          <span className="text-[9px] font-bold uppercase tracking-wide text-brand bg-brand-soft border border-brand/20 rounded px-1 py-0.5 shrink-0">
+            Project
+          </span>
+        ) : null}
+        <span className="text-[10px] text-ink-subtle tabular-nums shrink-0">
+          {node.countRecursive ?? node.count ?? 0}
+        </span>
         <div className="relative">
           <button
             type="button"
@@ -102,7 +123,7 @@ function FolderNode({ node, depth, selectedKey, expandedIds, onSelect, onToggle,
             <MoreHorizontal size={14} />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-6 z-20 w-36 rounded-md border border-surface-border bg-white shadow-lg py-1 text-xs">
+            <div className="absolute right-0 top-6 z-20 w-40 rounded-md border border-surface-border bg-white shadow-lg py-1 text-xs">
               <button
                 type="button"
                 className="w-full px-3 py-1.5 text-left hover:bg-surface-muted flex items-center gap-2"
@@ -112,7 +133,7 @@ function FolderNode({ node, depth, selectedKey, expandedIds, onSelect, onToggle,
                   onCreateChild(node.id)
                 }}
               >
-                <FolderPlus size={12} /> New fitur
+                <FolderPlus size={12} /> {isProjectRoot ? 'New modul' : 'New fitur'}
               </button>
               <button
                 type="button"
@@ -165,14 +186,17 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
     tree,
     counts,
     selectedKey,
+    selectedProjectId,
     expandedIds,
     filterQuery,
     isLoading,
     fetchFolders,
     setSelectedKey,
+    setSelectedProjectId,
     setFilterQuery,
     toggleExpanded,
     createFolder,
+    createProject,
     renameFolder,
     deleteFolder,
     moveFolder,
@@ -182,9 +206,26 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
     fetchFolders()
   }, [fetchFolders])
 
+  const projects = useMemo(
+    () => tree.map((n) => ({ id: n.id, name: n.name, count: n.countRecursive ?? n.count ?? 0 })),
+    [tree]
+  )
+
+  const activeProject = useMemo(
+    () => (selectedProjectId === 'all' ? null : tree.find((r) => r.id === selectedProjectId) || null),
+    [tree, selectedProjectId]
+  )
+
+  /** Tree shown in sidebar: all roots (projects) OR children of selected project */
+  const scopedTree = useMemo(() => {
+    if (selectedProjectId === 'all') return tree
+    const project = tree.find((r) => r.id === selectedProjectId)
+    return project?.children || []
+  }, [tree, selectedProjectId])
+
   const filteredTree = useMemo(() => {
     const q = filterQuery.trim().toLowerCase()
-    if (!q) return tree
+    if (!q) return scopedTree
     const filterNodes = (nodes) =>
       nodes
         .map((n) => {
@@ -195,8 +236,10 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
           return null
         })
         .filter(Boolean)
-    return filterNodes(tree)
-  }, [tree, filterQuery])
+    return filterNodes(scopedTree)
+  }, [scopedTree, filterQuery])
+
+  const showingAllProjects = selectedProjectId === 'all'
 
   const select = (key) => {
     setSelectedKey(key)
@@ -220,11 +263,39 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
     }
   }
 
+  const handleCreateProject = async () => {
+    const name = window.prompt('Nama project (contoh: eRispro, Aksaya, Portal Vendor)')
+    if (!name?.trim()) return
+    try {
+      await createProject(name.trim())
+      toast.success('Project dibuat')
+      onSelectionChange?.(useFolderStore.getState().selectedKey)
+    } catch (e) {
+      toast.error(e.response?.data?.message || e.message || 'Gagal membuat project')
+    }
+  }
+
   const handleCreate = async (parentId = null) => {
+    // No parent: under filtered project → new modul; else new project
+    if (!parentId) {
+      if (selectedProjectId !== 'all') {
+        const name = window.prompt('Nama modul (contoh: Auth & Access, Penerima Manfaat)')
+        if (!name?.trim()) return
+        try {
+          await createFolder(name.trim(), selectedProjectId)
+          toast.success('Modul dibuat')
+        } catch (e) {
+          toast.error(e.response?.data?.message || e.message || 'Gagal membuat modul')
+        }
+        return
+      }
+      await handleCreateProject()
+      return
+    }
     const name = window.prompt(
-      parentId
-        ? 'Nama fitur / sub-alur (contoh: Login, Buat Proposal)'
-        : 'Nama modul (contoh: Auth & Access, Penerima Manfaat)'
+      showingAllProjects && tree.some((r) => r.id === parentId)
+        ? 'Nama modul (contoh: Auth & Access)'
+        : 'Nama fitur / sub-alur (contoh: Login, Buat Proposal)'
     )
     if (!name?.trim()) return
     try {
@@ -236,24 +307,29 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
   }
 
   const handleRename = async (node) => {
-    const name = window.prompt('Rename folder', node.name)
+    const isRoot = tree.some((r) => r.id === node.id)
+    const name = window.prompt(isRoot ? 'Rename project' : 'Rename folder', node.name)
     if (!name?.trim() || name.trim() === node.name) return
     try {
       await renameFolder(node.id, name.trim())
-      toast.success('Folder berhasil diubah')
+      toast.success(isRoot ? 'Project diubah' : 'Folder berhasil diubah')
     } catch (e) {
-      toast.error(e.response?.data?.message || e.message || 'Gagal rename folder')
+      toast.error(e.response?.data?.message || e.message || 'Gagal rename')
     }
   }
 
   const handleDelete = async (node) => {
-    if (!window.confirm(`Delete folder "${node.name}"? Cases will move to No folder.`)) return
+    const isRoot = tree.some((r) => r.id === node.id)
+    const msg = isRoot
+      ? `Hapus project "${node.name}"? Semua modul/fitur di dalamnya ikut terhapus; case pindah ke No folder.`
+      : `Delete folder "${node.name}"? Cases will move to No folder.`
+    if (!window.confirm(msg)) return
     try {
       await deleteFolder(node.id)
       onSelectionChange?.(useFolderStore.getState().selectedKey)
-      toast.success('Folder berhasil dihapus')
+      toast.success(isRoot ? 'Project dihapus' : 'Folder berhasil dihapus')
     } catch (e) {
-      toast.error(e.response?.data?.message || e.message || 'Gagal menghapus folder')
+      toast.error(e.response?.data?.message || e.message || 'Gagal menghapus')
     }
   }
 
@@ -299,28 +375,38 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
     </div>
   )
 
+  const projectCaseCount =
+    activeProject != null
+      ? counts.byFolderRecursive?.[activeProject.id] ??
+        activeProject.countRecursive ??
+        activeProject.count ??
+        0
+      : counts.all || 0
+
   return (
     <div className="h-full flex flex-col bg-surface-sidebar border-r border-surface-border">
       <div className="px-3 py-3 border-b border-surface-border flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-ink uppercase tracking-wide">Case folders</p>
-          <p className="text-[10px] text-ink-subtle">Modul → fitur (ala Testiny)</p>
+          <p className="text-xs font-semibold text-ink uppercase tracking-wide">Projects</p>
+          <p className="text-[10px] text-ink-subtle truncate">
+            Project → modul → fitur
+          </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => handleCreate(null)}
+            onClick={handleCreateProject}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold bg-brand text-white hover:bg-brand-hover"
-            title="New module folder"
+            title="New project (root folder)"
           >
-            <FolderPlus size={13} /> New
+            <Briefcase size={13} /> New
           </button>
           {onCollapse && (
             <button
               type="button"
               onClick={onCollapse}
               className="w-7 h-7 rounded-md flex items-center justify-center text-ink-muted hover:bg-white hover:text-ink"
-              title="Sembunyikan feature folders"
+              title="Sembunyikan folders"
             >
               <PanelLeftClose size={14} />
             </button>
@@ -328,17 +414,55 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
         </div>
       </div>
 
-      <div className="px-3 py-2">
+      <div className="px-3 pt-2 space-y-2">
+        <label className="block">
+          <span className="sr-only">Filter project</span>
+          <div className="relative">
+            <Briefcase
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-brand pointer-events-none"
+            />
+            <select
+              value={selectedProjectId}
+              onChange={(e) => {
+                const id = e.target.value
+                setSelectedProjectId(id)
+                onSelectionChange?.(id === 'all' ? 'all' : id)
+              }}
+              className="w-full appearance-none pl-8 pr-7 py-2 text-xs font-semibold rounded-lg border border-brand/30 bg-brand-soft text-brand-ink focus:outline-none focus:ring-1 focus:ring-brand"
+            >
+              <option value="all">All projects</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={13}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-brand pointer-events-none"
+            />
+          </div>
+        </label>
         <input
           value={filterQuery}
           onChange={(e) => setFilterQuery(e.target.value)}
-          placeholder="Filter modul / fitur..."
+          placeholder={
+            showingAllProjects ? 'Filter project / modul…' : 'Filter modul / fitur…'
+          }
           className="w-full px-2.5 py-1.5 text-xs rounded-md border border-surface-border bg-white text-ink placeholder-ink-subtle focus:outline-none focus:ring-1 focus:ring-brand"
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
-        {virtualItem('all', 'All cases', <Layers size={15} className="text-brand" />, counts.all || 0)}
+      <div className="flex-1 overflow-y-auto px-2 pb-3 pt-2 space-y-0.5">
+        {showingAllProjects
+          ? virtualItem('all', 'All cases', <Layers size={15} className="text-brand" />, counts.all || 0)
+          : virtualItem(
+              activeProject.id,
+              `All in ${activeProject.name}`,
+              <Briefcase size={15} className="text-brand" />,
+              projectCaseCount
+            )}
         {virtualItem(
           'unfiled',
           'No folder',
@@ -347,26 +471,43 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
           { droppable: true }
         )}
 
-        <div className="pt-2 pb-1 px-2.5 text-[10px] font-semibold uppercase tracking-widest text-ink-subtle">
-          Modules
+        <div className="pt-2 pb-1 px-2.5 flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-ink-subtle">
+            {showingAllProjects ? 'Projects' : 'Modules'}
+          </span>
+          {!showingAllProjects && (
+            <button
+              type="button"
+              onClick={() => handleCreate(null)}
+              className="text-[10px] font-semibold text-brand hover:text-brand-hover inline-flex items-center gap-0.5"
+            >
+              <FolderPlus size={11} /> Modul
+            </button>
+          )}
         </div>
         <p className="px-2.5 pb-1.5 text-[10px] text-ink-subtle leading-snug">
-          Modul → fitur. Drag ⋮⋮ case ke folder leaf (fitur). ⋯ → New subfolder.
+          {showingAllProjects
+            ? 'Root = Project. Di dalam project: modul → fitur. Taruh case di folder fitur.'
+            : `Scope: ${activeProject?.name}. Modul → fitur. Drag ⋮⋮ case ke fitur.`}
         </p>
 
         {isLoading && <p className="px-2.5 text-xs text-ink-subtle">Loading...</p>}
         {!isLoading && filteredTree.length === 0 && (
           <div className="mx-1 mt-1 rounded-lg border border-dashed border-surface-border bg-white/60 px-2.5 py-3">
-            <p className="text-xs font-medium text-ink">Belum ada folder</p>
+            <p className="text-xs font-medium text-ink">
+              {showingAllProjects ? 'Belum ada project' : 'Belum ada modul di project ini'}
+            </p>
             <p className="text-[11px] text-ink-subtle mt-1 leading-snug">
-              Buat modul dulu (mis. Auth & Access), lalu ⋯ → New subfolder untuk fitur (Login). Taruh case di folder fitur.
+              {showingAllProjects
+                ? 'Buat project dulu (mis. eRispro), lalu modul & fitur di dalamnya.'
+                : 'Tambah modul (Auth), lalu fitur (Login). Case di folder fitur.'}
             </p>
             <button
               type="button"
               onClick={() => handleCreate(null)}
               className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:text-brand-hover"
             >
-              <FolderPlus size={12} /> New module
+              <FolderPlus size={12} /> {showingAllProjects ? 'New project' : 'New modul'}
             </button>
           </div>
         )}
@@ -383,6 +524,7 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
             onRename={handleRename}
             onDelete={handleDelete}
             onCreateChild={handleCreate}
+            isProjectRoot={showingAllProjects}
           />
         ))}
       </div>

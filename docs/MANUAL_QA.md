@@ -19,18 +19,29 @@ This guide covers **Fase A–C** features for day-to-day QA: test case details, 
 
 ---
 
-## Organize by feature
+## Organize by project → modul → fitur
 
-Recommended structure (no step groups inside a case):
+Folders are nested (`ScenarioFolder`). **Root folders = Projects** (lightweight — no separate Project table).
 
-1. **Scenarios** → sidebar **Feature folders** → **New** (e.g. `Login`)
-2. Select that folder → **Create Manual** (case lands in the active feature)
-3. Or drag the **⋮⋮ grip** on a case from the table onto a feature folder (or **No folder**)
-4. **Reorder** inside a feature folder / No folder: drag **⋮⋮** onto another row (atas/bawah). Not available on “All scenarios” (that view sorts by date).
-5. **Click** a case (or **Open**) → detail panel opens on the **right** (Testiny-style: Details / Attachments / Runs / History). Edit steps / Manual Run via **full page** (icon ↗ in panel).
-6. Breadcrumb **feature name** returns to that folder’s case list
+Recommended structure:
 
-Keep unrelated flows as separate cases under the same feature folder (e.g. Login valid / Login invalid).
+```
+📁 eRispro          ← Project (sidebar: New / filter Project)
+  📁 Auth & Access  ← Modul
+    📁 Login        ← Fitur (taruh case di sini)
+  📁 Disbursement
+📁 Aksaya
+  …
+```
+
+1. **Cases** → sidebar **Projects** → **New** (buat project, e.g. `eRispro`)
+2. Pilih project di dropdown → **Modul** / ⋯ → New modul → New fitur
+3. Select folder fitur → **New case** (case masuk folder aktif)
+4. Atau **Pindah** / chip folder / drag **⋮⋮** ke folder fitur
+5. **Reorder** di dalam folder (bukan “All cases”): drag **⋮⋮** ke baris lain
+6. **Click** case → panel kanan (Details / Attachments / Runs / History)
+
+Filter **Project** di sidebar membatasi tree + daftar case ke project itu. **All projects** menampilkan semua root.
 
 ### Bulk import Excel
 

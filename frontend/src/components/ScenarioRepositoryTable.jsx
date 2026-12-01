@@ -10,39 +10,10 @@ import {
   CheckCircle2,
   XCircle,
   Circle,
-  Folder,
   MoreHorizontal,
 } from 'lucide-react'
 import SeverityBadge from './SeverityBadge'
-
-function MoveFolderSelect({ s, folderOptions, onMoveRequest, className = '' }) {
-  return (
-    <select
-      className={`text-[11px] border border-surface-border rounded-md px-1.5 py-1 bg-white text-ink-muted max-w-[140px] w-full ${className}`}
-      defaultValue=""
-      onClick={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const val = e.target.value
-        e.target.value = ''
-        if (!val) return
-        onMoveRequest?.(s.id, val === '__unfiled__' ? null : val)
-      }}
-      title="Pindah ke feature folder"
-      aria-label="Pindah ke feature folder"
-    >
-      <option value="" disabled>
-        Move…
-      </option>
-      <option value="__unfiled__">No folder</option>
-      {folderOptions.map((f) => (
-        <option key={f.id} value={f.id}>
-          {f.label}
-        </option>
-      ))}
-    </select>
-  )
-}
+import FolderMovePicker from './FolderMovePicker'
 
 function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, onMoveRequest, compact = false }) {
   const [open, setOpen] = useState(false)
@@ -57,19 +28,27 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
 
-  const moveSelect = (
-    <MoveFolderSelect s={s} folderOptions={folderOptions} onMoveRequest={onMoveRequest} />
+  // Icon on all breakpoints — chip under title / Folder column carries the label
+  const moveControl = (
+    <FolderMovePicker
+      folderOptions={folderOptions}
+      currentFolderId={s.folderId || s.folder?.id || null}
+      onSelect={(folderId) => onMoveRequest?.(s.id, folderId)}
+      variant="icon"
+      className="shrink-0"
+    />
   )
 
   // Panel open (compact): keep Move reachable — Edit/Delete stay behind full Actions
   if (compact) {
-    return <div className="flex justify-end">{moveSelect}</div>
+    return <div className="flex justify-end">{moveControl}</div>
   }
 
   return (
     <>
       {/* Desktop / tablet actions */}
-      <div className="hidden md:flex items-center justify-end gap-1">
+      <div className="hidden md:flex items-center justify-end gap-1.5">
+        {moveControl}
         <button
           type="button"
           title="Buka detail test case"
@@ -96,7 +75,6 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
         >
           <Copy size={14} />
         </button>
-        {moveSelect}
         <button
           type="button"
           title="Delete"
@@ -108,7 +86,8 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
       </div>
 
       {/* Mobile compact menu */}
-      <div className="relative md:hidden flex justify-end" ref={ref}>
+      <div className="relative md:hidden flex items-center justify-end gap-1" ref={ref}>
+        {moveControl}
         <button
           type="button"
           title="Actions"
@@ -150,7 +129,6 @@ function RowActions({ s, folderOptions, onOpen, onEdit, onDuplicate, onDelete, o
             >
               <Copy size={14} /> Duplicate
             </button>
-            <div className="px-3 py-2 border-t border-surface-border">{moveSelect}</div>
             <button
               type="button"
               className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
@@ -261,7 +239,8 @@ export default function ScenarioRepositoryTable({
       ) : null}
       {compact ? (
         <p className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-surface-border bg-sky-50/80">
-          Klik baris untuk ganti case di panel · Move… / drag ⋮⋮ ke folder tetap bisa · tutup panel untuk Edit/Delete.
+          Klik baris untuk ganti case di panel · tombol Pindah / chip folder / drag ⋮⋮ ke sidebar · tutup panel untuk
+          Edit/Delete.
         </p>
       ) : null}
       <div className={`table-wrap max-w-full ${compact ? 'overflow-x-hidden' : ''}`}>
@@ -299,10 +278,10 @@ export default function ScenarioRepositoryTable({
               </th>
               <th
                 className={`px-2 sm:px-3 py-2.5 font-semibold text-right ${
-                  compact ? 'w-[7rem]' : ''
+                  compact ? 'w-[3.25rem]' : 'w-[1%] whitespace-nowrap'
                 }`}
               >
-                {compact ? 'Move' : 'Actions'}
+                {compact ? '' : 'Actions'}
               </th>
             </tr>
           </thead>
@@ -456,6 +435,22 @@ export default function ScenarioRepositoryTable({
                             {s.scenarioCode}
                           </p>
                         ) : null}
+                        {/* Chip under title: mobile / compact only (desktop uses Folder column) */}
+                        <div
+                          className={`mt-1 pl-6 max-w-full min-w-0 ${compact ? '' : 'md:hidden'}`}
+                          data-row-action
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <FolderMovePicker
+                            folderOptions={folderOptions}
+                            currentFolderId={s.folderId || s.folder?.id || null}
+                            onSelect={(folderId) => onMoveRequest?.(s.id, folderId)}
+                            variant="chip"
+                            chipLabel={s.folder?.name || 'No folder'}
+                            align="left"
+                            className="max-w-[min(100%,14rem)]"
+                          />
+                        </div>
                         {s.description && !compact ? (
                           <p className="text-[11px] text-ink-muted truncate max-w-[280px] sm:max-w-md mt-0.5 pl-6">
                             {s.description}
@@ -469,14 +464,19 @@ export default function ScenarioRepositoryTable({
                       </div>
                     </td>
                     <td
-                      className={`px-3 py-2.5 text-ink-muted ${
+                      className={`px-3 py-2.5 text-ink-muted max-w-[11rem] ${
                         compact ? 'hidden' : 'hidden md:table-cell'
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1 text-xs">
-                        <Folder size={12} />
-                        {s.folder?.name || 'No folder'}
-                      </span>
+                      <FolderMovePicker
+                        folderOptions={folderOptions}
+                        currentFolderId={s.folderId || s.folder?.id || null}
+                        onSelect={(folderId) => onMoveRequest?.(s.id, folderId)}
+                        variant="chip"
+                        chipLabel={s.folder?.name || 'No folder'}
+                        align="left"
+                        className="max-w-full"
+                      />
                     </td>
                     <td
                       className={`px-3 py-2.5 text-ink-muted tabular-nums ${

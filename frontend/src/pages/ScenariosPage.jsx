@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, HelpCircle, Plus, Zap, LayoutTemplate, FileSpreadsheet, FolderInput } from 'lucide-react'
+import { ChevronDown, HelpCircle, Plus, Zap, LayoutTemplate, FileSpreadsheet } from 'lucide-react'
 import Layout from '../components/Layout'
 import { Card, Button, Alert, Spinner } from '../components/ui'
 import ExportFormatButton, { SoftIconBadge } from '../components/ExportFormatButton'
 import { ScenarioForm } from '../components/ScenarioForm'
 import { ScenarioSearch } from '../components/ScenarioSearch'
 import ScenarioRepositoryTable, { flattenFolderOptions } from '../components/ScenarioRepositoryTable'
+import FolderMovePicker from '../components/FolderMovePicker'
 import { TemplatePickerModal } from '../components/TemplatePickerModal'
 import { QuickRecordModal } from '../components/QuickRecordModal'
 import { ImportPreviewModal } from '../components/ImportPreviewModal'
@@ -19,7 +20,7 @@ import toast from 'react-hot-toast'
 const i18n = {
     title: 'Cases',
     subtitle:
-      '1 folder = 1 fitur · klik case → edit di panel kanan · buka halaman case untuk jalankan',
+      'Project → modul → fitur · klik case → panel kanan · buka halaman case untuk jalankan',
     createScenarioBtn: 'New case',
     createMoreBtn: 'New case',
     selectedCount: (n) => `${n} case${n !== 1 ? 's' : ''} selected`,
@@ -85,11 +86,25 @@ export default function ScenariosPage() {
     moveScenarios,
   } = useScenarioStore()
   const selectedFolderKey = useFolderStore((s) => s.selectedKey)
+  const selectedProjectId = useFolderStore((s) => s.selectedProjectId)
   const folderTree = useFolderStore((s) => s.tree)
   const fetchFolders = useFolderStore((s) => s.fetchFolders)
+  const currentProject =
+    selectedProjectId === 'all'
+      ? null
+      : folderTree.find((r) => r.id === selectedProjectId) || null
   const activeFolderId =
     selectedFolderKey === 'all' || selectedFolderKey === 'unfiled' ? null : selectedFolderKey
-  const folderOptions = useMemo(() => flattenFolderOptions(folderTree), [folderTree])
+  const folderOptions = useMemo(() => {
+    if (selectedProjectId === 'all') return flattenFolderOptions(folderTree)
+    const project = folderTree.find((r) => r.id === selectedProjectId)
+    if (!project) return flattenFolderOptions(folderTree)
+    // Include project root + descendants for move targets within scope
+    return [
+      { id: project.id, label: `${project.name} (project)` },
+      ...flattenFolderOptions(project.children || [], project.name),
+    ]
+  }, [folderTree, selectedProjectId])
   const t = i18n
   const pageSize = pagination.take || 50
 
@@ -152,7 +167,11 @@ export default function ScenariosPage() {
   const handleMoveRequest = async (scenarioId, folderId) => {
     try {
       await moveScenarios([scenarioId], folderId)
-      toast.success('Case dipindahkan')
+      const label =
+        folderId == null
+          ? 'No folder'
+          : folderOptions.find((f) => f.id === folderId)?.label || 'folder'
+      toast.success(`Dipindah ke ${label}`)
       // If the open panel case left the current folder filter, close panel
       if (panelCaseId === scenarioId) {
         const key = selectedFolderKey
@@ -210,19 +229,17 @@ export default function ScenariosPage() {
     }
   }
 
-  const handleBulkMove = async () => {
+  const handleBulkMove = async (folderId) => {
     if (selectedIds.size === 0) return
-    const choice = window.prompt(
-      'Move selected to folder ID (leave empty for No folder). Or pick from: ' +
-        folderOptions.map((f) => `${f.label}=${f.id}`).slice(0, 8).join(', '),
-      activeFolderId || ''
-    )
-    if (choice === null) return
-    const folderId = choice.trim() === '' ? null : choice.trim()
     try {
       await moveScenarios([...selectedIds], folderId)
+      const n = selectedIds.size
       setSelectedIds(new Set())
-      toast.success('Case terpilih dipindahkan')
+      const label =
+        folderId == null
+          ? 'No folder'
+          : folderOptions.find((f) => f.id === folderId)?.label || 'folder'
+      toast.success(`${n} case dipindah ke ${label}`)
     } catch (err) {
       toast.error(err.message || 'Gagal memindahkan case')
     }
@@ -603,16 +620,16 @@ export default function ScenariosPage() {
     selectedFolderKey === 'all'
       ? {
           title: 'Belum ada test case',
-          hint: 'Buat feature folder di sidebar (1 folder = 1 fitur), lalu New case di dalamnya.',
+          hint: 'Buat Project di sidebar, lalu modul → fitur, kemudian New case di folder fitur.',
         }
       : selectedFolderKey === 'unfiled'
         ? {
             title: 'Tidak ada case tanpa folder',
-            hint: 'Case di sini belum digabung ke fitur. Pindahkan ke feature folder, atau New case.',
+            hint: 'Case di sini belum digabung ke fitur. Pindahkan ke folder fitur, atau New case.',
           }
         : {
-            title: `Belum ada test case di fitur “${folderLabel}”`,
-            hint: 'New case akan menaruh case baru di fitur ini. Satu case = satu flow.',
+            title: `Belum ada test case di “${folderLabel}”`,
+            hint: 'New case akan menaruh case di folder aktif. Idealnya case di folder fitur (leaf).',
           }
 
   // ── Bulk Execute ─────────────────────────────────────────────────────────────
@@ -649,16 +666,32 @@ export default function ScenariosPage() {
       <div className="space-y-5 min-w-0 w-full max-w-full overflow-x-hidden">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-subtle mb-1">
               Repository · {folderLabel}
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold text-ink">{t.title}</h1>
             <p className="text-ink-muted mt-1">{t.subtitle}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              {currentProject ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand">
+                  Project · {currentProject.name}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+                  All projects
+                </span>
+              )}
+              {selectedFolderKey !== 'all' && selectedFolderKey !== 'unfiled' && selectedFolderKey !== selectedProjectId ? (
+                <span className="inline-flex items-center rounded-full border border-surface-border px-2.5 py-1 text-[11px] font-medium text-ink-muted truncate max-w-[16rem]">
+                  {folderLabel}
+                </span>
+              ) : null}
+            </div>
             {selectedFolderKey !== 'all' ? (
               <p className="text-xs text-ink-subtle mt-1">
                 Urutan case: drag <span className="font-semibold">⋮⋮</span> ke baris atas/bawah.
-                (Di “All cases” urutan ikut tanggal — buka feature folder untuk sort manual.)
+                (Di “All cases” urutan ikut tanggal — buka folder fitur untuk sort manual.)
               </p>
             ) : null}
           </div>
@@ -864,7 +897,7 @@ export default function ScenariosPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2 w-full sm:w-auto sm:justify-end">
               {bulkExecuteStatus !== 'running' && (
                 <>
                   <Button
@@ -872,7 +905,7 @@ export default function ScenariosPage() {
                     size="sm"
                     onClick={handleCreateTestRun}
                     disabled={bulkExecuteStatus === 'running'}
-                    className="flex-1 sm:flex-none"
+                    className="w-full sm:w-auto"
                   >
                     Create Test Run ({selectedIds.size})
                   </Button>
@@ -881,20 +914,30 @@ export default function ScenariosPage() {
                     size="sm"
                     onClick={handleBulkExecute}
                     disabled={bulkExecuteStatus === 'running'}
-                    className="flex-1 sm:flex-none"
+                    className="w-full sm:w-auto"
                   >
                     ▶ Run automated
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={handleBulkMove}>
-                    <FolderInput size={14} className="inline mr-1" />
-                    Move…
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={handleBulkAssignOwner}>
+                  <FolderMovePicker
+                    folderOptions={folderOptions}
+                    currentFolderId={activeFolderId || null}
+                    onSelect={handleBulkMove}
+                    variant="button"
+                    className="w-full sm:w-auto [&_button]:w-full sm:[&_button]:w-auto"
+                    align="right"
+                    stopRowClick={false}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleBulkAssignOwner}
+                    className="w-full sm:w-auto"
+                  >
                     Set PIC…
                   </Button>
                 </>
               )}
-              <Button variant="ghost" size="sm" onClick={clearBulkState}>
+              <Button variant="ghost" size="sm" onClick={clearBulkState} className="w-full sm:w-auto">
                 {bulkExecuteStatus === 'done' ? t.close : t.cancel}
               </Button>
             </div>
