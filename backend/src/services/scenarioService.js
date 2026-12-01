@@ -67,7 +67,10 @@ export async function createScenario(userId, data) {
     const siblingCount = await prisma.scenario.count({
       where: { userId, folderId: folderId || null },
     })
-    const scenarioCode = await allocateScenarioCode(prisma, name.trim())
+    const scenarioCode = await allocateScenarioCode(prisma, {
+      folderId: folderId || null,
+      userId,
+    })
 
     const scenario = await prisma.scenario.create({
       data: {
@@ -546,7 +549,10 @@ export async function duplicateScenario(scenarioId, userId) {
     }
 
     const copyName = `${original.name} (Copy)`
-    const scenarioCode = await allocateScenarioCode(prisma, copyName)
+    const scenarioCode = await allocateScenarioCode(prisma, {
+      folderId: original.folderId || null,
+      userId,
+    })
 
     // Create new scenario (same folder as original)
     const newScenario = await prisma.scenario.create({
@@ -631,7 +637,10 @@ export async function getScenarioStats(scenarioId, userId) {
 
 async function ensureScenarioCode(scenario) {
   if (scenario.scenarioCode) return scenario.scenarioCode
-  const scenarioCode = await allocateScenarioCode(prisma, scenario.name)
+  const scenarioCode = await allocateScenarioCode(prisma, {
+    folderId: scenario.folderId || null,
+    userId: scenario.userId,
+  })
   await prisma.scenario.update({
     where: { id: scenario.id },
     data: { scenarioCode },
@@ -654,6 +663,8 @@ export async function getScenarioReminders(userId, { limit = 8 } = {}) {
       scenarioCode: true,
       name: true,
       steps: true,
+      folderId: true,
+      userId: true,
       updatedAt: true,
       _count: { select: { testSteps: true } },
       executions: {

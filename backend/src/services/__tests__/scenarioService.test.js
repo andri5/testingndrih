@@ -39,7 +39,7 @@ describe('ScenarioService - Comprehensive Business Logic Testing', () => {
           url: 'https://example.com',
           userId: 'user-123',
           steps: 0,
-          scenarioCode: expect.stringMatching(/^TSN-/),
+          scenarioCode: expect.stringMatching(/^[A-Z][A-Z0-9]{1,5}-\d{5}$/),
         })
       })
     })

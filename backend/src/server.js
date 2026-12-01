@@ -271,6 +271,20 @@ app.listen(PORT, async () => {
     console.warn('[MAINTENANCE] Skipped:', err.message)
   }
 
+  // One-shot style: rewrite legacy TSN-SLUG-HEX codes → PROJECT-#####
+  try {
+    const { prisma } = await import('./lib/prisma.js')
+    const { reassignLegacyScenarioCodes } = await import('./utils/scenarioCode.js')
+    const result = await reassignLegacyScenarioCodes(prisma)
+    if (result.updated > 0) {
+      console.log(
+        `[MAINTENANCE] Reassigned ${result.updated}/${result.total} scenario code(s) to PROJECT-#####`
+      )
+    }
+  } catch (err) {
+    console.warn('[MAINTENANCE] Scenario code reassign skipped:', err.message)
+  }
+
   // Phase 2.4: Initialize scheduler
   try {
     const { schedulerService } = await import('./services/schedulerService.js')

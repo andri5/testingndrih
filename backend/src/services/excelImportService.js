@@ -259,7 +259,10 @@ export async function createScenariosFromParsedData(userId, parsedData, options 
         const siblingCount = await tx.scenario.count({
           where: { userId, folderId: folderId || null },
         })
-        const scenarioCode = await allocateScenarioCode(tx, scenarioData.name)
+        const scenarioCode = await allocateScenarioCode(tx, {
+          folderId: folderId || null,
+          userId,
+        })
 
         const scenario = await tx.scenario.create({
           data: {
