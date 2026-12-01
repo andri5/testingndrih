@@ -7,6 +7,8 @@ import TestRunProgressCounts from '../components/TestRunProgressCounts'
 import { testRunAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { ListChecks, Plus, Loader2, RefreshCw, Folder, X } from 'lucide-react'
+import { useAuthStore } from '../store/authStore'
+import { canMutateQa } from '../constants/roles'
 
 function groupScenariosByFeature(scenarios = []) {
   const map = new Map()
@@ -30,6 +32,8 @@ function groupScenariosByFeature(scenarios = []) {
 
 export default function TestRunsPage() {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const canWrite = canMutateQa(user?.role)
   const [runs, setRuns] = useState([])
   const [total, setTotal] = useState(0)
   const [filter, setFilter] = useState('') // '' | OPEN | CLOSED
@@ -166,9 +170,13 @@ export default function TestRunsPage() {
             >
               Refresh
             </ExportFormatButton>
-            <ExportFormatButton format="primary" icon={Plus} onClick={openCreate}>
-              New Test Run
-            </ExportFormatButton>
+            {canWrite ? (
+              <ExportFormatButton format="primary" icon={Plus} onClick={openCreate}>
+                New Test Run
+              </ExportFormatButton>
+            ) : (
+              <p className="text-xs text-ink-muted self-center">Viewer: lihat saja</p>
+            )}
           </div>
         </div>
 

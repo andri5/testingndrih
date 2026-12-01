@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { issueAPI } from '../services/api'
 import toast from 'react-hot-toast'
+import { useAuthStore } from '../store/authStore'
+import { canMutateBugs } from '../constants/roles'
 
 const OPEN_STATUSES = new Set(['OPEN', 'IN_PROGRESS'])
 const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'CLOSED']
@@ -10,6 +12,8 @@ const MAX_VISIBLE = 5
 
 export default function OpenIssuesWidget() {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const canWriteBugs = canMutateBugs(user?.role)
   const [issues, setIssues] = useState([])
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState(null)
@@ -102,16 +106,22 @@ export default function OpenIssuesWidget() {
                     </button>
                   )}
                 </div>
-                <select
-                  value={issue.status}
-                  disabled={updatingId === issue.id}
-                  onChange={(e) => handleStatusChange(issue.id, e.target.value)}
-                  className="text-xs px-2 py-1 rounded border border-surface-border bg-surface text-ink focus:outline-none focus:border-brand disabled:opacity-50 shrink-0"
-                >
-                  {STATUS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>{s.replace('_', ' ')}</option>
-                  ))}
-                </select>
+                {canWriteBugs ? (
+                  <select
+                    value={issue.status}
+                    disabled={updatingId === issue.id}
+                    onChange={(e) => handleStatusChange(issue.id, e.target.value)}
+                    className="text-xs px-2 py-1 rounded border border-surface-border bg-surface text-ink focus:outline-none focus:border-brand disabled:opacity-50 shrink-0"
+                  >
+                    {STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>{s.replace('_', ' ')}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-xs px-2 py-1 rounded border border-surface-border bg-surface-muted text-ink-muted shrink-0">
+                    {String(issue.status || '').replace('_', ' ')}
+                  </span>
+                )}
               </div>
             </div>
           ))}

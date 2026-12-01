@@ -10,12 +10,14 @@ jest.mock('../../lib/prisma.js')
 describe('issueService', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    prisma.user.findUnique.mockResolvedValue({ role: 'USER' })
   })
 
   describe('createIssueFromExecution', () => {
     it('creates issue when execution failed', async () => {
       prisma.execution.findUnique.mockResolvedValue({
         id: 'exec-1',
+        userId: 'user-1',
         status: 'FAILED',
         errorMessage: 'Selector not found',
         scenario: { name: 'Login Test' },
@@ -42,6 +44,7 @@ describe('issueService', () => {
     it('returns null for passed execution', async () => {
       prisma.execution.findUnique.mockResolvedValue({
         id: 'exec-1',
+        userId: 'user-1',
         status: 'PASSED',
         scenario: { name: 'Login Test' },
         stepResults: []
@@ -55,6 +58,7 @@ describe('issueService', () => {
     it('returns existing open issue without duplicating', async () => {
       prisma.execution.findUnique.mockResolvedValue({
         id: 'exec-1',
+        userId: 'user-1',
         status: 'FAILED',
         scenario: { name: 'Login Test' },
         stepResults: []
@@ -63,6 +67,21 @@ describe('issueService', () => {
 
       const result = await createIssueFromExecution('exec-1')
       expect(result.id).toBe('existing-issue')
+      expect(prisma.issue.create).not.toHaveBeenCalled()
+    })
+
+    it('skips auto bug for VIEWER owner', async () => {
+      prisma.execution.findUnique.mockResolvedValue({
+        id: 'exec-1',
+        userId: 'viewer-1',
+        status: 'FAILED',
+        scenario: { name: 'Login Test' },
+        stepResults: [],
+      })
+      prisma.user.findUnique.mockResolvedValue({ role: 'VIEWER' })
+
+      const result = await createIssueFromExecution('exec-1')
+      expect(result).toBeNull()
       expect(prisma.issue.create).not.toHaveBeenCalled()
     })
   })

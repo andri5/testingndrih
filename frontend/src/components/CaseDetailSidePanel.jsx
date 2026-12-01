@@ -51,6 +51,7 @@ export default function CaseDetailSidePanel({
   onSaved,
   folderOptions = [],
   onMoveRequest,
+  readOnly = false,
 }) {
   const navigate = useNavigate()
   const [tab, setTab] = useState('details')
@@ -226,7 +227,7 @@ export default function CaseDetailSidePanel({
   )
 
   const handleSave = async () => {
-    if (!scenario) return
+    if (readOnly || !scenario) return
     const name = (meta.name || '').trim()
     if (!name) {
       toast.error('Judul case wajib diisi')
@@ -279,7 +280,7 @@ export default function CaseDetailSidePanel({
   }
 
   const handleAddStep = async () => {
-    if (!scenarioId) return
+    if (readOnly || !scenarioId) return
     setAddingStep(true)
     try {
       // Save in-progress edits first — otherwise reload after create wipes them
@@ -385,9 +386,11 @@ export default function CaseDetailSidePanel({
                     handleSave()
                   }
                 }}
+                readOnly={readOnly}
+                disabled={readOnly}
                 placeholder="Judul case"
                 aria-label="Judul case"
-                className="w-full text-sm sm:text-base font-semibold text-ink leading-snug bg-transparent border border-transparent hover:border-surface-border focus:border-brand focus:bg-white rounded-md px-1.5 py-0.5 -mx-1.5 outline-none transition-colors"
+                className="w-full text-sm sm:text-base font-semibold text-ink leading-snug bg-transparent border border-transparent hover:border-surface-border focus:border-brand focus:bg-white rounded-md px-1.5 py-0.5 -mx-1.5 outline-none transition-colors disabled:hover:border-transparent"
               />
             )}
             {scenario?.folder?.name ? (
@@ -780,7 +783,7 @@ export default function CaseDetailSidePanel({
           >
             Close
           </button>
-          {tab === 'details' && (
+          {tab === 'details' && !readOnly && (
             <ExportFormatButton
               format="primary"
               icon={saving ? Loader2 : Save}
@@ -791,6 +794,9 @@ export default function CaseDetailSidePanel({
               {saving ? 'Saving…' : 'Save'}
             </ExportFormatButton>
           )}
+          {readOnly ? (
+            <span className="text-[11px] text-ink-subtle px-1">Viewer · read-only</span>
+          ) : null}
         </div>
       </div>
     </aside>

@@ -2,7 +2,16 @@ import fs from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { prisma } from '../lib/prisma.js'
+import { assertCanMutateBugs } from '../constants/roles.js'
 import { getIssueById } from './issueService.js'
+
+async function assertUserCanMutateBugs(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  })
+  assertCanMutateBugs(user?.role)
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ISSUE_ATTACHMENTS_DIR = path.resolve(__dirname, '../../uploads/issue-attachments')
@@ -36,6 +45,7 @@ export async function ensureIssueAttachmentDir() {
  * @param {Express.Multer.File[]} files
  */
 export async function addIssueAttachments(userId, issueId, files = []) {
+  await assertUserCanMutateBugs(userId)
   await getIssueById(userId, issueId)
 
   const existing = await prisma.issueAttachment.count({ where: { issueId } })
@@ -97,6 +107,7 @@ export async function addIssueAttachments(userId, issueId, files = []) {
 }
 
 export async function deleteIssueAttachment(userId, issueId, attachmentId) {
+  await assertUserCanMutateBugs(userId)
   await getIssueById(userId, issueId)
   const row = await prisma.issueAttachment.findFirst({
     where: { id: attachmentId, issueId },

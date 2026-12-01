@@ -44,6 +44,22 @@ Lalu approve **Review deployments**.
 
 ---
 
+## Role access matrix
+
+| Capability | ADMIN | LEAD | USER | VIEWER |
+|------------|:-----:|:----:|:----:|:------:|
+| Sidebar menus (preset) | All + Admin | QA + Environments | QA core | QA view |
+| Cases / folders / steps | R/W | R/W | R/W | **R only** |
+| Test runs / executions | R/W | R/W | R/W | **R only** |
+| Bugs | R/W | R/W | R/W | **R only** |
+| Environments | R/W | R/W | — | — |
+| Advanced Tools (smoke/stress/…) | R/W | — | — | — |
+| Admin `/admin` | R/W | — | — | — |
+
+Enforced in API via `requireQaWriter` / `requireEnvAccess` / `adminAuth`, and in UI via `canMutateQa` / `canMutateBugs` / `canMutateEnvironments` (`constants/roles.js`).
+
+---
+
 ## Product version (`APP_VERSION` / `package.json`)
 
 Versi di Settings = **rilis fitur**, bukan “berapa kali deploy”.  

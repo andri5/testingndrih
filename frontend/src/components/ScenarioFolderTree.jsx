@@ -43,6 +43,7 @@ function FolderNode({
   onDelete,
   onCreateChild,
   isProjectRoot = false,
+  readOnly = false,
 }) {
   const isExpanded = expandedIds.has(node.id)
   const isActive = selectedKey === node.id
@@ -111,55 +112,57 @@ function FolderNode({
         <span className="text-[10px] text-ink-subtle tabular-nums shrink-0">
           {node.countRecursive ?? node.count ?? 0}
         </span>
-        <div className="relative">
-          <button
-            type="button"
-            className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-surface-muted"
-            onClick={(e) => {
-              e.stopPropagation()
-              setMenuOpen((v) => !v)
-            }}
-          >
-            <MoreHorizontal size={14} />
-          </button>
-          {menuOpen && (
-            <div className="absolute right-0 top-6 z-20 w-40 rounded-md border border-surface-border bg-white shadow-lg py-1 text-xs">
-              <button
-                type="button"
-                className="w-full px-3 py-1.5 text-left hover:bg-surface-muted flex items-center gap-2"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setMenuOpen(false)
-                  onCreateChild(node.id)
-                }}
-              >
-                <FolderPlus size={12} /> {isProjectRoot ? 'New modul' : 'New fitur'}
-              </button>
-              <button
-                type="button"
-                className="w-full px-3 py-1.5 text-left hover:bg-surface-muted flex items-center gap-2"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setMenuOpen(false)
-                  onRename(node)
-                }}
-              >
-                <Pencil size={12} /> Rename
-              </button>
-              <button
-                type="button"
-                className="w-full px-3 py-1.5 text-left hover:bg-red-50 text-red-600 flex items-center gap-2"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setMenuOpen(false)
-                  onDelete(node)
-                }}
-              >
-                <Trash2 size={12} /> Delete
-              </button>
-            </div>
-          )}
-        </div>
+        {!readOnly ? (
+          <div className="relative">
+            <button
+              type="button"
+              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-surface-muted"
+              onClick={(e) => {
+                e.stopPropagation()
+                setMenuOpen((v) => !v)
+              }}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-6 z-20 w-40 rounded-md border border-surface-border bg-white shadow-lg py-1 text-xs">
+                <button
+                  type="button"
+                  className="w-full px-3 py-1.5 text-left hover:bg-surface-muted flex items-center gap-2"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setMenuOpen(false)
+                    onCreateChild(node.id)
+                  }}
+                >
+                  <FolderPlus size={12} /> {isProjectRoot ? 'New modul' : 'New fitur'}
+                </button>
+                <button
+                  type="button"
+                  className="w-full px-3 py-1.5 text-left hover:bg-surface-muted flex items-center gap-2"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setMenuOpen(false)
+                    onRename(node)
+                  }}
+                >
+                  <Pencil size={12} /> Rename
+                </button>
+                <button
+                  type="button"
+                  className="w-full px-3 py-1.5 text-left hover:bg-red-50 text-red-600 flex items-center gap-2"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setMenuOpen(false)
+                    onDelete(node)
+                  }}
+                >
+                  <Trash2 size={12} /> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
       {isExpanded &&
         (node.children || []).map((child) => (
@@ -171,17 +174,23 @@ function FolderNode({
             expandedIds={expandedIds}
             onSelect={onSelect}
             onToggle={onToggle}
-            onDropScenario={onDropScenario}
+            onDropScenario={readOnly ? undefined : onDropScenario}
             onRename={onRename}
             onDelete={onDelete}
             onCreateChild={onCreateChild}
+            readOnly={readOnly}
           />
         ))}
     </div>
   )
 }
 
-export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, onCollapse }) {
+export default function ScenarioFolderTree({
+  onSelectionChange,
+  onDropScenario,
+  onCollapse,
+  readOnly = false,
+}) {
   const {
     tree,
     counts,
@@ -393,14 +402,16 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={handleCreateProject}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold bg-brand text-white hover:bg-brand-hover"
-            title="New project (root folder)"
-          >
-            <Briefcase size={13} /> New
-          </button>
+          {!readOnly ? (
+            <button
+              type="button"
+              onClick={handleCreateProject}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold bg-brand text-white hover:bg-brand-hover"
+              title="New project (root folder)"
+            >
+              <Briefcase size={13} /> New
+            </button>
+          ) : null}
           {onCollapse && (
             <button
               type="button"
@@ -475,7 +486,7 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
           <span className="text-[10px] font-semibold uppercase tracking-widest text-ink-subtle">
             {showingAllProjects ? 'Projects' : 'Modules'}
           </span>
-          {!showingAllProjects && (
+          {!showingAllProjects && !readOnly && (
             <button
               type="button"
               onClick={() => handleCreate(null)}
@@ -502,13 +513,15 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
                 ? 'Buat project dulu (mis. eRispro), lalu modul & fitur di dalamnya.'
                 : 'Tambah modul (Auth), lalu fitur (Login). Case di folder fitur.'}
             </p>
-            <button
-              type="button"
-              onClick={() => handleCreate(null)}
-              className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:text-brand-hover"
-            >
-              <FolderPlus size={12} /> {showingAllProjects ? 'New project' : 'New modul'}
-            </button>
+            {!readOnly ? (
+              <button
+                type="button"
+                onClick={() => handleCreate(null)}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:text-brand-hover"
+              >
+                <FolderPlus size={12} /> {showingAllProjects ? 'New project' : 'New modul'}
+              </button>
+            ) : null}
           </div>
         )}
         {filteredTree.map((node) => (
@@ -520,11 +533,12 @@ export default function ScenarioFolderTree({ onSelectionChange, onDropScenario, 
             expandedIds={expandedIds}
             onSelect={select}
             onToggle={toggleExpanded}
-            onDropScenario={handleDrop}
+            onDropScenario={readOnly ? undefined : handleDrop}
             onRename={handleRename}
             onDelete={handleDelete}
             onCreateChild={handleCreate}
             isProjectRoot={showingAllProjects}
+            readOnly={readOnly}
           />
         ))}
       </div>

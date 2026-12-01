@@ -3,6 +3,8 @@ import Layout from '../components/Layout'
 import { Card, Button, Badge, Spinner, Alert } from '../components/ui'
 import { environmentAPI } from '../services/api'
 import { useSettingsStore } from '../store/settingsStore'
+import { useAuthStore } from '../store/authStore'
+import { canMutateEnvironments } from '../constants/roles'
 import toast from 'react-hot-toast'
 import { Layers, Plus, Trash2, Key, Star } from 'lucide-react'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
@@ -40,6 +42,8 @@ const emptyEnv = { name: '', description: '', baseUrl: '', isDefault: false }
 const emptyVar = { key: '', value: '', isSecret: false }
 
 export default function EnvironmentsPage() {
+  const user = useAuthStore((s) => s.user)
+  const canAccessEnv = canMutateEnvironments(user?.role)
   const { selectedEnvironmentId, setSelectedEnvironmentId } = useSettingsStore()
   const t = i18n
   const [environments, setEnvironments] = useState([])
@@ -70,12 +74,18 @@ export default function EnvironmentsPage() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    if (!canAccessEnv) {
+      setLoading(false)
+      return
+    }
+    load()
+  }, [canAccessEnv])
 
   useEffect(() => {
-    if (!selectedId) return
+    if (!canAccessEnv || !selectedId) return
     environmentAPI.getResolved(selectedId).then((res) => setPreview(res.data)).catch(() => setPreview(null))
-  }, [selectedId, environments])
+  }, [selectedId, environments, canAccessEnv])
 
   const handleCreateEnv = async (e) => {
     e.preventDefault()
@@ -151,6 +161,21 @@ export default function EnvironmentsPage() {
   const selectEnv = (id) => {
     setSelectedId(id)
     setSelectedEnvironmentId(id)
+  }
+
+  if (!canAccessEnv) {
+    return (
+      <Layout>
+        <div className="linear-card p-6 max-w-lg">
+          <h1 className="text-lg font-semibold text-ink flex items-center gap-2">
+            <Layers size={20} className="text-brand" /> Environments
+          </h1>
+          <p className="text-sm text-ink-muted mt-2">
+            Halaman ini hanya untuk <strong>Admin</strong> dan <strong>QA Lead</strong>.
+          </p>
+        </div>
+      </Layout>
+    )
   }
 
   if (loading) {

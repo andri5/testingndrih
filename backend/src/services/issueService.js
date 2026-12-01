@@ -1,4 +1,13 @@
 import { prisma } from '../lib/prisma.js'
+import { assertCanMutateBugs } from '../constants/roles.js'
+
+async function assertUserCanMutateBugs(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  })
+  assertCanMutateBugs(user?.role)
+}
 
 function issueInclude() {
   return {
@@ -99,6 +108,7 @@ export async function getIssueById(userId, issueId) {
 }
 
 export async function updateIssue(userId, issueId, data) {
+  await assertUserCanMutateBugs(userId)
   await getIssueById(userId, issueId)
   return prisma.issue.update({
     where: { id: issueId },
@@ -116,6 +126,7 @@ export async function updateIssue(userId, issueId, data) {
  * Manual bug report by QA (optional scenario / execution link).
  */
 export async function createManualIssue(userId, payload = {}) {
+  await assertUserCanMutateBugs(userId)
   const title = String(payload.title || '').trim()
   if (!title) {
     throw Object.assign(new Error('Title is required'), { status: 400 })
@@ -184,6 +195,13 @@ export async function createIssueFromExecution(executionId) {
     },
   })
   if (!execution || execution.status !== 'FAILED') return null
+
+  try {
+    await assertUserCanMutateBugs(execution.userId)
+  } catch {
+    // VIEWER (or unknown) runs stay read-only — no auto bug
+    return null
+  }
 
   const existing = await prisma.issue.findFirst({
     where: { executionId, status: { in: ['OPEN', 'IN_PROGRESS'] } },

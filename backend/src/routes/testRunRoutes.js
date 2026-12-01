@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authenticateToken } from '../middleware/auth.js'
+import { requireQaWriter } from '../middleware/rbac.js'
 import {
   createHandler,
   listHandler,
@@ -17,16 +18,16 @@ const router = Router()
 router.use(authenticateToken)
 
 router.get('/', listHandler)
-router.post('/', createHandler)
+router.post('/', requireQaWriter, createHandler)
 router.get('/:id/export', exportHandler)
-router.post('/:id/share', testRunShareController.create)
+router.post('/:id/share', requireQaWriter, testRunShareController.create)
 router.get('/:id/shares', testRunShareController.list)
-router.delete('/:id/shares/:shareId', testRunShareController.revoke)
+router.delete('/:id/shares/:shareId', requireQaWriter, testRunShareController.revoke)
 router.get('/:id', getHandler)
-router.post('/:id/close', closeHandler)
-router.post('/:id/items', addItemsHandler)
-router.patch('/:id/items/:itemId', updateItemHandler)
-router.delete('/:id/items/:itemId', removeItemHandler)
-router.post('/:id/items/:itemId/start-manual', startManualHandler)
+router.post('/:id/close', requireQaWriter, closeHandler)
+router.post('/:id/items', requireQaWriter, addItemsHandler)
+router.patch('/:id/items/:itemId', requireQaWriter, updateItemHandler)
+router.delete('/:id/items/:itemId', requireQaWriter, removeItemHandler)
+router.post('/:id/items/:itemId/start-manual', requireQaWriter, startManualHandler)
 
 export default router

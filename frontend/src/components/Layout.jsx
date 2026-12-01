@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
+import { canMutateQa } from '../constants/roles'
 import {
   resolveUserMenuKeys,
   pathToMenuKey,
@@ -74,6 +75,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   const navigate = useNavigate()
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
+  const canWriteFolders = canMutateQa(user?.role)
   const logout = useAuthStore((state) => state.logout)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -597,11 +599,12 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             data-folder-pane
           >
             <ScenarioFolderTree
+              readOnly={!canWriteFolders}
               onSelectionChange={(key) => {
                 onFolderSelectionChange?.(key)
                 setFolderPaneOpen(false)
               }}
-              onDropScenario={handleFolderDrop}
+              onDropScenario={canWriteFolders ? handleFolderDrop : undefined}
               onCollapse={() => setFolderPaneOpen(false)}
             />
           </aside>
@@ -620,10 +623,11 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
         >
           <div className="w-64 h-full overflow-y-auto">
             <ScenarioFolderTree
+              readOnly={!canWriteFolders}
               onSelectionChange={(key) => {
                 onFolderSelectionChange?.(key)
               }}
-              onDropScenario={handleFolderDrop}
+              onDropScenario={canWriteFolders ? handleFolderDrop : undefined}
               onCollapse={() => setFolderPaneOpen(false)}
             />
           </div>

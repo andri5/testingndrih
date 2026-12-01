@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { executionAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
+import { canMutateBugs } from '../constants/roles'
 
 const RESULT_OPTIONS = [
   { value: '', label: 'Not Run', color: 'text-slate-600 border-slate-300 bg-white' },
@@ -48,6 +49,7 @@ export default function ManualRunPanel({
   assigneeOverride = null,
 }) {
   const user = useAuthStore((s) => s.user)
+  const canWriteBugs = canMutateBugs(user?.role)
   const assigneeName =
     assigneeOverride?.name ||
     assigneeOverride?.email ||
@@ -167,8 +169,8 @@ export default function ManualRunPanel({
       const res = await executionAPI.recordManualStep(executionId, step.id, {
         status: pendingStatus,
         notes: trimmed,
-        createBug,
-        bugTitle: bugTitle.trim() || undefined,
+        createBug: canWriteBugs && createBug,
+        bugTitle: canWriteBugs && createBug ? bugTitle.trim() || undefined : undefined,
         severity,
       })
       onRecorded?.(step.id, {
@@ -386,34 +388,42 @@ export default function ManualRunPanel({
                               className="w-full text-sm rounded-md border border-slate-300 px-3 py-2 text-slate-800 bg-white"
                               placeholder="Expected vs actual / blocker reason…"
                             />
-                            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={createBug}
-                                onChange={(e) => setCreateBug(e.target.checked)}
-                              />
-                              Buat bug di Bug Management
-                            </label>
-                            {createBug && (
-                              <div className="grid gap-2 sm:grid-cols-2">
-                                <input
-                                  type="text"
-                                  value={bugTitle}
-                                  onChange={(e) => setBugTitle(e.target.value)}
-                                  placeholder="Judul bug (opsional)"
-                                  className="text-sm rounded-md border border-slate-300 px-3 py-2 bg-white"
-                                />
-                                <select
-                                  value={severity}
-                                  onChange={(e) => setSeverity(e.target.value)}
-                                  className="text-sm rounded-md border border-slate-300 px-3 py-2 bg-white"
-                                >
-                                  <option value="LOW">LOW</option>
-                                  <option value="MEDIUM">MEDIUM</option>
-                                  <option value="HIGH">HIGH</option>
-                                  <option value="CRITICAL">CRITICAL</option>
-                                </select>
-                              </div>
+                            {canWriteBugs ? (
+                              <>
+                                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={createBug}
+                                    onChange={(e) => setCreateBug(e.target.checked)}
+                                  />
+                                  Buat bug di Bug Management
+                                </label>
+                                {createBug && (
+                                  <div className="grid gap-2 sm:grid-cols-2">
+                                    <input
+                                      type="text"
+                                      value={bugTitle}
+                                      onChange={(e) => setBugTitle(e.target.value)}
+                                      placeholder="Judul bug (opsional)"
+                                      className="text-sm rounded-md border border-slate-300 px-3 py-2 bg-white"
+                                    />
+                                    <select
+                                      value={severity}
+                                      onChange={(e) => setSeverity(e.target.value)}
+                                      className="text-sm rounded-md border border-slate-300 px-3 py-2 bg-white"
+                                    >
+                                      <option value="LOW">LOW</option>
+                                      <option value="MEDIUM">MEDIUM</option>
+                                      <option value="HIGH">HIGH</option>
+                                      <option value="CRITICAL">CRITICAL</option>
+                                    </select>
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <p className="text-[11px] text-slate-500">
+                                Viewer tidak bisa membuat bug — notes tetap tersimpan di hasil step.
+                              </p>
                             )}
                             <div className="flex flex-wrap gap-2">
                               <button

@@ -1,5 +1,6 @@
 import express from 'express'
 import { authenticateToken } from '../middleware/auth.js'
+import { requireQaWriter } from '../middleware/rbac.js'
 import {
   listFoldersHandler,
   createFolderHandler,
@@ -12,8 +13,8 @@ const router = express.Router()
 router.use(authenticateToken)
 
 router.get('/', listFoldersHandler)
-router.post('/', createFolderHandler)
-router.patch('/:id', updateFolderHandler)
-router.delete('/:id', deleteFolderHandler)
+router.post('/', requireQaWriter, createFolderHandler)
+router.patch('/:id', requireQaWriter, updateFolderHandler)
+router.delete('/:id', requireQaWriter, deleteFolderHandler)
 
 export default router

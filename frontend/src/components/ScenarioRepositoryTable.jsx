@@ -278,9 +278,10 @@ export default function ScenarioRepositoryTable({
   createEmptyLabel = 'New case',
   reorderEnabled = false,
   compact = false,
+  readOnly = false,
 }) {
   const allSelected = scenarios.length > 0 && scenarios.every((s) => selectedIds.has(s.id))
-  const canReorder = Boolean(onReorder) && reorderEnabled
+  const canReorder = Boolean(onReorder) && reorderEnabled && !readOnly
   const [draggingId, setDraggingId] = useState(null)
   const [dropTargetId, setDropTargetId] = useState(null)
 
@@ -559,16 +560,20 @@ export default function ScenarioRepositoryTable({
                       data-row-action
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <RowActions
-                        s={s}
-                        folderOptions={folderOptions}
-                        onOpen={onOpen}
-                        onEdit={onEdit}
-                        onDuplicate={onDuplicate}
-                        onDelete={onDelete}
-                        onMoveRequest={onMoveRequest}
-                        compact={compact}
-                      />
+                      {readOnly ? (
+                        <span className="text-[10px] text-ink-subtle px-1">View</span>
+                      ) : (
+                        <RowActions
+                          s={s}
+                          folderOptions={folderOptions}
+                          onOpen={onOpen}
+                          onEdit={onEdit}
+                          onDuplicate={onDuplicate}
+                          onDelete={onDelete}
+                          onMoveRequest={onMoveRequest}
+                          compact={compact}
+                        />
+                      )}
                     </td>
                   </tr>
                 )

@@ -15,6 +15,8 @@ import CaseDetailSidePanel from '../components/CaseDetailSidePanel'
 import { Tooltip } from '../components/ui'
 import { useScenarioStore } from '../store/scenarioStore'
 import { useFolderStore } from '../store/folderStore'
+import { useAuthStore } from '../store/authStore'
+import { canMutateQa } from '../constants/roles'
 import { executionAPI, testRunAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
 const i18n = {
@@ -46,6 +48,8 @@ const i18n = {
 
 export default function ScenariosPage() {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const canWrite = canMutateQa(user?.role)
   const menuRef = useRef(null)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingScenario, setEditingScenario] = useState(null)
@@ -701,7 +705,7 @@ export default function ScenariosPage() {
               </p>
             ) : null}
           </div>
-          {!showCreateForm && !editingScenario && (
+          {!showCreateForm && !editingScenario && canWrite && (
             <div className="flex flex-wrap gap-2 self-start" ref={menuRef}>
               <input
                 type="file"
@@ -867,7 +871,7 @@ export default function ScenariosPage() {
         )}
 
         {/* Bulk Execute Panel */}
-        {!showCreateForm && !editingScenario && selectedIds.size > 0 && (
+        {!showCreateForm && !editingScenario && canWrite && selectedIds.size > 0 && (
           <div className="bg-[#0F766E]/10 border border-[#0F766E]/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex-1">
               <p className="text-sm font-semibold text-[#E0E0E2]">
@@ -983,26 +987,33 @@ export default function ScenariosPage() {
                 selectedIds={selectedIds}
                 activeId={panelCaseId}
                 compact={Boolean(panelCaseId)}
-                onToggleSelect={handleToggleSelect}
-                onToggleSelectAll={handleSelectAll}
+                readOnly={!canWrite}
+                onToggleSelect={canWrite ? handleToggleSelect : undefined}
+                onToggleSelectAll={canWrite ? handleSelectAll : undefined}
                 onOpen={handleViewScenario}
-                onEdit={handleEditScenario}
-                onDuplicate={handleDuplicateScenario}
-                onDelete={(s) => {
-                  if (panelCaseId && (s?.id === panelCaseId || s === panelCaseId)) {
-                    setPanelCaseId(null)
-                  }
-                  handleDeleteScenario(s)
-                }}
-                onToggleFavorite={handleToggleFavorite}
-                onMoveRequest={handleMoveRequest}
-                onReorder={selectedFolderKey === 'all' ? undefined : handleReorder}
-                reorderEnabled={selectedFolderKey !== 'all'}
+                onEdit={canWrite ? handleEditScenario : undefined}
+                onDuplicate={canWrite ? handleDuplicateScenario : undefined}
+                onDelete={
+                  canWrite
+                    ? (s) => {
+                        if (panelCaseId && (s?.id === panelCaseId || s === panelCaseId)) {
+                          setPanelCaseId(null)
+                        }
+                        handleDeleteScenario(s)
+                      }
+                    : undefined
+                }
+                onToggleFavorite={canWrite ? handleToggleFavorite : undefined}
+                onMoveRequest={canWrite ? handleMoveRequest : undefined}
+                onReorder={
+                  canWrite && selectedFolderKey !== 'all' ? handleReorder : undefined
+                }
+                reorderEnabled={canWrite && selectedFolderKey !== 'all'}
                 folderOptions={folderOptions}
                 isLoading={isLoading}
                 emptyTitle={emptyState.title}
                 emptyHint={emptyState.hint}
-                onCreateEmpty={() => setShowCreateForm(true)}
+                onCreateEmpty={canWrite ? () => setShowCreateForm(true) : undefined}
                 createEmptyLabel={t.createManual}
               />
               {pagination.hasMore && (
@@ -1028,7 +1039,8 @@ export default function ScenariosPage() {
                     scenarioId={panelCaseId}
                     scenarioIds={panelScenarioIds}
                     folderOptions={folderOptions}
-                    onMoveRequest={handleMoveRequest}
+                    readOnly={!canWrite}
+                    onMoveRequest={canWrite ? handleMoveRequest : undefined}
                     onClose={() => setPanelCaseId(null)}
                     onSelectId={setPanelCaseId}
                     onSaved={(updated) => {

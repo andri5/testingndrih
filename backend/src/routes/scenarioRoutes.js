@@ -21,6 +21,7 @@ import {
   bulkAssignOwnerHandler,
 } from '../controllers/scenarioController.js'
 import { authenticateToken } from '../middleware/auth.js'
+import { requireQaWriter } from '../middleware/rbac.js'
 import { rejectSqlInjection } from '../middleware/sqlInjectionGuard.js'
 import { MAX_FILE_BYTES } from '../services/scenarioAttachmentService.js'
 import testStepRoutes from './testStepRoutes.js'
@@ -38,7 +39,12 @@ router.use(authenticateToken)
  * POST /api/scenarios
  * Create a new scenario
  */
-router.post('/', rejectSqlInjection({ body: ['name', 'description', 'url'] }), createScenarioHandler)
+router.post(
+  '/',
+  requireQaWriter,
+  rejectSqlInjection({ body: ['name', 'description', 'url'] }),
+  createScenarioHandler
+)
 
 /**
  * GET /api/scenarios
@@ -50,13 +56,13 @@ router.get('/', rejectSqlInjection({ query: ['search', 'query', 'q', 'tag'] }), 
  * POST /api/scenarios/move
  * Move scenarios between folders
  */
-router.post('/move', moveScenariosHandler)
+router.post('/move', requireQaWriter, moveScenariosHandler)
 
 /**
  * POST /api/scenarios/bulk-assign-owner
  * Bulk set PIC / owner on selected cases
  */
-router.post('/bulk-assign-owner', bulkAssignOwnerHandler)
+router.post('/bulk-assign-owner', requireQaWriter, bulkAssignOwnerHandler)
 
 /**
  * GET /api/scenarios/tags
@@ -85,32 +91,38 @@ router.get('/:id/runs', getScenarioRunsHandler)
 router.get('/:id/attachments', listScenarioAttachmentsHandler)
 router.post(
   '/:id/attachments',
+  requireQaWriter,
   upload.array('files', 12),
   uploadScenarioAttachmentsHandler
 )
-router.delete('/:id/attachments/:attachmentId', deleteScenarioAttachmentHandler)
+router.delete('/:id/attachments/:attachmentId', requireQaWriter, deleteScenarioAttachmentHandler)
 router.get('/:id/history', getScenarioHistoryHandler)
 
 /**
  * PUT /api/scenarios/:id
  * Update a scenario
  */
-router.put('/:id', rejectSqlInjection({ body: ['name', 'description', 'url'] }), updateScenarioHandler)
+router.put(
+  '/:id',
+  requireQaWriter,
+  rejectSqlInjection({ body: ['name', 'description', 'url'] }),
+  updateScenarioHandler
+)
 
-router.patch('/:id/favorite', toggleFavoriteHandler)
-router.patch('/:id/tags', updateTagsHandler)
+router.patch('/:id/favorite', requireQaWriter, toggleFavoriteHandler)
+router.patch('/:id/tags', requireQaWriter, updateTagsHandler)
 
 /**
  * DELETE /api/scenarios/:id
  * Delete a scenario
  */
-router.delete('/:id', deleteScenarioHandler)
+router.delete('/:id', requireQaWriter, deleteScenarioHandler)
 
 /**
  * POST /api/scenarios/:id/duplicate
  * Duplicate a scenario
  */
-router.post('/:id/duplicate', duplicateScenarioHandler)
+router.post('/:id/duplicate', requireQaWriter, duplicateScenarioHandler)
 
 /**
  * GET /api/scenarios/:id/stats

@@ -9,6 +9,8 @@ import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
 import SeverityBadge from '../components/SeverityBadge'
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
+import { useAuthStore } from '../store/authStore'
+import { canMutateBugs } from '../constants/roles'
 
 const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'CLOSED']
 const SEVERITY_OPTIONS = SEVERITY_LEVELS
@@ -65,6 +67,8 @@ function AttachmentThumbs({ attachments = [], onDelete, onPreview }) {
 
 export default function IssuesPage() {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const canWriteBugs = canMutateBugs(user?.role)
   const fileInputRef = useRef(null)
   const extraFileRef = useRef(null)
   const createPasteZoneRef = useRef(null)
@@ -116,6 +120,10 @@ export default function IssuesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault()
+    if (!canWriteBugs) {
+      toast.error('Viewer hanya bisa melihat bugs')
+      return
+    }
     if (!form.title.trim()) {
       toast.error('Judul bug wajib diisi')
       return
@@ -219,7 +227,9 @@ export default function IssuesPage() {
               Bug Management
             </h1>
             <p className="text-sm text-ink-muted mt-1">
-              Catat bug manual (bisa lampirkan gambar/PDF), atau otomatis saat skenario gagal.
+              {canWriteBugs
+                ? 'Catat bug manual (bisa lampirkan gambar/PDF), atau otomatis saat skenario gagal.'
+                : 'Mode Viewer: daftar bug hanya bisa dilihat (tidak bisa menambah atau mengubah).'}
             </p>
           </div>
           <button
@@ -231,7 +241,8 @@ export default function IssuesPage() {
           </button>
         </div>
 
-        <div className="grid lg:grid-cols-5 gap-4">
+        <div className={`grid gap-4 ${canWriteBugs ? 'lg:grid-cols-5' : ''}`}>
+          {canWriteBugs ? (
           <form
             onSubmit={handleCreate}
             className="order-2 lg:order-1 lg:col-span-2 linear-card p-4 space-y-3"
@@ -351,8 +362,9 @@ export default function IssuesPage() {
               Otomatis: Run FAILED → issue AUTO. Manual: form ini + lampiran (ikut di Share bug).
             </p>
           </form>
+          ) : null}
 
-          <div className="order-1 lg:order-2 lg:col-span-3 linear-card p-4">
+          <div className={`order-1 lg:order-2 linear-card p-4 ${canWriteBugs ? 'lg:col-span-3' : ''}`}>
             <div className="flex flex-wrap gap-2 mb-3">
               <select
                 value={filterStatus}
@@ -430,40 +442,52 @@ export default function IssuesPage() {
                           <AttachmentThumbs
                             attachments={issue.attachments || []}
                             onPreview={setPreviewUrl}
-                            onDelete={(attachmentId) => handleDeleteAttachment(issue.id, attachmentId)}
+                            onDelete={
+                              canWriteBugs
+                                ? (attachmentId) => handleDeleteAttachment(issue.id, attachmentId)
+                                : undefined
+                            }
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadForIssueId(issue.id)
-                              extraFileRef.current?.click()
-                            }}
-                            onFocus={() => setUploadForIssueId(issue.id)}
-                            className="inline-flex items-center justify-center min-h-10 min-w-10 text-xs font-semibold rounded border border-surface-border bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink"
-                            title="Tambah attachment (klik lalu paste)"
-                            aria-label="Tambah attachment"
-                          >
-                            <Paperclip size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShareIssueId(issue.id)}
-                            className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded border border-brand/25 bg-brand-soft text-brand-ink hover:bg-brand/15"
-                            title="Share ke developer"
-                          >
-                            <Link2 size={14} /> Share
-                          </button>
-                          <select
-                            value={issue.status}
-                            onChange={(e) => handleStatusChange(issue.id, e.target.value)}
-                            className="min-h-10 text-xs px-2.5 py-2 rounded border border-surface-border bg-surface text-ink"
-                          >
-                            {STATUS_OPTIONS.map((s) => (
-                              <option key={s} value={s}>{s.replace('_', ' ')}</option>
-                            ))}
-                          </select>
+                          {canWriteBugs ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUploadForIssueId(issue.id)
+                                  extraFileRef.current?.click()
+                                }}
+                                onFocus={() => setUploadForIssueId(issue.id)}
+                                className="inline-flex items-center justify-center min-h-10 min-w-10 text-xs font-semibold rounded border border-surface-border bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink"
+                                title="Tambah attachment (klik lalu paste)"
+                                aria-label="Tambah attachment"
+                              >
+                                <Paperclip size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShareIssueId(issue.id)}
+                                className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded border border-brand/25 bg-brand-soft text-brand-ink hover:bg-brand/15"
+                                title="Share ke developer"
+                              >
+                                <Link2 size={14} /> Share
+                              </button>
+                              <select
+                                value={issue.status}
+                                onChange={(e) => handleStatusChange(issue.id, e.target.value)}
+                                className="min-h-10 text-xs px-2.5 py-2 rounded border border-surface-border bg-surface text-ink"
+                              >
+                                {STATUS_OPTIONS.map((s) => (
+                                  <option key={s} value={s}>{s.replace('_', ' ')}</option>
+                                ))}
+                              </select>
+                            </>
+                          ) : (
+                            <span className="min-h-10 inline-flex items-center text-xs px-2.5 py-2 rounded border border-surface-border bg-surface-muted text-ink-muted">
+                              {String(issue.status || '').replace('_', ' ')}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>

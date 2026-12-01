@@ -1,6 +1,7 @@
 import express from 'express'
 import multer from 'multer'
 import { authenticateToken } from '../middleware/auth.js'
+import { requireQaWriter } from '../middleware/rbac.js'
 import {
   createTestStepHandler,
   getTestStepsHandler,
@@ -33,7 +34,7 @@ router.use(authenticateToken)
  * Create a test step
  * POST /api/scenarios/:scenarioId/steps
  */
-router.post('/', createTestStepHandler)
+router.post('/', requireQaWriter, createTestStepHandler)
 
 /**
  * Get all test steps for a scenario
@@ -45,27 +46,32 @@ router.get('/', getTestStepsHandler)
  * Reorder test steps (MUST BE BEFORE /:stepId routes)
  * PUT /api/scenarios/:scenarioId/steps/reorder
  */
-router.put('/reorder', reorderStepsHandler)
+router.put('/reorder', requireQaWriter, reorderStepsHandler)
 
 /**
  * Bulk delete test steps
  * POST /api/scenarios/:scenarioId/steps/bulk-delete
  */
-router.post('/bulk-delete', bulkDeleteStepsHandler)
+router.post('/bulk-delete', requireQaWriter, bulkDeleteStepsHandler)
 
 /**
  * Batch update test steps (Batch Fix Mode)
  * PUT /api/scenarios/:scenarioId/steps/batch-update
  */
-router.put('/batch-update', batchUpdateStepsHandler)
+router.put('/batch-update', requireQaWriter, batchUpdateStepsHandler)
 
 router.get('/:stepId/attachments', listStepAttachmentsHandler)
 router.post(
   '/:stepId/attachments',
+  requireQaWriter,
   upload.array('files', 8),
   uploadStepAttachmentsHandler
 )
-router.delete('/:stepId/attachments/:attachmentId', deleteStepAttachmentHandler)
+router.delete(
+  '/:stepId/attachments/:attachmentId',
+  requireQaWriter,
+  deleteStepAttachmentHandler
+)
 
 /**
  * Get a single test step
@@ -77,12 +83,12 @@ router.get('/:stepId', getTestStepHandler)
  * Update a test step
  * PUT /api/scenarios/:scenarioId/steps/:stepId
  */
-router.put('/:stepId', updateTestStepHandler)
+router.put('/:stepId', requireQaWriter, updateTestStepHandler)
 
 /**
  * Delete a test step
  * DELETE /api/scenarios/:scenarioId/steps/:stepId
  */
-router.delete('/:stepId', deleteTestStepHandler)
+router.delete('/:stepId', requireQaWriter, deleteTestStepHandler)
 
 export default router

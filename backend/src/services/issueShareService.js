@@ -4,8 +4,17 @@
  */
 import crypto from 'crypto'
 import { prisma } from '../lib/prisma.js'
+import { assertCanMutateBugs } from '../constants/roles.js'
 import { redactObjectSecrets } from '../utils/secretRedaction.js'
 import { getIssueById } from './issueService.js'
+
+async function assertUserCanMutateBugs(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  })
+  assertCanMutateBugs(user?.role)
+}
 
 const TOKEN_PREFIX = 'tsnbug_'
 const DEFAULT_EXPIRES_DAYS = 30
@@ -93,6 +102,7 @@ function toPublicIssueDto(issue, failedSteps = []) {
 }
 
 export async function createIssueShare(userId, issueId, { expiresInDays } = {}, baseUrl = '') {
+  await assertUserCanMutateBugs(userId)
   await getIssueById(userId, issueId)
 
   const days = clampExpiresDays(expiresInDays)
@@ -133,6 +143,7 @@ export async function listIssueShares(userId, issueId) {
 }
 
 export async function revokeIssueShare(userId, issueId, shareId) {
+  await assertUserCanMutateBugs(userId)
   const share = await prisma.issueShareLink.findFirst({
     where: {
       id: shareId,

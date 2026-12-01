@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authenticateToken } from '../middleware/auth.js'
+import { requireEnvAccess } from '../middleware/rbac.js'
 import { rejectSqlInjection } from '../middleware/sqlInjectionGuard.js'
 import {
   listHandler,
@@ -14,6 +15,7 @@ import {
 
 const router = Router()
 router.use(authenticateToken)
+router.use(requireEnvAccess)
 
 router.get('/', listHandler)
 router.post('/', rejectSqlInjection({ body: ['name', 'description', 'baseUrl'] }), createHandler)

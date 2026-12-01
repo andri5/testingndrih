@@ -5,6 +5,22 @@ export const ASSIGNABLE_ROLES = ['ADMIN', 'LEAD', 'USER', 'VIEWER']
 
 export const NON_ADMIN_ROLES = ['LEAD', 'USER', 'VIEWER']
 
+/**
+ * Access matrix (product intent):
+ *
+ * | Capability              | ADMIN | LEAD | USER | VIEWER |
+ * |-------------------------|:-----:|:----:|:----:|:------:|
+ * | Menus (preset)          | all   | QA+Env | QA  | QA view |
+ * | Cases / folders / steps | R/W   | R/W  | R/W  | R      |
+ * | Test runs / executions  | R/W   | R/W  | R/W  | R      |
+ * | Bugs                    | R/W   | R/W  | R/W  | R      |
+ * | Environments            | R/W   | R/W  | —    | —      |
+ * | Advanced Tools          | R/W   | —    | —    | —      |
+ * | Admin (/admin)          | R/W   | —    | —    | —      |
+ */
+export const QA_WRITER_ROLES = ['ADMIN', 'LEAD', 'USER']
+export const ENV_ACCESS_ROLES = ['ADMIN', 'LEAD']
+
 export const ROLE_DEFINITIONS = [
   {
     key: 'ADMIN',
@@ -28,7 +44,7 @@ export const ROLE_DEFINITIONS = [
     key: 'VIEWER',
     label: 'Viewer',
     description:
-      'Read-focused: Dashboard, Cases, Test Runs, Reports, Bugs — follow progress without Tools.',
+      'Read-focused: Dashboard, Cases, Test Runs, Reports, Bugs (view only) — follow progress without Tools.',
   },
 ]
 
@@ -53,7 +69,7 @@ export const ROLE_MENU_SUMMARY = {
   ADMIN: 'All menus + Admin (/admin)',
   LEAD: 'Dashboard, Cases, Test Runs, Reports, Bugs, Environments',
   USER: 'Dashboard, Cases, Test Runs, Reports, Bugs',
-  VIEWER: 'Dashboard, Cases, Test Runs, Reports, Bugs (no Tools)',
+  VIEWER: 'Dashboard, Cases, Test Runs, Reports, Bugs read-only (no Tools)',
 }
 
 export function isAssignableRole(role) {
@@ -62,6 +78,36 @@ export function isAssignableRole(role) {
 
 export function isAdminRole(role) {
   return role === 'ADMIN'
+}
+
+/** Cases, runs, executions, bugs, import, recorder — writers only (not VIEWER). */
+export function canMutateQa(role) {
+  return QA_WRITER_ROLES.includes(role)
+}
+
+/** VIEWER may browse Bugs but cannot create / edit / attach / share. */
+export function canMutateBugs(role) {
+  return canMutateQa(role)
+}
+
+export function canMutateEnvironments(role) {
+  return ENV_ACCESS_ROLES.includes(role)
+}
+
+export function assertCanMutateBugs(role) {
+  if (!canMutateBugs(role)) {
+    throw Object.assign(new Error('Viewer is read-only and cannot create or edit bugs'), {
+      status: 403,
+    })
+  }
+}
+
+export function assertCanMutateQa(role) {
+  if (!canMutateQa(role)) {
+    throw Object.assign(new Error('Viewer is read-only for cases, runs, and executions'), {
+      status: 403,
+    })
+  }
 }
 
 export function getRoleMenuPreset(role) {

@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { executionController } from '../controllers/executionController.js'
 import { executionShareController } from '../controllers/executionShareController.js'
 import { authenticateToken } from '../middleware/auth.js'
+import { requireQaWriter } from '../middleware/rbac.js'
 
 const executionRoutes = Router()
 
@@ -25,14 +26,27 @@ executionRoutes.post('/:executionId/viewer-resume', executionController.viewerRe
 executionRoutes.use(authenticateToken)
 
 // Manual QA checklist (no Playwright) — register before /:executionId
-executionRoutes.post('/manual/:scenarioId/start', executionController.startManualRun)
+executionRoutes.post(
+  '/manual/:scenarioId/start',
+  requireQaWriter,
+  executionController.startManualRun
+)
 executionRoutes.get('/manual/:scenarioId/active', executionController.getActiveManualRun)
 executionRoutes.post(
   '/manual/:executionId/steps/:testStepId',
+  requireQaWriter,
   executionController.recordManualStep
 )
-executionRoutes.post('/manual/:executionId/finish', executionController.finishManualRun)
-executionRoutes.post('/manual/:executionId/cancel', executionController.cancelManualRun)
+executionRoutes.post(
+  '/manual/:executionId/finish',
+  requireQaWriter,
+  executionController.finishManualRun
+)
+executionRoutes.post(
+  '/manual/:executionId/cancel',
+  requireQaWriter,
+  executionController.cancelManualRun
+)
 
 /**
  * @swagger
@@ -74,7 +88,11 @@ executionRoutes.post('/manual/:executionId/cancel', executionController.cancelMa
  *       404:
  *         description: Scenario not found
  */
-executionRoutes.post('/scenarios/:scenarioId', executionController.executeScenario)
+executionRoutes.post(
+  '/scenarios/:scenarioId',
+  requireQaWriter,
+  executionController.executeScenario
+)
 
 /**
  * @swagger
@@ -147,7 +165,11 @@ executionRoutes.get('/:executionId', executionController.getExecutionDetails)
  *       200:
  *         description: Execution cancelled
  */
-executionRoutes.post('/:executionId/cancel', executionController.cancelExecution)
+executionRoutes.post(
+  '/:executionId/cancel',
+  requireQaWriter,
+  executionController.cancelExecution
+)
 
 /**
  * @swagger
@@ -164,7 +186,11 @@ executionRoutes.post('/:executionId/cancel', executionController.cancelExecution
  *       200:
  *         description: Execution deleted
  */
-executionRoutes.delete('/:executionId', executionController.deleteExecution)
+executionRoutes.delete(
+  '/:executionId',
+  requireQaWriter,
+  executionController.deleteExecution
+)
 
 /**
  * @swagger
@@ -197,9 +223,17 @@ executionRoutes.delete('/:executionId', executionController.deleteExecution)
  */
 executionRoutes.get('/:executionId/export', executionController.exportReport)
 
-executionRoutes.post('/:executionId/share', executionShareController.create)
+executionRoutes.post(
+  '/:executionId/share',
+  requireQaWriter,
+  executionShareController.create
+)
 executionRoutes.get('/:executionId/shares', executionShareController.list)
-executionRoutes.delete('/:executionId/shares/:shareId', executionShareController.revoke)
+executionRoutes.delete(
+  '/:executionId/shares/:shareId',
+  requireQaWriter,
+  executionShareController.revoke
+)
 
 export default executionRoutes
 
