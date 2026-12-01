@@ -10,6 +10,8 @@ import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjecti
 import SeverityBadge from '../components/SeverityBadge'
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 import { useAuthStore } from '../store/authStore'
+import InfoTip from '../components/InfoTip'
+import ActionTip from '../components/ActionTip'
 import { canMutateBugs } from '../constants/roles'
 
 const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'CLOSED']
@@ -225,6 +227,7 @@ export default function IssuesPage() {
             <h1 className="text-2xl font-bold text-ink flex items-center gap-2">
               <Bug size={22} className="text-brand" />
               Bug Management
+              <InfoTip tipId="bugs.page" />
             </h1>
             <p className="text-sm text-ink-muted mt-1">
               {canWriteBugs
@@ -351,13 +354,15 @@ export default function IssuesPage() {
                 </p>
               )}
             </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full min-h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-semibold py-2.5 disabled:opacity-50 shadow-sm shadow-brand/20"
-            >
-              {saving ? 'Menyimpan…' : 'Simpan bug'}
-            </button>
+            <ActionTip tipId="bugs.create" className="w-full">
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full min-h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-semibold py-2.5 disabled:opacity-50 shadow-sm shadow-brand/20"
+              >
+                {saving ? 'Menyimpan…' : 'Simpan bug'}
+              </button>
+            </ActionTip>
             <p className="text-[11px] text-ink-subtle leading-relaxed">
               Otomatis: Run FAILED → issue AUTO. Manual: form ini + lampiran (ikut di Share bug).
             </p>
@@ -465,14 +470,16 @@ export default function IssuesPage() {
                               >
                                 <Paperclip size={14} />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setShareIssueId(issue.id)}
-                                className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded border border-brand/25 bg-brand-soft text-brand-ink hover:bg-brand/15"
-                                title="Share ke developer"
-                              >
-                                <Link2 size={14} /> Share
-                              </button>
+                              <ActionTip tipId="bugs.share">
+                                <button
+                                  type="button"
+                                  onClick={() => setShareIssueId(issue.id)}
+                                  className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded border border-brand/25 bg-brand-soft text-brand-ink hover:bg-brand/15"
+                                  title="Share ke developer"
+                                >
+                                  <Link2 size={14} /> Share
+                                </button>
+                              </ActionTip>
                               <select
                                 value={issue.status}
                                 onChange={(e) => handleStatusChange(issue.id, e.target.value)}

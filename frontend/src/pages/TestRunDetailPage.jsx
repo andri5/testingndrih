@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { Card, Badge, Spinner, Alert, Button } from '../components/ui'
 import ExportFormatButton from '../components/ExportFormatButton'
@@ -8,7 +8,10 @@ import TestRunProgressCounts from '../components/TestRunProgressCounts'
 import SeverityBadge from '../components/SeverityBadge'
 import { scenarioAPI, testRunAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
+import { canMutateQa } from '../constants/roles'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
+import InfoTip from '../components/InfoTip'
+import ActionTip from '../components/ActionTip'
 import toast from 'react-hot-toast'
 import {
   ArrowLeft,
@@ -26,6 +29,8 @@ import {
   FileText,
   Bug,
   RotateCcw,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 
 function groupItemsByFeature(items = []) {
@@ -56,6 +61,7 @@ const RESULTS = [
 
 export default function TestRunDetailPage() {
   const { id } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const [run, setRun] = useState(null)
@@ -73,6 +79,11 @@ export default function TestRunDetailPage() {
   const [shareOpen, setShareOpen] = useState(false)
   const [exporting, setExporting] = useState(null)
   const [retestingFailed, setRetestingFailed] = useState(false)
+  const [editingMeta, setEditingMeta] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [savingMeta, setSavingMeta] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -93,7 +104,100 @@ export default function TestRunDetailPage() {
 
   const sealed = run?.status === 'CLOSED'
   const isOwner = Boolean(run?.createdById && user?.id && run.createdById === user.id)
-  const canEdit = isOwner && !sealed
+  const canWrite = canMutateQa(user?.role)
+  const canEdit = isOwner && canWrite && !sealed
+  /** Owner writer may edit title/description or delete even when sealed */
+  const canManageRun = isOwner && canWrite
+
+  const startEditMeta = useCallback(() => {
+    if (!run) return
+    setEditTitle(run.title || '')
+    setEditDescription(run.description || '')
+    setEditingMeta(true)
+  }, [run])
+
+  useEffect(() => {
+    if (!run || !canManageRun) return
+    if (searchParams.get('edit') !== '1') return
+    startEditMeta()
+    const next = new URLSearchParams(searchParams)
+    next.delete('edit')
+    setSearchParams(next, { replace: true })
+  }, [run, canManageRun, searchParams, setSearchParams, startEditMeta])
+
+  const handleSaveMeta = async () => {
+    if (!canManageRun) return
+    const title = editTitle.trim()
+    if (!title) {
+      toast.error('Title wajib diisi')
+      return
+    }
+    setSavingMeta(true)
+    setError(null)
+    try {
+      const res = await testRunAPI.update(id, {
+        title,
+        description: editDescription.trim() || null,
+      })
+      setRun(res.data.run)
+      setEditingMeta(false)
+      toast.success('Test run diperbarui')
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal update test run'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setSavingMeta(false)
+    }
+  }
+
+  const handleDeleteRun = async () => {
+    if (!canManageRun) return
+    if (
+      !window.confirm(
+        `Hapus test run "${run?.title || ''}"? Semua result di run ini ikut terhapus.`
+      )
+    ) {
+      return
+    }
+    setDeleting(true)
+    setError(null)
+    try {
+      await testRunAPI.remove(id)
+      toast.success('Test run dihapus')
+      navigate('/test-runs')
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal hapus test run'
+      setError(msg)
+      toast.error(msg)
+      setDeleting(false)
+    }
+  }
+
+  const handleRemoveCase = async (item) => {
+    if (!canEdit) return
+    if (
+      !window.confirm(
+        `Keluarkan "${item.scenario?.name || 'case'}" dari run ini?`
+      )
+    ) {
+      return
+    }
+    setBusyId(item.id)
+    setError(null)
+    try {
+      const res = await testRunAPI.removeItem(id, item.id)
+      setRun(res.data.run)
+      if (activeId === item.id) setActiveId(null)
+      toast.success('Case dikeluarkan dari run')
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal hapus case dari run'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const advanceToNextCase = (items, currentItemId) => {
     const flat = groupItemsByFeature(items || []).flatMap((g) => g.items)
@@ -355,7 +459,13 @@ export default function TestRunDetailPage() {
             >
               <ArrowLeft size={14} /> Test Runs
             </button>
-            <h1 className="text-2xl font-bold text-ink">{run.title}</h1>
+            <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2 flex-wrap">
+              <span>{run.title}</span>
+              <InfoTip tipId="test-run-detail.page" />
+            </h1>
+            {run.description ? (
+              <p className="text-sm text-ink-muted mt-1 whitespace-pre-wrap">{run.description}</p>
+            ) : null}
             <p className="text-xs text-ink-muted mt-1">
               Case dikelompokkan per feature folder (1 folder = 1 fitur).
             </p>
@@ -376,61 +486,144 @@ export default function TestRunDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {isOwner && (
-              <ExportFormatButton
-                format="primary"
-                icon={Share2}
-                onClick={() => setShareOpen(true)}
-                title="Share report link"
-              >
-                Share
-              </ExportFormatButton>
+            {canManageRun && (
+              <ActionTip tipId="test-run-detail.edit">
+                <ExportFormatButton
+                  format="html"
+                  icon={Pencil}
+                  onClick={startEditMeta}
+                  disabled={editingMeta || deleting}
+                  title="Edit title / description"
+                >
+                  Edit
+                </ExportFormatButton>
+              </ActionTip>
             )}
-            <ExportFormatButton
-              format="excel"
-              icon={exporting === 'excel' ? Loader2 : FileSpreadsheet}
-              onClick={() => handleExport('excel')}
-              disabled={!!exporting}
-              className={exporting === 'excel' ? '[&_svg]:animate-spin' : ''}
-              title="Download Excel"
-            >
-              Excel
-            </ExportFormatButton>
-            <ExportFormatButton
-              format="pdf"
-              icon={exporting === 'pdf' ? Loader2 : FileText}
-              onClick={() => handleExport('pdf')}
-              disabled={!!exporting}
-              className={exporting === 'pdf' ? '[&_svg]:animate-spin' : ''}
-              title="Download PDF"
-            >
-              PDF
-            </ExportFormatButton>
-            {canEdit && failedOrBlockedCount > 0 && (
+            {isOwner && (
+              <ActionTip tipId="test-run-detail.share">
+                <ExportFormatButton
+                  format="primary"
+                  icon={Share2}
+                  onClick={() => setShareOpen(true)}
+                  title="Share report link"
+                >
+                  Share
+                </ExportFormatButton>
+              </ActionTip>
+            )}
+            <ActionTip tipId="test-run-detail.export">
               <ExportFormatButton
-                format="html"
-                icon={retestingFailed ? Loader2 : RotateCcw}
-                onClick={handleRetestFailed}
-                disabled={retestingFailed || closing || !!exporting}
-                className={retestingFailed ? '[&_svg]:animate-spin' : ''}
-                title="Reset Failed/Blocked ke NOT_RUN (+1 attempt)"
+                format="excel"
+                icon={exporting === 'excel' ? Loader2 : FileSpreadsheet}
+                onClick={() => handleExport('excel')}
+                disabled={!!exporting}
+                className={exporting === 'excel' ? '[&_svg]:animate-spin' : ''}
+                title="Download Excel"
               >
-                Retest failed ({failedOrBlockedCount})
+                Excel
               </ExportFormatButton>
+            </ActionTip>
+            <ActionTip tipId="test-run-detail.export">
+              <ExportFormatButton
+                format="pdf"
+                icon={exporting === 'pdf' ? Loader2 : FileText}
+                onClick={() => handleExport('pdf')}
+                disabled={!!exporting}
+                className={exporting === 'pdf' ? '[&_svg]:animate-spin' : ''}
+                title="Download PDF"
+              >
+                PDF
+              </ExportFormatButton>
+            </ActionTip>
+            {canEdit && failedOrBlockedCount > 0 && (
+              <ActionTip tipId="test-run-detail.retest-failed">
+                <ExportFormatButton
+                  format="html"
+                  icon={retestingFailed ? Loader2 : RotateCcw}
+                  onClick={handleRetestFailed}
+                  disabled={retestingFailed || closing || !!exporting || deleting}
+                  className={retestingFailed ? '[&_svg]:animate-spin' : ''}
+                  title="Reset Failed/Blocked ke NOT_RUN (+1 attempt)"
+                >
+                  Retest failed ({failedOrBlockedCount})
+                </ExportFormatButton>
+              </ActionTip>
             )}
             {canEdit && (
-              <ExportFormatButton
-                format="html"
-                icon={closing ? Loader2 : Lock}
-                onClick={handleClose}
-                disabled={closing || !!exporting || retestingFailed}
-                className={closing ? '[&_svg]:animate-spin' : ''}
-              >
-                Close / Seal
-              </ExportFormatButton>
+              <ActionTip tipId="test-run-detail.close">
+                <ExportFormatButton
+                  format="html"
+                  icon={closing ? Loader2 : Lock}
+                  onClick={handleClose}
+                  disabled={closing || !!exporting || retestingFailed || deleting}
+                  className={closing ? '[&_svg]:animate-spin' : ''}
+                >
+                  Close / Seal
+                </ExportFormatButton>
+              </ActionTip>
+            )}
+            {canManageRun && (
+              <ActionTip tipId="test-run-detail.delete">
+                <ExportFormatButton
+                  format="html"
+                  icon={deleting ? Loader2 : Trash2}
+                  onClick={handleDeleteRun}
+                  disabled={deleting || savingMeta}
+                  className={
+                    deleting
+                      ? '[&_svg]:animate-spin !border-red-200 !text-red-700 !bg-red-50'
+                      : '!border-red-200 !text-red-700 !bg-red-50 hover:!bg-red-100'
+                  }
+                  title="Hapus test run"
+                >
+                  Delete
+                </ExportFormatButton>
+              </ActionTip>
             )}
           </div>
         </div>
+
+        {editingMeta && canManageRun && (
+          <Card>
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-subtle mb-3">
+              Edit test run
+            </p>
+            <label className="block text-xs font-medium text-ink-muted mb-1">Title</label>
+            <input
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="w-full mb-3 text-sm rounded-lg border border-surface-border px-3 py-2"
+              placeholder="Judul run"
+            />
+            <label className="block text-xs font-medium text-ink-muted mb-1">Description</label>
+            <textarea
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              rows={3}
+              className="w-full mb-3 text-sm rounded-lg border border-surface-border px-3 py-2"
+              placeholder="Opsional — catatan siklus / sprint"
+            />
+            <div className="flex flex-wrap gap-2">
+              <ExportFormatButton
+                format="primary"
+                icon={savingMeta ? Loader2 : Pencil}
+                onClick={handleSaveMeta}
+                disabled={savingMeta || !editTitle.trim()}
+                className={savingMeta ? '[&_svg]:animate-spin' : ''}
+              >
+                Save
+              </ExportFormatButton>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditingMeta(false)}
+                disabled={savingMeta}
+              >
+                Cancel
+              </Button>
+            </div>
+          </Card>
+        )}
 
         {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
@@ -517,7 +710,31 @@ export default function TestRunDetailPage() {
                         {item.status}
                       </Badge>
                     </td>
-                    <td className="py-3 text-right text-[11px] text-ink-subtle">Panel →</td>
+                    <td className="py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5 justify-end">
+                        {canEdit && (
+                          <ActionTip tipId="test-run-detail.remove-case">
+                            <button
+                              type="button"
+                              title="Keluarkan dari run"
+                              disabled={busyId === item.id}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleRemoveCase(item)
+                              }}
+                              className="p-1 rounded text-ink-subtle hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                            >
+                              {busyId === item.id ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <Trash2 size={14} />
+                              )}
+                            </button>
+                          </ActionTip>
+                        )}
+                        <span className="text-[11px] text-ink-subtle">Panel →</span>
+                      </div>
+                    </td>
                   </tr>
                     ))}
                   </Fragment>
@@ -582,20 +799,22 @@ export default function TestRunDetailPage() {
                       Result
                     </p>
                     {canEdit && activeItem.status !== 'NOT_RUN' && (
-                      <button
-                        type="button"
-                        disabled={busyId === activeItem.id}
-                        onClick={() => handleRetest(activeItem)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand disabled:opacity-40"
-                        title="Reset ke NOT_RUN dan +1 attempt"
-                      >
-                        {busyId === activeItem.id ? (
-                          <Loader2 size={12} className="animate-spin" />
-                        ) : (
-                          <RotateCcw size={12} />
-                        )}
-                        Retest
-                      </button>
+                      <ActionTip tipId="test-run-detail.retest">
+                        <button
+                          type="button"
+                          disabled={busyId === activeItem.id}
+                          onClick={() => handleRetest(activeItem)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand disabled:opacity-40"
+                          title="Reset ke NOT_RUN dan +1 attempt"
+                        >
+                          {busyId === activeItem.id ? (
+                            <Loader2 size={12} className="animate-spin" />
+                          ) : (
+                            <RotateCcw size={12} />
+                          )}
+                          Retest
+                        </button>
+                      </ActionTip>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -662,19 +881,21 @@ export default function TestRunDetailPage() {
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">
                       Steps ({steps.length})
                     </p>
-                    <button
-                      type="button"
-                      disabled={busyId === activeItem.id || !canEdit}
-                      onClick={() => startChecklist(activeItem)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 disabled:opacity-40"
-                    >
-                      {busyId === activeItem.id ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        <ClipboardList size={12} />
-                      )}
-                      Checklist
-                    </button>
+                    <ActionTip tipId="test-run-detail.checklist">
+                      <button
+                        type="button"
+                        disabled={busyId === activeItem.id || !canEdit}
+                        onClick={() => startChecklist(activeItem)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 disabled:opacity-40"
+                      >
+                        {busyId === activeItem.id ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <ClipboardList size={12} />
+                        )}
+                        Checklist
+                      </button>
+                    </ActionTip>
                   </div>
                   {stepsLoading ? (
                     <div className="flex justify-center py-6">

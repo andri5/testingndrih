@@ -8,6 +8,7 @@ import UserActivityLog from '../components/UserActivityLog'
 import SiteAnalytics from '../components/SiteAnalytics'
 import LandingFeedbackAdmin from '../components/landing/LandingFeedbackAdmin'
 import apiClient from '../services/api'
+import InfoTip from '../components/InfoTip'
 
 const cardCls = 'bg-[#1A1A1C] border border-[#2D2D2F] rounded-xl p-6'
 const sectionTitleCls = 'text-sm font-semibold text-[#E0E0E2] uppercase tracking-wider mb-4'
@@ -58,7 +59,10 @@ export default function AdminPage() {
     <Layout>
       <div className="space-y-6 max-w-5xl">
         <div>
-          <h1 className="text-xl font-semibold text-[#E0E0E2]">Admin</h1>
+          <h1 className="text-xl font-semibold text-[#E0E0E2] inline-flex items-center gap-2">
+            Admin
+            <InfoTip tipId="admin.page" />
+          </h1>
           <p className="text-sm text-[#666] mt-0.5">
             Users, menus, integrations, OWASP security, and site tools — separate from personal Settings.
           </p>

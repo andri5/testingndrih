@@ -78,6 +78,8 @@
 | GET | `/` | List multi-case runs |
 | POST | `/` | Buat run (`title`, `scenarioIds[]`) |
 | GET | `/:id` | Detail + items + progress |
+| PATCH | `/:id` | Update title / description (owner) |
+| DELETE | `/:id` | Hapus run (owner) |
 | POST | `/:id/close` | Close / seal |
 | POST | `/:id/retest-failed` | Retest semua item FAILED/BLOCKED (reset NOT_RUN, +1 attempt) |
 | GET | `/:id/export?format=pdf\|excel` | Download report PDF atau Excel (OPEN / CLOSED) |

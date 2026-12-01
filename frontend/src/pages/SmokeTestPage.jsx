@@ -7,6 +7,7 @@ import ExportButtons from '../components/ExportButtons'
 import Layout from '../components/Layout'
 import apiClient from '../services/api'
 import { analyzeSmokeTestResults } from '../utils/testAnalysis'
+import InfoTip from '../components/InfoTip'
 
 const i18n = {
     title: 'Smoke Tests',
@@ -91,7 +92,10 @@ export default function SmokeTestPage() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
             <div className="flex items-center gap-3 min-w-0">
               <Zap className="w-7 h-7 sm:w-8 sm:h-8 text-orange-500 shrink-0" />
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#E0E0E2] html.theme-light:text-[#1A1A1C] truncate">{t.title}</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#E0E0E2] html.theme-light:text-[#1A1A1C] truncate inline-flex items-center gap-2">
+                {t.title}
+                <InfoTip tipId="smoke-test.page" className="shrink-0" />
+              </h1>
             </div>
             <a
               href="/help/smoke-test"

@@ -13,6 +13,8 @@ import { QuickRecordModal } from '../components/QuickRecordModal'
 import { ImportPreviewModal } from '../components/ImportPreviewModal'
 import CaseDetailSidePanel from '../components/CaseDetailSidePanel'
 import { Tooltip } from '../components/ui'
+import InfoTip from '../components/InfoTip'
+import ActionTip from '../components/ActionTip'
 import { useScenarioStore } from '../store/scenarioStore'
 import { useFolderStore } from '../store/folderStore'
 import { useAuthStore } from '../store/authStore'
@@ -687,7 +689,10 @@ export default function ScenariosPage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-ink-subtle mb-1">
               Repository · {folderLabel}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-ink">{t.title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-ink inline-flex items-center gap-2">
+              {t.title}
+              <InfoTip tipId="cases.page" />
+            </h1>
             <p className="text-ink-muted mt-1">{t.subtitle}</p>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               {currentProject ? (
@@ -728,18 +733,20 @@ export default function ScenariosPage() {
                 className="hidden"
               />
               <div className="relative">
-                <ExportFormatButton
-                  format="primary"
-                  icon={Plus}
-                  onClick={() => setShowCreateMenu(!showCreateMenu)}
-                  className="text-sm !px-3 !py-2"
-                  iconSize={16}
-                  data-testid="create-scenario-btn"
-                  title="New case — blank, template, import, or record"
-                >
-                  {t.createScenarioBtn}
-                  <ChevronDown size={14} className="ml-1 opacity-80" />
-                </ExportFormatButton>
+                <ActionTip tipId="cases.create">
+                  <ExportFormatButton
+                    format="primary"
+                    icon={Plus}
+                    onClick={() => setShowCreateMenu(!showCreateMenu)}
+                    className="text-sm !px-3 !py-2"
+                    iconSize={16}
+                    data-testid="create-scenario-btn"
+                    title="New case — blank, template, import, or record"
+                  >
+                    {t.createScenarioBtn}
+                    <ChevronDown size={14} className="ml-1 opacity-80" />
+                  </ExportFormatButton>
+                </ActionTip>
 
                 {showCreateMenu && (
                   <div className="absolute top-full right-0 mt-2 w-64 bg-white dark:bg-[#1F1E22] html.theme-light:bg-white border border-[#DDDDE0] dark:border-[rgba(255,255,255,0.12)] html.theme-light:border-[#DDDDE0] rounded-xl shadow-lg z-10 overflow-hidden p-1.5">
@@ -1025,10 +1032,11 @@ export default function ScenariosPage() {
               />
               {pagination.total > pageSize && (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
-                  <p className="text-xs text-ink-muted tabular-nums">
+                  <p className="text-xs text-ink-muted tabular-nums inline-flex items-center gap-1.5">
                     Showing {pagination.skip + 1}-
                     {Math.min(pagination.skip + pageSize, pagination.total)} of {pagination.total}
                     {' · '}page {casePage + 1}/{caseTotalPages}
+                    <InfoTip tipId="cases.pagination" iconSize={12} />
                   </p>
                   <div className="flex gap-2">
                     <Button

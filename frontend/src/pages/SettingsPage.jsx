@@ -12,6 +12,7 @@ import {
   compressProfilePicture,
 } from '../utils/profilePictureStorage'
 import { APP_VERSION } from '../constants/appVersion'
+import InfoTip from '../components/InfoTip'
 
 const inputCls =
   'w-full px-3 py-2 bg-[#0F0E11] border border-[#2D2D2F] rounded-lg text-[#E0E0E2] text-sm placeholder-[#666] focus:outline-none focus:border-[#0F766E] transition'
@@ -108,7 +109,10 @@ export default function SettingsPage() {
     <Layout>
       <div className="space-y-6 max-w-xl">
         <div>
-          <h1 className="text-xl font-semibold text-[#E0E0E2]">Settings</h1>
+          <h1 className="text-xl font-semibold text-[#E0E0E2] inline-flex items-center gap-2">
+            Settings
+            <InfoTip tipId="settings.page" />
+          </h1>
           <p className="text-sm text-[#666] mt-0.5">Akun dan preferensi pribadi Anda.</p>
         </div>
 

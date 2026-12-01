@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
+import { resolveTip } from '../constants/pageTips'
+import { Tooltip } from './ui'
 import {
   resolveUserMenuKeys,
   pathToMenuKey,
@@ -247,10 +249,10 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   const RailLink = ({ item, onNavigate }) => {
     const Icon = item.icon
     const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/')
-    return (
+    const tip = resolveTip(`nav.${item.key}`, user?.role) || item.name
+    const link = (
       <Link
         to={item.path}
-        title={showNavLabels ? undefined : item.name}
         onClick={() => {
           onNavigate?.()
         }}
@@ -269,6 +271,11 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
           <span className="text-sm font-medium truncate">{item.name}</span>
         )}
       </Link>
+    )
+    return (
+      <Tooltip text={tip} position="right" multiline delay={250}>
+        {link}
+      </Tooltip>
     )
   }
 
@@ -295,29 +302,31 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
           const Icon = item.icon
           const isActive =
             location.pathname === item.path || location.pathname.startsWith(item.path + '/')
+          const tip = resolveTip(`nav.${item.key}`, user?.role) || item.name
           return (
-            <Link
-              key={item.path}
-              role="menuitem"
-              to={item.path}
-              onClick={() => {
-                setToolsOpen(false)
-                onNavigate?.()
-              }}
-              className={
-                labels
-                  ? [
-                      'flex items-center gap-2 px-2.5 py-2 rounded-md text-sm transition-colors',
-                      isActive
-                        ? 'bg-brand/80 text-white'
-                        : 'text-white/65 hover:bg-white/10 hover:text-white',
-                    ].join(' ')
-                  : 'flex items-center gap-2.5 px-3 py-2 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink'
-              }
-            >
-              <Icon size={labels ? 14 : 15} className={`shrink-0 ${labels ? '' : 'text-brand'}`} />
-              <span className="truncate">{item.name}</span>
-            </Link>
+            <Tooltip key={item.path} text={tip} position="right" multiline delay={250}>
+              <Link
+                role="menuitem"
+                to={item.path}
+                onClick={() => {
+                  setToolsOpen(false)
+                  onNavigate?.()
+                }}
+                className={
+                  labels
+                    ? [
+                        'flex items-center gap-2 px-2.5 py-2 rounded-md text-sm transition-colors',
+                        isActive
+                          ? 'bg-brand/80 text-white'
+                          : 'text-white/65 hover:bg-white/10 hover:text-white',
+                      ].join(' ')
+                    : 'flex items-center gap-2.5 px-3 py-2 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink'
+                }
+              >
+                <Icon size={labels ? 14 : 15} className={`shrink-0 ${labels ? '' : 'text-brand'}`} />
+                <span className="truncate">{item.name}</span>
+              </Link>
+            </Tooltip>
           )
         })}
       </div>
@@ -330,33 +339,39 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
         className={['relative shrink-0', labels ? 'w-full mt-1' : 'mt-1']}
         ref={toolsRef}
       >
-        <button
-          type="button"
-          title={labels ? undefined : 'Tools'}
-          aria-expanded={toolsOpen}
-          aria-haspopup="menu"
-          onClick={() => setToolsOpen((v) => !v)}
-          className={[
-            'rounded-lg flex items-center transition-colors',
-            labels
-              ? 'w-full h-10 px-2.5 gap-2.5 justify-start'
-              : 'w-10 h-10 justify-center',
-            toolsActive
-              ? 'bg-brand text-white'
-              : 'text-white/70 hover:bg-white/10 hover:text-white',
-          ].join(' ')}
+        <Tooltip
+          text={resolveTip('nav.tools', user?.role) || 'Tools'}
+          position="right"
+          multiline
+          delay={250}
         >
-          <Wrench size={18} className="shrink-0" strokeWidth={2} />
-          {labels && (
-            <>
-              <span className="text-sm font-medium flex-1 text-left truncate">Tools</span>
-              <ChevronDown
-                size={14}
-                className={`shrink-0 opacity-70 transition-transform ${toolsOpen ? 'rotate-180' : ''}`}
-              />
-            </>
-          )}
-        </button>
+          <button
+            type="button"
+            aria-expanded={toolsOpen}
+            aria-haspopup="menu"
+            onClick={() => setToolsOpen((v) => !v)}
+            className={[
+              'rounded-lg flex items-center transition-colors',
+              labels
+                ? 'w-full h-10 px-2.5 gap-2.5 justify-start'
+                : 'w-10 h-10 justify-center',
+              toolsActive
+                ? 'bg-brand text-white'
+                : 'text-white/70 hover:bg-white/10 hover:text-white',
+            ].join(' ')}
+          >
+            <Wrench size={18} className="shrink-0" strokeWidth={2} />
+            {labels && (
+              <>
+                <span className="text-sm font-medium flex-1 text-left truncate">Tools</span>
+                <ChevronDown
+                  size={14}
+                  className={`shrink-0 opacity-70 transition-transform ${toolsOpen ? 'rotate-180' : ''}`}
+                />
+              </>
+            )}
+          </button>
+        </Tooltip>
         {toolsOpen && (
           labels ? (
             <div className="mt-1 ml-2 pl-2 border-l border-white/15 space-y-1 max-h-[min(40vh,16rem)] overflow-y-auto">
@@ -419,37 +434,49 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             {labels && <span className="text-sm font-medium">How to use</span>}
           </button>
           {user?.role === 'ADMIN' && (
+            <Tooltip
+              text={resolveTip('nav.admin', user?.role) || 'Admin'}
+              position="right"
+              multiline
+              delay={250}
+            >
+              <Link
+                to="/admin"
+                onClick={() => onNavigate?.()}
+                className={[
+                  'rounded-lg flex items-center transition-colors',
+                  labels ? 'w-full h-10 px-2.5 gap-2.5' : 'w-10 h-10 justify-center',
+                  location.pathname.startsWith('/admin')
+                    ? 'bg-brand text-white'
+                    : 'text-white/70 hover:bg-white/10 hover:text-white',
+                ].join(' ')}
+              >
+                <Shield size={18} className="shrink-0" />
+                {labels && <span className="text-sm font-medium">Admin</span>}
+              </Link>
+            </Tooltip>
+          )}
+          <Tooltip
+            text={resolveTip('nav.settings', user?.role) || 'Settings'}
+            position="right"
+            multiline
+            delay={250}
+          >
             <Link
-              to="/admin"
-              title={labels ? undefined : 'Admin'}
+              to="/settings"
               onClick={() => onNavigate?.()}
               className={[
                 'rounded-lg flex items-center transition-colors',
                 labels ? 'w-full h-10 px-2.5 gap-2.5' : 'w-10 h-10 justify-center',
-                location.pathname.startsWith('/admin')
+                location.pathname.startsWith('/settings')
                   ? 'bg-brand text-white'
                   : 'text-white/70 hover:bg-white/10 hover:text-white',
               ].join(' ')}
             >
-              <Shield size={18} className="shrink-0" />
-              {labels && <span className="text-sm font-medium">Admin</span>}
+              <Settings size={18} className="shrink-0" />
+              {labels && <span className="text-sm font-medium">Settings</span>}
             </Link>
-          )}
-          <Link
-            to="/settings"
-            title={labels ? undefined : 'Settings'}
-            onClick={() => onNavigate?.()}
-            className={[
-              'rounded-lg flex items-center transition-colors',
-              labels ? 'w-full h-10 px-2.5 gap-2.5' : 'w-10 h-10 justify-center',
-              location.pathname.startsWith('/settings')
-                ? 'bg-brand text-white'
-                : 'text-white/70 hover:bg-white/10 hover:text-white',
-            ].join(' ')}
-          >
-            <Settings size={18} className="shrink-0" />
-            {labels && <span className="text-sm font-medium">Settings</span>}
-          </Link>
+          </Tooltip>
         </div>
       </>
     )

@@ -240,6 +240,41 @@ export async function closeTestRun(userId, runId) {
   return withProgress(updated)
 }
 
+/**
+ * Update run metadata (title / description). Owner only; allowed OPEN or CLOSED.
+ */
+export async function updateTestRun(userId, runId, payload = {}) {
+  await getOwnedRun(userId, runId)
+
+  const data = {}
+  if (payload.title !== undefined) {
+    const title = String(payload.title || '').trim()
+    if (!title) throw httpError('Title is required')
+    data.title = title
+  }
+  if (payload.description !== undefined) {
+    const desc = payload.description == null ? '' : String(payload.description).trim()
+    data.description = desc || null
+  }
+  if (!Object.keys(data).length) throw httpError('No fields to update')
+
+  const updated = await prisma.testRun.update({
+    where: { id: runId },
+    data,
+    include: runDetailInclude,
+  })
+  return withProgress(updated)
+}
+
+/**
+ * Delete an entire test run. Owner only; OPEN or CLOSED.
+ */
+export async function deleteTestRun(userId, runId) {
+  await getOwnedRun(userId, runId)
+  await prisma.testRun.delete({ where: { id: runId } })
+  return { deleted: true, id: runId }
+}
+
 export async function updateTestRunItem(userId, runId, itemId, payload = {}) {
   const run = await getOwnedRun(userId, runId)
   if (run.status === 'CLOSED') {

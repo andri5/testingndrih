@@ -45,6 +45,28 @@ export async function closeHandler(req, res, next) {
   }
 }
 
+export async function updateHandler(req, res, next) {
+  try {
+    const run = await testRunService.updateTestRun(
+      req.user.id,
+      req.params.id,
+      req.body || {}
+    )
+    res.json({ success: true, run })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function deleteHandler(req, res, next) {
+  try {
+    const result = await testRunService.deleteTestRun(req.user.id, req.params.id)
+    res.json({ success: true, ...result })
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function updateItemHandler(req, res, next) {
   try {
     const run = await testRunService.updateTestRunItem(

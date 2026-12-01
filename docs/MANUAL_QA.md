@@ -96,6 +96,10 @@ Repository list shows **Last result** (Passed / Failed / Running + %).
 
 ## Fase C — Multi-case Test Runs + bulk + audit
 
+### Role-aware tips
+
+Hover the **?** next to page titles (and sidebar nav items) for short guidance. Text differs by role (e.g. VIEWER sees read-only wording). Primary actions (Create, Retest, Share, …) also show hover tips.
+
 ### Test Runs menu
 
 1. **Test Runs → Create Run** — cases appear **grouped by feature folder** (1 folder = 1 fitur)
@@ -103,7 +107,8 @@ Repository list shows **Last result** (Passed / Failed / Running + %).
 3. Open run → cases listed under each feature header → Pass/Fail/Blocked/Skip (or **Checklist**)
 4. After Pass/Fail/Blocked/Skip, the panel **auto-advances** to the next case
 5. Each case shows **Diuji Nx** (attempt count in this run). Use **Retest** on a finished case (or **Retest failed** in the header) to reset to NOT_RUN and bump the attempt — run stays the same
-6. **Close / Seal** when the cycle is done (results locked)
+6. **Edit** (owner) — change title/description anytime; **Delete** removes the whole run. On OPEN runs, trash on a row removes that case from the run. VIEWER: read-only (no Edit/Delete)
+7. **Close / Seal** when the cycle is done (results locked)
 
 Tip: name the run after the features, e.g. `Sprint 12 · Login + Checkout`.
 

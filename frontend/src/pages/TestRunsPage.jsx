@@ -6,9 +6,11 @@ import ExportFormatButton from '../components/ExportFormatButton'
 import TestRunProgressCounts from '../components/TestRunProgressCounts'
 import { testRunAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
-import { ListChecks, Plus, Loader2, RefreshCw, Folder, X } from 'lucide-react'
+import { ListChecks, Plus, Loader2, RefreshCw, Folder, X, Pencil, Trash2 } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
+import InfoTip from '../components/InfoTip'
+import ActionTip from '../components/ActionTip'
 
 function groupScenariosByFeature(scenarios = []) {
   const map = new Map()
@@ -49,6 +51,7 @@ export default function TestRunsPage() {
   const [featureFilter, setFeatureFilter] = useState('all') // all | __unfiled__ | folderId
   const [caseQuery, setCaseQuery] = useState('')
   const [loadingCases, setLoadingCases] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
 
   const load = async () => {
     setLoading(true)
@@ -154,30 +157,66 @@ export default function TestRunsPage() {
     }
   }
 
+  const handleDeleteRun = async (run) => {
+    if (!canWrite) return
+    const isOwner = run.createdById === user?.id || run.createdBy?.id === user?.id
+    if (!isOwner) {
+      toast.error('Hanya owner yang bisa menghapus run ini')
+      return
+    }
+    if (
+      !window.confirm(
+        `Hapus test run "${run.title}"? Semua result di run ini ikut terhapus.`
+      )
+    ) {
+      return
+    }
+    setDeletingId(run.id)
+    setError(null)
+    try {
+      await testRunAPI.remove(run.id)
+      toast.success('Test run dihapus')
+      await load()
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal hapus test run'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <Layout>
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-ink">Test Runs</h1>
+            <h1 className="text-3xl font-bold text-ink inline-flex items-center gap-2">
+              Test Runs
+              <InfoTip tipId="test-runs.page" />
+            </h1>
             <p className="text-ink-muted mt-1 text-sm">
               Test Run = siklus multi-case per fitur — pilih folder, set Pass/Fail, lalu seal.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ExportFormatButton
-              format="json"
-              icon={loading ? Loader2 : RefreshCw}
-              onClick={load}
-              disabled={loading}
-              className={loading ? '[&_svg]:animate-spin' : ''}
-            >
-              Refresh
-            </ExportFormatButton>
-            {canWrite ? (
-              <ExportFormatButton format="primary" icon={Plus} onClick={openCreate}>
-                New Test Run
+            <ActionTip tipId="test-runs.filter">
+              <ExportFormatButton
+                format="json"
+                icon={loading ? Loader2 : RefreshCw}
+                onClick={load}
+                disabled={loading}
+                className={loading ? '[&_svg]:animate-spin' : ''}
+              >
+                Refresh
               </ExportFormatButton>
+            </ActionTip>
+            {canWrite ? (
+              <ActionTip tipId="test-runs.create">
+                <ExportFormatButton format="primary" icon={Plus} onClick={openCreate}>
+                  New Test Run
+                </ExportFormatButton>
+              </ActionTip>
             ) : (
               <p className="text-xs text-ink-muted self-center">Viewer: lihat saja</p>
             )}
@@ -186,27 +225,29 @@ export default function TestRunsPage() {
 
         {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
-        <div className="flex gap-2">
-          {[
-            { id: '', label: 'All' },
-            { id: 'OPEN', label: 'Open' },
-            { id: 'CLOSED', label: 'Closed' },
-          ].map((f) => (
-            <button
-              key={f.id || 'all'}
-              type="button"
-              onClick={() => {
-                setFilter(f.id)
-                setPage(0)
-              }}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
-                filter === f.id ? 'bg-brand-soft text-brand' : 'text-ink-muted hover:bg-surface-muted'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <ActionTip tipId="test-runs.filter">
+          <div className="flex gap-2">
+            {[
+              { id: '', label: 'All' },
+              { id: 'OPEN', label: 'Open' },
+              { id: 'CLOSED', label: 'Closed' },
+            ].map((f) => (
+              <button
+                key={f.id || 'all'}
+                type="button"
+                onClick={() => {
+                  setFilter(f.id)
+                  setPage(0)
+                }}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
+                  filter === f.id ? 'bg-brand-soft text-brand' : 'text-ink-muted hover:bg-surface-muted'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </ActionTip>
 
         {showCreate && (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] gap-3 items-start">
@@ -382,59 +423,98 @@ export default function TestRunsPage() {
                       <th className="py-2 pr-3 hidden lg:table-cell">Owner</th>
                       <th className="py-2 pr-3 hidden sm:table-cell">Progress</th>
                       <th className="py-2 pr-3 hidden md:table-cell">Created</th>
-                      <th className="py-2 text-right">Open</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runs.map((run) => (
-                      <tr key={run.id} className="border-b border-surface-border/70 hover:bg-surface-muted/40">
-                        <td className="py-3 pr-3 font-medium text-ink">{run.title}</td>
-                        <td className="py-3 pr-3">
-                          <Badge variant={run.status === 'OPEN' ? 'primary' : 'default'}>
-                            {run.status}
-                          </Badge>
-                        </td>
-                        <td className="py-3 pr-3 hidden lg:table-cell text-xs text-ink-muted">
-                          {run.createdBy?.name || run.createdBy?.email || '—'}
-                        </td>
-                        <td className="py-3 pr-3 hidden sm:table-cell min-w-[140px]">
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
-                              <div
-                                className="h-full bg-brand rounded-full"
-                                style={{ width: `${run.progress?.percentComplete || 0}%` }}
-                              />
-                            </div>
-                            <span className="text-xs text-ink-muted w-16 text-right">
-                              {run.progress?.done || 0}/{run.progress?.total || 0}
-                            </span>
+                    <th className="py-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map((run) => {
+                    const isOwner =
+                      run.createdById === user?.id || run.createdBy?.id === user?.id
+                    const canManage = canWrite && isOwner
+                    return (
+                    <tr key={run.id} className="border-b border-surface-border/70 hover:bg-surface-muted/40">
+                      <td className="py-3 pr-3 font-medium text-ink">{run.title}</td>
+                      <td className="py-3 pr-3">
+                        <Badge variant={run.status === 'OPEN' ? 'primary' : 'default'}>
+                          {run.status}
+                        </Badge>
+                      </td>
+                      <td className="py-3 pr-3 hidden lg:table-cell text-xs text-ink-muted">
+                        {run.createdBy?.name || run.createdBy?.email || '—'}
+                      </td>
+                      <td className="py-3 pr-3 hidden sm:table-cell min-w-[140px]">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                            <div
+                              className="h-full bg-brand rounded-full"
+                              style={{ width: `${run.progress?.percentComplete || 0}%` }}
+                            />
                           </div>
-                          <p className="text-[10px] mt-0.5">
-                            <TestRunProgressCounts progress={run.progress} />
-                          </p>
-                        </td>
-                        <td className="py-3 pr-3 hidden md:table-cell text-ink-muted text-xs">
-                          {new Date(run.createdAt).toLocaleString()}
-                        </td>
-                        <td className="py-3 text-right">
-                          <ExportFormatButton
-                            format="csv"
-                            onClick={() => navigate(`/test-runs/${run.id}`)}
-                            className="!px-2"
-                          >
-                            Open
-                          </ExportFormatButton>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
+                          <span className="text-xs text-ink-muted w-16 text-right">
+                            {run.progress?.done || 0}/{run.progress?.total || 0}
+                          </span>
+                        </div>
+                        <p className="text-[10px] mt-0.5">
+                          <TestRunProgressCounts progress={run.progress} />
+                        </p>
+                      </td>
+                      <td className="py-3 pr-3 hidden md:table-cell text-ink-muted text-xs">
+                        {new Date(run.createdAt).toLocaleString()}
+                      </td>
+                      <td className="py-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canManage && (
+                            <ActionTip tipId="test-runs.edit">
+                              <button
+                                type="button"
+                                title="Edit run"
+                                onClick={() => navigate(`/test-runs/${run.id}?edit=1`)}
+                                className="p-1.5 rounded-md text-ink-muted hover:bg-surface-muted hover:text-brand"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            </ActionTip>
+                          )}
+                          {canManage && (
+                            <ActionTip tipId="test-runs.delete">
+                              <button
+                                type="button"
+                                title="Hapus run"
+                                disabled={deletingId === run.id}
+                                onClick={() => handleDeleteRun(run)}
+                                className="p-1.5 rounded-md text-ink-muted hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                              >
+                                {deletingId === run.id ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <Trash2 size={14} />
+                                )}
+                              </button>
+                            </ActionTip>
+                          )}
+                          <ActionTip tipId="test-runs.open">
+                            <ExportFormatButton
+                              format="csv"
+                              onClick={() => navigate(`/test-runs/${run.id}`)}
+                              className="!px-2"
+                            >
+                              Open
+                            </ExportFormatButton>
+                          </ActionTip>
+                        </div>
+                      </td>
+                    </tr>
+                    )
+                  })}
+                </tbody>
                 </table>
               </div>
               {total > PAGE_SIZE && (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-4 border-t border-surface-border">
-                  <p className="text-xs text-ink-muted tabular-nums">
+                  <p className="text-xs text-ink-muted tabular-nums inline-flex items-center gap-1.5">
                     Showing {page * PAGE_SIZE + 1}-{Math.min((page + 1) * PAGE_SIZE, total)} of{' '}
                     {total}
+                    <InfoTip tipId="test-runs.pagination" iconSize={12} />
                   </p>
                   <div className="flex gap-2">
                     <Button

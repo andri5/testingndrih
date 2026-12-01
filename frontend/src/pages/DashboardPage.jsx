@@ -17,6 +17,7 @@ import OpenIssuesWidget from '../components/OpenIssuesWidget'
 import WelcomeSplashModal from '../components/WelcomeSplashModal'
 import ScenarioReminders from '../components/ScenarioReminders'
 import { WELCOME_SPLASH_STORAGE_KEY } from '../constants/welcomeSplash'
+import InfoTip from '../components/InfoTip'
 
 const i18n = {
   welcome: 'Welcome back',
@@ -147,8 +148,11 @@ export default function DashboardPage() {
       )}
       <div className="space-y-6 animate-fade-in">
         <div>
-          <h1 className="text-xl font-semibold text-ink">
-            {t.welcome}, <span className="text-brand">{user?.name || 'User'}</span>
+          <h1 className="text-xl font-semibold text-ink inline-flex items-center gap-2 flex-wrap">
+            <span>
+              {t.welcome}, <span className="text-brand">{user?.name || 'User'}</span>
+            </span>
+            <InfoTip tipId="dashboard.page" />
           </h1>
           <p className="text-ink-muted mt-1 text-sm">{t.hereIs}</p>
         </div>

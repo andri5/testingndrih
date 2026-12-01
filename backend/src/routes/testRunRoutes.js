@@ -6,6 +6,8 @@ import {
   listHandler,
   getHandler,
   closeHandler,
+  updateHandler,
+  deleteHandler,
   updateItemHandler,
   addItemsHandler,
   removeItemHandler,
@@ -26,6 +28,8 @@ router.post('/:id/share', requireQaWriter, testRunShareController.create)
 router.get('/:id/shares', testRunShareController.list)
 router.delete('/:id/shares/:shareId', requireQaWriter, testRunShareController.revoke)
 router.get('/:id', getHandler)
+router.patch('/:id', requireQaWriter, updateHandler)
+router.delete('/:id', requireQaWriter, deleteHandler)
 router.post('/:id/close', requireQaWriter, closeHandler)
 router.post('/:id/retest-failed', requireQaWriter, retestFailedHandler)
 router.post('/:id/items', requireQaWriter, addItemsHandler)

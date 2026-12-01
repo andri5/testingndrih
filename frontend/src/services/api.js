@@ -332,6 +332,8 @@ export const testRunAPI = {
   list: (params = {}) => apiClient.get('/test-runs', { params }),
   create: (data) => apiClient.post('/test-runs', data),
   getById: (id) => apiClient.get(`/test-runs/${id}`),
+  update: (id, data) => apiClient.patch(`/test-runs/${id}`, data),
+  remove: (id) => apiClient.delete(`/test-runs/${id}`),
   close: (id) => apiClient.post(`/test-runs/${id}/close`),
   addItems: (id, scenarioIds) => apiClient.post(`/test-runs/${id}/items`, { scenarioIds }),
   updateItem: (id, itemId, data) => apiClient.patch(`/test-runs/${id}/items/${itemId}`, data),

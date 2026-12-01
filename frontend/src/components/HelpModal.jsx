@@ -83,7 +83,7 @@ const content = {
           {
             num: 2,
             title: 'Set results',
-            desc: 'Pass / Fail / Blocked / Skip per case — panel auto-continues to the next case. Diuji Nx shows attempts; Retest (or Retest failed) resets a case in the same run. Use Checklist for step-level Manual Run. Close / Seal when done.',
+            desc: 'Pass / Fail / Blocked / Skip per case — panel auto-continues to the next case. Diuji Nx shows attempts; Retest (or Retest failed) resets a case in the same run. Hover ? icons and controls for role-aware tips. Use Checklist for step-level Manual Run. Close / Seal when done.',
           },
           {
             num: 3,

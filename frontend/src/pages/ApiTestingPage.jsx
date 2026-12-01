@@ -6,6 +6,7 @@ import { useSettingsStore } from '../store/settingsStore'
 import toast from 'react-hot-toast'
 import { Play, Plus, Trash2, Globe } from 'lucide-react'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import InfoTip from '../components/InfoTip'
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']
 
@@ -151,6 +152,7 @@ export default function ApiTestingPage() {
           <h1 className="text-xl font-semibold text-[#E0E0E2] flex items-center gap-2">
             <Globe size={22} className="text-[#0F766E]" />
             {t.title}
+            <InfoTip tipId="api-testing.page" />
           </h1>
           <p className="text-sm text-[#666] mt-0.5">{t.subtitle}</p>
         </div>

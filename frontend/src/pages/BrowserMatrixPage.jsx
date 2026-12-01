@@ -3,6 +3,7 @@ import Layout from '../components/Layout'
 import api from '../services/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Alert } from '../components/ui'
 import { Loader, CheckCircle2, XCircle } from 'lucide-react'
+import InfoTip from '../components/InfoTip'
 
 const BROWSERS = [
   { id: 'chromium', name: 'Chromium', icon: '⚙️' },
@@ -153,8 +154,9 @@ export default function BrowserMatrixPage() {
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className={`text-3xl font-bold mb-2 ${'text-gray-900'}`}>
+          <h1 className={`text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
             {t.title}
+            <InfoTip tipId="browser-matrix.page" />
           </h1>
           <p className={`${'text-gray-600'}`}>
             {t.description}
