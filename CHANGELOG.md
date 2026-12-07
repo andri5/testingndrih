@@ -1,3 +1,41 @@
+# [1.21.0](https://github.com/andri5/testingndrih/compare/v1.20.0...v1.21.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **auth:** enforce role access matrix so VIEWER stays read-only ([9492022](https://github.com/andri5/testingndrih/commit/94920225e91f04cb1bc05bb06aa9137c27194243))
+* **auth:** let VIEWER read team case steps in test runs ([92f28ff](https://github.com/andri5/testingndrih/commit/92f28ffc2949909505fc66693f04b74d7b1ff6c1))
+* **cases:** keep side panel save and compact row actions usable with v1.32.0 ([98d1b94](https://github.com/andri5/testingndrih/commit/98d1b9479d3f70c7f056ded3d4fb731d9792f305))
+* **deploy:** repair short Telegram notify regex and never fail deploy on notify ([5897d9d](https://github.com/andri5/testingndrih/commit/5897d9ddaea65535d7e546e335fd17a2f80224ea))
+* **deploy:** telegram card lists changes since previous successful deploy ([248f702](https://github.com/andri5/testingndrih/commit/248f702c6a12ff92c7bcc707d495e46db1cbee4d))
+* **test-runs:** let viewer and lead read all team runs as read-only and v1.29.0 ([1948781](https://github.com/andri5/testingndrih/commit/1948781576f7c346557c2ed83f858c2b63e43962))
+* **ui:** clarify empty checklist, trim tips, resizable panes, short Telegram notify ([ceea955](https://github.com/andri5/testingndrih/commit/ceea955fc67fab9065efc65104880ebaf09aaf17))
+* **ui:** collapse Cases row actions into Move and overflow menu ([abdf791](https://github.com/andri5/testingndrih/commit/abdf791220036001599151f158a0eb7edfec1be1))
+* **ui:** keep tooltips from being clipped by the scroll container ([ca2155a](https://github.com/andri5/testingndrih/commit/ca2155aa6ca6a7f5386b3dab9ae1b7348cfbf070))
+* **ui:** remove duplicate Save button from case side panel header with v1.34.0 ([1f56a94](https://github.com/andri5/testingndrih/commit/1f56a94d7b48acb5dc92f824e872dfd811bb3510))
+* **ui:** restore missing comma in security help steps ([b1725ac](https://github.com/andri5/testingndrih/commit/b1725ac4206126bb2a6f2f36cb5c9f45869719b2))
+* **ui:** tooltips use white surface instead of black ([d822e68](https://github.com/andri5/testingndrih/commit/d822e6832a2779744b831ec7ce54feb792ffba38))
+
+
+### Features
+
+* **cases:** add folder picker on new blank case form with v1.31.0 ([828c52b](https://github.com/andri5/testingndrih/commit/828c52bc638a68058d783e4d5b9a1ea7149be267))
+* **cases:** add project filter and eyecatching folder move picker with v1.30.0 ([29a31bb](https://github.com/andri5/testingndrih/commit/29a31bb5f839b0b04eb89bc27c4a6a534525badd))
+* **cases:** use project-prefix sequential scenario codes with v1.33.0 ([704f37d](https://github.com/andri5/testingndrih/commit/704f37df0c03167f34bbb742636c092308856dd5))
+* **security:** add owasp top 10 coverage, sql injection form guards, and v1.21.0 ([cec291c](https://github.com/andri5/testingndrih/commit/cec291c2b8261f057171124a4d84da1f8a080596))
+* **test-runs:** add attempt count and retest in open runs ([6145e34](https://github.com/andri5/testingndrih/commit/6145e3415cd03a8a5d89804130b9976d24dfeb90))
+* **test-runs:** add shareable report links plus PDF and Excel export and v1.27.0 ([8c7a95b](https://github.com/andri5/testingndrih/commit/8c7a95bbb86f3ec033a5d16598d1b2bd8cb42d94))
+* **test-runs:** show related bugs in share PDF Excel and full colored progress labels with v1.28.0 ([b038633](https://github.com/andri5/testingndrih/commit/b038633153fa9047ec3bfc09ed75cfea2d9e3a78))
+* **ui:** add role tips and edit/delete for test runs ([d9b4b05](https://github.com/andri5/testingndrih/commit/d9b4b05886dba18ca390630a5fce451556187daf))
+* **ui:** add testiny-style module-feature folders and v1.25.0 ([35169a3](https://github.com/andri5/testingndrih/commit/35169a390fbde23436e586d44cf78f328a4d4db0))
+* **ui:** apply Lab QA cool theme, mesh background, and v1.23.0 ([ccacd36](https://github.com/andri5/testingndrih/commit/ccacd36688f9a4c9a865e35359b5ac3dc97432d9))
+* **ui:** auto-advance to next case after test run result and v1.26.0 ([4a23ef2](https://github.com/andri5/testingndrih/commit/4a23ef2cac56611ad489ecdfb226d5310f729b18))
+* **ui:** mobile overlays, severity chips, slim help, and v1.24.0 ([b1d1205](https://github.com/andri5/testingndrih/commit/b1d120582f698fc0a4fef8ed4ff1a862d29fbb6d))
+* **ui:** paginate Cases and Test Runs at 15 per page ([4d45b28](https://github.com/andri5/testingndrih/commit/4d45b280668cf6fe4b9e61021c6e0e14546186ea))
+* **ui:** simplify case workflow, tools groups, dashboard, and v1.22.0 ([250aaf0](https://github.com/andri5/testingndrih/commit/250aaf0566985bc103a8eaf62862dfb01fd0fc1f))
+* **ui:** split Admin from Settings into /admin ([82aca9a](https://github.com/andri5/testingndrih/commit/82aca9a61d452b4e15603263740fe1abfd377877))
+* **ui:** teal + coffee brand palette, page subtitles, responsive fixes ([04fc79e](https://github.com/andri5/testingndrih/commit/04fc79e75c356427de10d923abb4ac4b765a67fc))
+
 # [1.20.0](https://github.com/andri5/testingndrih/compare/v1.19.0...v1.20.0) (2026-11-25)
 
 ### Features
