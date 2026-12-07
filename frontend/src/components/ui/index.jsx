@@ -173,14 +173,36 @@ export function CardContent({ children, className = '' }) {
 }
 
 // ─── Tooltip Component ────────────────────────────────────────────────────────
+// Approximate tooltip height plus gap. Used to detect when a top tooltip would be
+// clipped by the nearest scroll container (e.g. the app's <main overflow-auto>).
+const TOOLTIP_CLEARANCE = 64
+
+function wouldClipAbove(node) {
+  if (!node) return false
+  const top = node.getBoundingClientRect().top
+  let boundary = 0
+  for (let el = node.parentElement; el; el = el.parentElement) {
+    if (/(auto|hidden|scroll|clip)/.test(getComputedStyle(el).overflowY)) {
+      boundary = el.getBoundingClientRect().top
+      break
+    }
+  }
+  return top - TOOLTIP_CLEARANCE < boundary
+}
+
 export function Tooltip({ children, text, position = 'top', delay = 300, multiline = false }) {
   const [visible, setVisible] = useState(false)
+  const [placement, setPlacement] = useState(position)
   const timerRef = useRef(null)
+  const wrapRef = useRef(null)
 
   if (!text) return <>{children}</>
 
   const show = () => {
-    timerRef.current = setTimeout(() => setVisible(true), delay)
+    timerRef.current = setTimeout(() => {
+      setPlacement(position === 'top' && wouldClipAbove(wrapRef.current) ? 'bottom' : position)
+      setVisible(true)
+    }, delay)
   }
   const hide = () => {
     clearTimeout(timerRef.current)
@@ -203,6 +225,7 @@ export function Tooltip({ children, text, position = 'top', delay = 300, multili
 
   return (
     <span
+      ref={wrapRef}
       className="relative inline-flex"
       onMouseEnter={show}
       onMouseLeave={hide}
@@ -213,10 +236,10 @@ export function Tooltip({ children, text, position = 'top', delay = 300, multili
       {visible && (
         <span
           role="tooltip"
-          className={`tooltip-popup absolute z-50 w-max px-2.5 py-1.5 rounded-md text-xs font-medium bg-white text-ink border border-surface-border shadow-lg pointer-events-none animate-fade-in ${multiline ? 'max-w-[260px] whitespace-pre-line text-left leading-relaxed' : 'whitespace-nowrap'} ${posClasses[position] ?? posClasses.top}`}
+          className={`tooltip-popup absolute z-50 w-max px-2.5 py-1.5 rounded-md text-xs font-medium bg-white text-ink border border-surface-border shadow-lg pointer-events-none animate-fade-in ${multiline ? 'max-w-[260px] whitespace-pre-line text-left leading-relaxed' : 'whitespace-nowrap'} ${posClasses[placement] ?? posClasses.top}`}
         >
           {text}
-          <span className={`absolute w-0 h-0 border-4 ${arrowClasses[position] ?? arrowClasses.top}`} />
+          <span className={`absolute w-0 h-0 border-4 ${arrowClasses[placement] ?? arrowClasses.top}`} />
         </span>
       )}
     </span>
