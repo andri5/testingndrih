@@ -51,12 +51,26 @@ describe('TestStepController', () => {
       }))
     })
 
-    it('should return 400 if description is missing', async () => {
-      req.body = { type: 'CLICK' }
+    it('should return 400 if type is missing', async () => {
+      req.body = { description: 'test' }
 
       await createTestStepHandler(req, res, next)
 
       expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it('should allow missing description (stored as empty string)', async () => {
+      req.body = { type: 'CLICK' }
+      testStepService.createTestStep.mockResolvedValue({ id: 'step-1' })
+
+      await createTestStepHandler(req, res, next)
+
+      expect(testStepService.createTestStep).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ description: '' })
+      )
+      expect(res.status).toHaveBeenCalledWith(201)
     })
 
     it('should call next on error', async () => {

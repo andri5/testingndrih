@@ -1,13 +1,16 @@
 import {
   ALL_MENU_KEYS,
   DEFAULT_USER_MENU_KEYS,
+  HIDDEN_MENU_KEYS,
   resolveUserMenuKeys,
   validateMenuKeys,
 } from '../menuPermissions.js'
 
+const VISIBLE_MENU_KEYS = ALL_MENU_KEYS.filter((key) => !HIDDEN_MENU_KEYS.includes(key))
+
 describe('menuPermissions', () => {
-  it('resolves all menus for admin', () => {
-    expect(resolveUserMenuKeys({ role: 'ADMIN' })).toEqual(ALL_MENU_KEYS)
+  it('resolves all visible menus for admin (hidden menus excluded)', () => {
+    expect(resolveUserMenuKeys({ role: 'ADMIN' })).toEqual(VISIBLE_MENU_KEYS)
   })
 
   it('uses defaults when user has no assigned menus', () => {
@@ -53,7 +56,7 @@ describe('menuPermissions', () => {
         ['dashboard', 'reports', 'analytics', 'issues', 'scenarios'],
         ['dashboard', 'reports', 'analytics', 'issues']
       )
-    ).toEqual(['dashboard', 'reports', 'analytics', 'issues'])
+    ).toEqual(['dashboard', 'reports', 'issues'])
   })
 
   it('validates menu keys', () => {

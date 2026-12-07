@@ -187,6 +187,7 @@ describe('ScenarioController', () => {
     it('should pass userId to service', async () => {
       req.params = { id: 'scenario-1' }
       req.user.id = 'user-456'
+      req.user.role = 'USER'
 
       scenarioService.getScenarioById.mockResolvedValue({
         id: 'scenario-1'
@@ -196,7 +197,8 @@ describe('ScenarioController', () => {
 
       expect(scenarioService.getScenarioById).toHaveBeenCalledWith(
         'scenario-1',
-        'user-456'
+        'user-456',
+        { role: 'USER' }
       )
     })
 

@@ -139,12 +139,18 @@ describe('TestStepService', () => {
       ).rejects.toThrow('Failed to create test step')
     })
 
-    it('should throw if description missing', async () => {
+    it('should default description to empty string when missing', async () => {
       prisma.scenario.findUnique.mockResolvedValue({ id: scenarioId, userId })
+      prisma.testStep.findFirst.mockResolvedValue(null)
+      prisma.testStep.create.mockResolvedValue({ id: 'step-1' })
+      prisma.testStep.count.mockResolvedValue(1)
+      prisma.scenario.update.mockResolvedValue({})
 
-      await expect(
-        createTestStep(scenarioId, userId, { type: 'CLICK' })
-      ).rejects.toThrow('Failed to create test step')
+      await createTestStep(scenarioId, userId, { type: 'CLICK' })
+
+      expect(prisma.testStep.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ description: '' }) })
+      )
     })
   })
 
@@ -177,7 +183,10 @@ describe('TestStepService', () => {
     it('should throw if scenario not found', async () => {
       prisma.scenario.findUnique.mockResolvedValue(null)
 
-      await expect(getTestSteps(scenarioId, userId)).rejects.toThrow('Failed to get test steps')
+      await expect(getTestSteps(scenarioId, userId)).rejects.toMatchObject({
+        status: 404,
+        message: 'Scenario not found or unauthorized',
+      })
     })
   })
 
@@ -239,7 +248,7 @@ describe('TestStepService', () => {
         id: 'step-1', scenarioId, scenario: { userId, id: scenarioId }
       })
       prisma.testStep.delete.mockResolvedValue({ id: 'step-1' })
-      prisma.testStep.count.mockResolvedValue(2)
+      prisma.testStep.findMany.mockResolvedValue([{ id: 'step-2', stepNumber: 1 }])
       prisma.scenario.update.mockResolvedValue({})
 
       const result = await deleteTestStep('step-1', userId)
