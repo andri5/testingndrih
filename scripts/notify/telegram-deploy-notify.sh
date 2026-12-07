@@ -1,24 +1,31 @@
 #!/bin/bash
-# Short Telegram deploy notifications (GitHub Actions).
-# Usage:
-#   MODE=success TAG=v1.6.0 ./scripts/notify/telegram-deploy-notify.sh
-#   MODE=failure TAG=v1.6.0 ./scripts/notify/telegram-deploy-notify.sh
+# Single-card Telegram deploy notification (GitHub Actions).
+# Changes = commits since the previous SUCCESSFUL production deploy (not the last GitHub Release).
 #
-# Env: DEPLOY_TAG, RELEASE_NOTES_TAG, TELEGRAM_*, GITHUB_*, PROD_SITE_URL
+# Usage:
+#   MODE=success DEPLOY_TAG=main@<sha> ./scripts/notify/telegram-deploy-notify.sh success
+#   MODE=failure DEPLOY_TAG=main@<sha> ./scripts/notify/telegram-deploy-notify.sh failure
+#   DRY_RUN=1 ... -> print the card instead of sending it
+#
+# Env: DEPLOY_TAG, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, GITHUB_TOKEN, GITHUB_REPOSITORY,
+#      GITHUB_RUN_ID, GITHUB_ACTOR, GITHUB_SERVER_URL, PROD_SITE_URL, DEPLOY_WORKFLOW_FILE
 set -euo pipefail
 
 MODE="${1:-${MODE:-success}}"
 TAG="${DEPLOY_TAG:-}"
 REPO="${GITHUB_REPOSITORY:-}"
 ACTOR="${GITHUB_ACTOR:-unknown}"
-RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/${REPO}/actions/runs/${GITHUB_RUN_ID:-0}"
+RUN_ID="${GITHUB_RUN_ID:-0}"
+RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/${REPO}/actions/runs/${RUN_ID}"
 SITE_URL="${PROD_SITE_URL:-https://testsambilngopi.my.id}"
 TOKEN="${TELEGRAM_BOT_TOKEN:-}"
 CHAT_ID="${TELEGRAM_CHAT_ID:-}"
 GH_TOKEN="${GITHUB_TOKEN:-}"
-NOTES_TAG_HINT="${RELEASE_NOTES_TAG:-}"
+WORKFLOW_FILE="${DEPLOY_WORKFLOW_FILE:-deploy-production.yml}"
+MAX_BULLETS=4
+DRY_RUN="${DRY_RUN:-0}"
 
-if [ -z "${TOKEN}" ] || [ -z "${CHAT_ID}" ]; then
+if [ "${DRY_RUN}" != "1" ] && { [ -z "${TOKEN}" ] || [ -z "${CHAT_ID}" ]; }; then
   echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — skipping notification"
   exit 0
 fi
@@ -27,6 +34,10 @@ send_message() {
   local text="$1"
   if [ "${#text}" -gt 3500 ]; then
     text="${text:0:3480}"$'\n…'
+  fi
+  if [ "${DRY_RUN}" = "1" ]; then
+    printf '%s\n' "${text}"
+    return 0
   fi
   local payload
   payload=$(jq -n \
@@ -57,11 +68,11 @@ resolve_head_sha() {
   local tag="$1"
   if [[ "${tag}" == main@* ]]; then
     echo "${tag#main@}"
-    return
+    return 0
   fi
   if [ "${tag}" = "main" ]; then
     gh_api "/commits/main" | jq -r '.sha // empty'
-    return
+    return 0
   fi
   if [ -n "${tag}" ]; then
     gh_api "/git/ref/tags/${tag}" 2>/dev/null | jq -r '
@@ -70,13 +81,19 @@ resolve_head_sha() {
       else empty end
     ' || gh_api "/commits/${tag}" 2>/dev/null | jq -r '.sha // empty' || true
   fi
+  return 0
 }
 
-latest_release_tag() {
-  gh_api "/releases/latest" 2>/dev/null | jq -r '.tag_name // empty' || true
+# Head SHA of the last successful production deploy before this run.
+previous_deploy_sha() {
+  gh_api "/actions/workflows/${WORKFLOW_FILE}/runs?status=success&per_page=10" 2>/dev/null \
+    | jq -r --arg cur "${RUN_ID}" \
+        '[.workflow_runs[]? | select((.id | tostring) != $cur)][0].head_sha // empty' 2>/dev/null \
+    || true
+  return 0
 }
 
-# Conventional commit subject → short Indonesian bullet (sed — no bash [[ =~ ]])
+# Conventional commit subject -> short Indonesian bullet (sed only)
 summarize_subject() {
   local subject="$1"
   local kind rest
@@ -101,85 +118,80 @@ summarize_subject() {
   esac
 }
 
-# Read product version from appVersion.js or package.json at a git ref (via API file contents)
+# Product version at a git ref (appVersion.js, then package.json)
 product_version_at_ref() {
   local ref="$1"
-  [ -z "${ref}" ] && return
+  [ -z "${ref}" ] && return 0
   local enc path b64 raw
   for path in "frontend/src/constants/appVersion.js" "package.json"; do
     enc=$(printf '%s' "${path}" | sed 's|/|%2F|g')
-    b64=$(gh_api "/contents/${enc}?ref=${ref}" 2>/dev/null | jq -r '.content // empty' || true)
+    b64=$(gh_api "/contents/${enc}?ref=${ref}" 2>/dev/null | jq -r '.content // empty' 2>/dev/null || true)
     [ -z "${b64}" ] || [ "${b64}" = "null" ] && continue
     raw=$(printf '%s' "${b64}" | tr -d '\n' | base64 -d 2>/dev/null || true)
     [ -z "${raw}" ] && continue
     if [[ "${path}" == *appVersion.js ]]; then
       printf '%s' "${raw}" | sed -nE "s/.*APP_VERSION[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" | head -n1
-      return
+      return 0
     fi
     printf '%s' "${raw}" | jq -r '.version // empty' 2>/dev/null || true
-    return
+    return 0
   done
+  return 0
 }
 
-# Compact change list: max 5 bullets from commits since base → head
-build_short_changes() {
+# Bullets for this deploy only: commits since previous successful deploy, newest first.
+build_changes() {
   local tag="$1"
-  local head_sha notes_tag compare_json subjects
+  local head_sha base_sha compare_json subjects line summary count=0
+  local ver_head ver_base=""
+
   head_sha=$(resolve_head_sha "${tag}")
-  [ -z "${head_sha}" ] && return
+  if [ -z "${head_sha}" ]; then
+    return 0
+  fi
 
-  if [ -n "${NOTES_TAG_HINT}" ]; then
-    notes_tag="${NOTES_TAG_HINT}"
-  elif [[ "${tag}" == v* ]]; then
-    notes_tag="${tag}"
+  base_sha=$(previous_deploy_sha)
+
+  if [ -n "${base_sha}" ] && [ "${base_sha}" != "${head_sha}" ]; then
+    compare_json=$(gh_api "/compare/${base_sha}...${head_sha}" 2>/dev/null || true)
+    subjects=$(printf '%s' "${compare_json}" | jq -r \
+      '[.commits[]? | .commit.message | split("\n")[0]] | reverse | .[]' 2>/dev/null || true)
+  elif [ -n "${base_sha}" ]; then
+    subjects=""
   else
-    notes_tag=$(latest_release_tag)
+    # No previous successful deploy known: show the last few commits on head
+    subjects=$(gh_api "/commits?sha=${head_sha}&per_page=${MAX_BULLETS}" 2>/dev/null \
+      | jq -r '[.[]?.commit.message | split("\n")[0]] | .[]' 2>/dev/null || true)
   fi
 
-  if [ -n "${notes_tag}" ] && [ "${notes_tag}" != "${head_sha}" ] && [ "${notes_tag}" != "${tag}" ]; then
-    compare_json=$(gh_api "/compare/${notes_tag}...${head_sha}" 2>/dev/null || true)
-  fi
-
-  if [ -z "${compare_json}" ]; then
-    # Fallback: last few commits on head
-    compare_json=$(gh_api "/commits?sha=${head_sha}&per_page=5" 2>/dev/null | jq '{commits: .}' || true)
-  fi
-
-  subjects=$(echo "${compare_json}" | jq -r '
-    [.commits[]? | .commit.message | split("\n")[0]] | .[:8][]
-  ' 2>/dev/null || true)
-
-  if [ -z "${subjects}" ]; then
-    local one
-    one=$(gh_api "/commits/${head_sha}" | jq -r '.commit.message | split("\n")[0]')
-    subjects="${one}"
-  fi
-
-  local line summary count=0
   while IFS= read -r line; do
     [ -z "${line}" ] && continue
-    # Skip pure chore/ci noise unless nothing else yet
+    case "${line}" in
+      Merge*) continue ;;
+    esac
     summary=$(summarize_subject "${line}")
     printf '• %s\n' "$(printf '%s' "${summary}" | html_escape)"
     count=$((count + 1))
-    [ "${count}" -ge 5 ] && break
+    if [ "${count}" -ge "${MAX_BULLETS}" ]; then
+      break
+    fi
   done <<< "${subjects}"
 
-  # Product version bump (feature release) when detectable
-  local ver_head ver_base
+  if [ "${count}" -eq 0 ]; then
+    printf '• Deploy ulang, tanpa commit baru\n'
+  fi
+
+  # Version line only when the product version changed vs previous deploy
   ver_head=$(product_version_at_ref "${head_sha}")
-  if [ -n "${notes_tag}" ]; then
-    ver_base=$(product_version_at_ref "${notes_tag}")
+  if [ -n "${base_sha}" ] && [ "${base_sha}" != "${head_sha}" ]; then
+    ver_base=$(product_version_at_ref "${base_sha}")
   fi
-  if [ -n "${ver_head}" ]; then
-    if [ -n "${ver_base}" ] && [ "${ver_base}" != "${ver_head}" ]; then
-      printf '• Versi produk: <b>%s → %s</b> (fitur)\n' \
-        "$(printf '%s' "${ver_base}" | html_escape)" \
-        "$(printf '%s' "${ver_head}" | html_escape)"
-    elif [[ "${tag}" == v* ]]; then
-      printf '• Versi produk: <b>%s</b>\n' "$(printf '%s' "${ver_head}" | html_escape)"
-    fi
+  if [ -n "${ver_head}" ] && [ -n "${ver_base}" ] && [ "${ver_base}" != "${ver_head}" ]; then
+    printf '• Versi produk: <b>%s → %s</b>\n' \
+      "$(printf '%s' "${ver_base}" | html_escape)" \
+      "$(printf '%s' "${ver_head}" | html_escape)"
   fi
+  return 0
 }
 
 short_ref_label() {
@@ -191,22 +203,20 @@ short_ref_label() {
   fi
 }
 
+REF_LABEL=$(short_ref_label "${TAG}")
+DEPLOYED_AT=$(date -u '+%d %b %Y %H:%M UTC')
+
 if [ "${MODE}" = "success" ]; then
-  CHANGES=$(build_short_changes "${TAG}")
+  CHANGES=$(build_changes "${TAG}" || true)
   if [ -z "${CHANGES}" ]; then
     CHANGES="• Deploy production (detail di log)"
   fi
-  REF_LABEL=$(short_ref_label "${TAG}")
-  DEPLOYED_AT=$(date -u '+%d %b %Y %H:%M UTC')
 
   read -r -d '' MESSAGE <<EOF || true
 ✅ <b>Deploy production sukses</b>
-
-🌐 <a href="${SITE_URL}">testsambilngopi.my.id</a>
-🏷 <code>${REF_LABEL}</code>
+🌐 <a href="${SITE_URL}">testsambilngopi.my.id</a> · 🏷 <code>${REF_LABEL}</code>
 👤 ${ACTOR} · 🕐 ${DEPLOYED_AT}
 
-<b>Perubahan</b>
 ${CHANGES}
 🔗 <a href="${RUN_URL}">Log deploy</a>
 EOF
@@ -214,12 +224,9 @@ EOF
   send_message "${MESSAGE}"
 
 elif [ "${MODE}" = "failure" ]; then
-  REF_LABEL=$(short_ref_label "${TAG}")
   read -r -d '' MESSAGE <<EOF || true
 ❌ <b>Deploy production gagal</b>
-
-🏷 <code>${REF_LABEL}</code>
-👤 ${ACTOR}
+🏷 <code>${REF_LABEL}</code> · 👤 ${ACTOR}
 🔗 <a href="${RUN_URL}">Buka log</a>
 EOF
 
