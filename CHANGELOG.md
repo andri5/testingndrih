@@ -1,3 +1,10 @@
+## [1.21.1](https://github.com/andri5/testingndrih/compare/v1.21.0...v1.21.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ui:** full-width save bug button and stacked bug cards on mobile ([327a6b1](https://github.com/andri5/testingndrih/commit/327a6b104032a4f85f0a8f184a1fb685dc9305f9))
+
 # [1.21.0](https://github.com/andri5/testingndrih/compare/v1.20.0...v1.21.0) (2026-12-07)
 
 
