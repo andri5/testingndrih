@@ -1,4 +1,4 @@
-/** Retry delays (seconds) — aligned with prod-monitor pre-check workflow. */
+/** Retry delays (seconds) — aligned with the former prod-monitor pre-check workflow (removed). */
 export const PROBE_RETRY_DELAYS_SEC = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15]
 
 export function sleep(ms) {

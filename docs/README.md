@@ -124,7 +124,7 @@ Details: [ARCHITECTURE.md](./ARCHITECTURE.md#record--playback) · [PROJECT_STRUC
 | Admin pages (smoke/stress/security) | E2E |
 | Platform E2E (from source) | CI on every push |
 | Security Jest (OWASP) | `npm run test:security` (local, API running) |
-| Production smoke (live URL) | `prod-monitor` workflow |
+| Production smoke (live URL) | Manual: `frontend/e2e/production-smoke-e2e.spec.js` |
 
 See [TESTING.md](./TESTING.md) for commands and coverage targets.
 

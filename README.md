@@ -165,7 +165,7 @@ Proxy (public sites only, optional):
 | CI/CD pipeline | Complete |
 | Production deploy (self-hosted) | Complete |
 | Maintenance / down detection | Complete |
-| Telegram deploy notify | Complete (release deploys only) |
+| Telegram deploy notify | Complete (every production deploy; lists changes since the last successful deploy) |
 | Cloud Run for private/internal URLs | P0 done — preflight + UI; P2 local agent durable queue |
 
 **Recent releases (v1.6 – v1.9):** role-based access, welcome splash, production smoke CI, Telegram deploy notifications, maintenance page, favicon, deploy hardening.
@@ -203,7 +203,7 @@ Planned improvements (documentation only until a phase is approved for implement
 | Environments & variables | Pass | E2E |
 | Analytics dashboard | Pass | Unit + manual |
 | User management (admin) | Pass | Unit + E2E |
-| Production smoke (live URL) | Pass | `prod-monitor` workflow |
+| Production smoke (live URL) | Manual | `frontend/e2e/production-smoke-e2e.spec.js` (tidak terjadwal) |
 | Platform E2E (build from source) | Pass | CI on every push |
 
 **Backend tests:** Jest — unit, integration, security, database suites.  

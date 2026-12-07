@@ -70,8 +70,6 @@ testingndrih/
 │   ├── ci.yml                    # Lint + backend test + platform E2E
 │   ├── release.yml               # semantic-release
 │   ├── deploy-production.yml     # VPS deploy (self-hosted runner)
-│   ├── configure-production-ai.yml # Production AI env setup
-│   ├── prod-monitor.yml          # Scheduled live smoke tests
 │   ├── post-maintenance-deploy.yml
 │   └── (example → docs/examples/ci-run-scenario.example.yml)
 │
@@ -235,7 +233,7 @@ flowchart TB
 
 ## UI defaults (2026)
 
-- **Theme:** Light (indigo accent `#5E6AD2`)
+- **Theme:** Light (teal brand `#0F766E`, warm coffee neutrals)
 - **App language:** English
 - **Landing:** Bilingual EN (default) / ID via URL prefix
 - **Roles:** `ADMIN` (full tools) · `USER` (core testing, menu-assignable)

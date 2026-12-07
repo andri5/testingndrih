@@ -128,12 +128,12 @@ backend/tests/database/
 
 ## Frontend E2E (Playwright)
 
-Lokasi: `frontend/e2e/` — hanya spec yang aktif di CI / monitoring.
+Lokasi: `frontend/e2e/`. Di CI hanya `platform-features-e2e.spec.js` yang jalan; smoke produksi dijalankan manual.
 
 | Spec | Area | Used by |
 |------|------|---------|
 | `platform-features-e2e.spec.js` | Platform features (mocked API) | CI (`ci.yml`) |
-| `production-smoke-e2e.spec.js` | Live production smoke | `prod-monitor.yml` |
+| `production-smoke-e2e.spec.js` | Live production smoke | Manual (tidak terjadwal) |
 | `helpers/productionProbe.js` | Shared probe helpers | prod smoke |
 
 Konfigurasi: `frontend/playwright.config.js` (baseURL: `http://localhost:3001`)

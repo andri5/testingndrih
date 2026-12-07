@@ -181,7 +181,7 @@ Jalankan terhadap **staging** atau local — bukan production tanpa maintenance 
 
 ## 5. Production smoke (read-only)
 
-Workflow `prod-monitor.yml` menjalankan health check dan Playwright smoke ke URL live — **bukan** full pentest.
+Smoke produksi (`frontend/e2e/production-smoke-e2e.spec.js`) dijalankan manual untuk health check dan Playwright smoke ke URL live — **bukan** full pentest.
 
 ```bash
 # Lokal — production smoke spec (butuh kredensial di env)

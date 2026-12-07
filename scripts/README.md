@@ -24,7 +24,7 @@ scripts/
 
 | Script | Purpose |
 |--------|---------|
-| `telegram-deploy-notify.sh` | Success/failure Telegram after deploy — includes GitHub Release notes + related commits |
+| `telegram-deploy-notify.sh` | Success/failure Telegram after deploy — lists up to 4 commits since the previous successful deploy, plus version bump when it changes |
 
 ## Ops (`ops/`)
 
@@ -34,7 +34,7 @@ scripts/
 | `generate-production-secrets.js` | `npm run generate-secrets` — JWT, DB password, etc. |
 | `git-push-safe.js` | `npm run push` — safe push with pre-checks |
 | `setup-github-runner.sh` | One-time VPS setup for self-hosted GitHub Actions runner |
-| `configure-production-ai.sh` | Configure AI keys on production (workflow dispatch) |
+| `configure-production-ai.sh` | Configure AI keys on production (jalankan manual di VPS; workflow sudah dihapus) |
 
 ## Local agent (`local-agent/`)
 

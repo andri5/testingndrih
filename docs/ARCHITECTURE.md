@@ -176,10 +176,9 @@ sequenceDiagram
 | `ci.yml` | Lint, backend Jest, platform E2E |
 | `release.yml` | semantic-release → git tag |
 | `deploy-production.yml` | Deploy to VPS (self-hosted runner) |
-| `prod-monitor.yml` | Scheduled live smoke against production |
 | `post-maintenance-deploy.yml` | Redeploy once when prod recovers |
 
-Telegram notifications fire on **release deploy** success/failure only (not routine maintenance redeploys).
+Telegram notifications from `deploy-production.yml` fire on **every production deploy** success/failure when `notify_telegram` is on (default true). The success card lists commits since the previous **successful** deploy, not the last GitHub Release.
 
 ---
 
