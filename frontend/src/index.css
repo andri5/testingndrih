@@ -305,15 +305,15 @@ html.theme-light .test-history-card-default {
 
 /* ─── Tooltip ─── */
 .tooltip-popup {
-  background-color: #2A2A2E;
-  color: #E0E0E2;
-  border-color: rgba(255,255,255,0.1);
+  background-color: #FFFFFF;
+  color: #2A1F17;
+  border-color: #E5DCCD;
 }
 html.theme-light .tooltip-popup {
-  background-color: #1A1A1C !important;
-  color: #F5F5F7 !important;
-  border-color: rgba(0,0,0,0.15) !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
+  background-color: #FFFFFF !important;
+  color: #2A1F17 !important;
+  border-color: #E5DCCD !important;
+  box-shadow: 0 4px 14px rgba(42,31,23,0.12) !important;
 }
 
 /* ─── Help Modal ─── */

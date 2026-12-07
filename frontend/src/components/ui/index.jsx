@@ -195,10 +195,10 @@ export function Tooltip({ children, text, position = 'top', delay = 300, multili
   }
 
   const arrowClasses = {
-    top:    'top-full left-1/2 -translate-x-1/2 border-l-transparent border-r-transparent border-b-transparent border-t-[#1A2A2C]',
-    bottom: 'bottom-full left-1/2 -translate-x-1/2 border-l-transparent border-r-transparent border-t-transparent border-b-[#1A2A2C]',
-    left:   'left-full top-1/2 -translate-y-1/2 border-t-transparent border-b-transparent border-r-transparent border-l-[#1A2A2C]',
-    right:  'right-full top-1/2 -translate-y-1/2 border-t-transparent border-b-transparent border-l-transparent border-r-[#1A2A2C]',
+    top:    'top-full left-1/2 -translate-x-1/2 border-l-transparent border-r-transparent border-b-transparent border-t-white',
+    bottom: 'bottom-full left-1/2 -translate-x-1/2 border-l-transparent border-r-transparent border-t-transparent border-b-white',
+    left:   'left-full top-1/2 -translate-y-1/2 border-t-transparent border-b-transparent border-r-transparent border-l-white',
+    right:  'right-full top-1/2 -translate-y-1/2 border-t-transparent border-b-transparent border-l-transparent border-r-white',
   }
 
   return (
@@ -213,7 +213,7 @@ export function Tooltip({ children, text, position = 'top', delay = 300, multili
       {visible && (
         <span
           role="tooltip"
-          className={`tooltip-popup absolute z-50 px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#1A2A2C] text-white border border-white/10 shadow-lg pointer-events-none animate-fade-in ${multiline ? 'max-w-[260px] whitespace-pre-line text-left leading-relaxed' : 'whitespace-nowrap'} ${posClasses[position] ?? posClasses.top}`}
+          className={`tooltip-popup absolute z-50 w-max px-2.5 py-1.5 rounded-md text-xs font-medium bg-white text-ink border border-surface-border shadow-lg pointer-events-none animate-fade-in ${multiline ? 'max-w-[260px] whitespace-pre-line text-left leading-relaxed' : 'whitespace-nowrap'} ${posClasses[position] ?? posClasses.top}`}
         >
           {text}
           <span className={`absolute w-0 h-0 border-4 ${arrowClasses[position] ?? arrowClasses.top}`} />
