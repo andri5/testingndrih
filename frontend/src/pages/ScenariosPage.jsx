@@ -20,10 +20,11 @@ import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
 import { executionAPI, testRunAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
+import PageSubtitle from '../components/PageSubtitle'
 const i18n = {
     title: 'Cases',
     subtitle:
-      'Project → modul → fitur · klik case → panel kanan · buka halaman case untuk jalankan',
+      'Semua case tersusun rapi per **project, modul, dan fitur**. Pilih satu untuk melihat detailnya di panel kanan.',
     createScenarioBtn: 'New case',
     createMoreBtn: 'New case',
     selectedCount: (n) => `${n} case${n !== 1 ? 's' : ''} selected`,
@@ -691,7 +692,7 @@ export default function ScenariosPage() {
             <h1 className="text-2xl sm:text-3xl font-bold text-ink inline-flex items-center gap-2">
               {t.title}
             </h1>
-            <p className="text-ink-muted mt-1">{t.subtitle}</p>
+            <PageSubtitle>{t.subtitle}</PageSubtitle>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               {currentProject ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand">
@@ -736,7 +737,7 @@ export default function ScenariosPage() {
                     format="primary"
                     icon={Plus}
                     onClick={() => setShowCreateMenu(!showCreateMenu)}
-                    className="text-sm !px-3 !py-2"
+                    className="!text-sm !px-3 !py-2 whitespace-nowrap"
                     iconSize={16}
                     data-testid="create-scenario-btn"
                     title="New case — blank, template, import, or record"

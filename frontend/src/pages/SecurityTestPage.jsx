@@ -9,10 +9,11 @@ import ExportButtons from '../components/ExportButtons'
 import Layout from '../components/Layout'
 import { Shield, AlertCircle, Loader } from 'lucide-react'
 import { analyzeSecurityTestResults } from '../utils/testAnalysis'
+import PageSubtitle from '../components/PageSubtitle'
 
 const i18n = {
     title: 'Security Testing',
-    description: 'Identify vulnerabilities through comprehensive security scanning',
+    description: 'Temukan celah keamanan lebih awal dengan **scan berbasis OWASP**.',
     selectScenario: 'Select Case',
     noScenarios: 'No cases marked for security testing',
     aboutTitle: '🔐 About Security Tests',
@@ -132,7 +133,7 @@ export default function SecurityTestPage() {
               ? Help
             </a>
           </div>
-          <p className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">{t.description}</p>
+          <PageSubtitle>{t.description}</PageSubtitle>
         </div>
 
         {/* Error Display */}

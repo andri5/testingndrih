@@ -124,7 +124,7 @@ export default function SecuritySummary() {
 
       <button
         onClick={loadSummary}
-        className="mt-4 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium"
+        className="mt-3 py-1 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium"
       >
         ↻ Refresh
       </button>

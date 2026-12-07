@@ -7,10 +7,11 @@ import ExportButtons from '../components/ExportButtons'
 import Layout from '../components/Layout'
 import { Zap, AlertCircle, Loader, Play, BarChart3, Gauge, TrendingUp, Layers } from 'lucide-react'
 import { analyzeStressTestResults } from '../utils/testAnalysis'
+import PageSubtitle from '../components/PageSubtitle'
 
 const i18n = {
     title: 'Stress Tests',
-    description: 'Validate system performance under load - measure throughput, response times, and error rates',
+    description: 'Uji ketahanan sistem di bawah beban: **throughput, waktu respons, dan error rate**.',
     selectScenario: 'Select Scenario',
     noScenarios: 'No scenarios marked for stress testing',
     runAll: 'Run All',
@@ -122,7 +123,7 @@ export default function StressTestPage() {
               ? Help
             </a>
           </div>
-          <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base">{t.description}</p>
+          <PageSubtitle>{t.description}</PageSubtitle>
         </div>
 
         {/* Error Display */}

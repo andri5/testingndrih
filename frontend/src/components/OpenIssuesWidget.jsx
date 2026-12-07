@@ -68,7 +68,7 @@ export default function OpenIssuesWidget() {
           <button
             type="button"
             onClick={() => navigate('/issues')}
-            className="text-xs font-medium text-brand hover:text-brand-hover hover:underline"
+            className="-my-1.5 py-1.5 text-xs font-medium text-brand hover:text-brand-hover hover:underline"
           >
             Kelola bugs →
           </button>

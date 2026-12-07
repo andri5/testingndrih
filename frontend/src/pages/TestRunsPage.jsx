@@ -10,6 +10,7 @@ import { ListChecks, Plus, Loader2, RefreshCw, Folder, X, Pencil, Trash2 } from 
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
 import ActionTip from '../components/ActionTip'
+import PageSubtitle from '../components/PageSubtitle'
 
 function groupScenariosByFeature(scenarios = []) {
   const map = new Map()
@@ -193,9 +194,9 @@ export default function TestRunsPage() {
             <h1 className="text-3xl font-bold text-ink inline-flex items-center gap-2">
               Test Runs
             </h1>
-            <p className="text-ink-muted mt-1 text-sm">
-              Test Run = siklus multi-case per fitur — pilih folder, set Pass/Fail, lalu seal.
-            </p>
+            <PageSubtitle>
+              Uji banyak case dalam **satu siklus**. Pilih fitur, tandai Pass atau Fail, lalu kunci hasilnya.
+            </PageSubtitle>
           </div>
           <div className="flex flex-wrap gap-2">
             <ActionTip tipId="test-runs.filter">

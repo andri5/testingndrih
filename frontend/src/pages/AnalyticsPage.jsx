@@ -4,6 +4,7 @@ import { analyticsAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { TrendingUp, Calendar, Zap, Activity } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 const COLORS = {
   passed: '#34D399',
@@ -65,7 +66,7 @@ export default function AnalyticsPage() {
             <TrendingUp size={24} className="text-[#0F766E]" />
             Test Analytics Dashboard
           </h1>
-          <p className="text-[#8A8A8F] mt-1">Ringkasan hasil eksekusi — pass vs fail</p>
+          <PageSubtitle>Gambaran cepat kualitas pengujian: berapa yang **lolos** dan berapa yang **gagal**.</PageSubtitle>
         </div>
 
         {summary && (

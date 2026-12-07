@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { chainAPI } from '../services/api'
 import { Plus, Trash2, Edit, Play, Clock } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 export default function ChainsPage() {
   const navigate = useNavigate()
@@ -56,7 +57,7 @@ export default function ChainsPage() {
 
   const i18n = {
       title: 'Test Chains',
-      description: 'Link and execute scenarios in sequence',
+      description: 'Rangkai beberapa case jadi **satu alur**, lalu jalankan berurutan.',
       createChain: 'Create Chain',
       createFirst: 'Create your first chain',
       noChains: 'No chains yet',
@@ -82,7 +83,7 @@ export default function ChainsPage() {
             <h1 className={`text-2xl sm:text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
               {t.title}
             </h1>
-            <p className={'text-gray-600'}>{t.description}</p>
+            <PageSubtitle>{t.description}</PageSubtitle>
           </div>
           <Link
             to="/chains/new"

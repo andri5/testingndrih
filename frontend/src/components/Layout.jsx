@@ -43,6 +43,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ChevronDown,
+  Menu,
 } from 'lucide-react'
 import {
   getProfilePicture,
@@ -113,7 +114,9 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
-  const [sidebarExpanded, setSidebarExpanded] = useState(readSidebarExpanded)
+  const [sidebarExpanded, setSidebarExpanded] = useState(
+    () => readSidebarExpanded() && !(typeof window !== 'undefined' && window.matchMedia(COMPACT_MQ).matches)
+  )
   const [isCompact, setIsCompact] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia(COMPACT_MQ).matches : true
   )
@@ -242,12 +245,14 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   }, [user?.id])
 
   useEffect(() => {
+    // Compact screens show the expanded nav as a temporary overlay; persisting it would reopen it on reload.
+    if (isCompact) return
     try {
       localStorage.setItem(SIDEBAR_EXPANDED_KEY, String(sidebarExpanded))
     } catch {
       /* ignore */
     }
-  }, [sidebarExpanded])
+  }, [sidebarExpanded, isCompact])
 
   useEffect(() => {
     try {
@@ -597,7 +602,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
       {/* In-flow rail: icons only on compact; expanded width only on xl+ (drag to resize) */}
       <aside
         className={[
-          'relative shrink-0 flex flex-col py-3 gap-1 bg-brand-hero text-white z-30',
+          'relative shrink-0 hidden sm:flex flex-col py-3 gap-1 bg-brand-hero text-white z-30',
           inFlowExpanded ? 'px-2' : 'items-center',
           isResizing ? '' : 'transition-[width] duration-200 ease-out',
         ].join(' ')}
@@ -709,7 +714,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             onClick={() => setSidebarExpanded(false)}
           />
           <aside
-            className="fixed inset-y-0 left-14 z-50 flex flex-col py-3 px-2 gap-1 bg-brand-hero text-white shadow-2xl"
+            className="fixed inset-y-0 left-0 sm:left-14 z-50 flex flex-col py-3 px-2 gap-1 bg-brand-hero text-white shadow-2xl"
             style={{ width: Math.min(sidebarWidth, 320) }}
           >
             <div className="flex items-center justify-between px-1 mb-2">
@@ -743,7 +748,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
             onClick={() => setFolderPaneOpen(false)}
           />
           <aside
-            className="folder-pane fixed inset-y-0 left-14 z-50 bg-surface-sidebar border-r border-surface-border shadow-2xl overflow-y-auto"
+            className="folder-pane fixed inset-y-0 left-0 sm:left-14 z-50 bg-surface-sidebar border-r border-surface-border shadow-2xl overflow-y-auto"
             style={{ width: `min(${folderPaneWidth}px, calc(100vw - 3.5rem))` }}
             data-folder-pane
           >
@@ -793,6 +798,15 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <header className="flex items-center justify-between px-3 sm:px-4 py-2.5 shrink-0 app-header-bar gap-2 pt-[max(0.625rem,env(safe-area-inset-top,0px))]">
           <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              className="sm:hidden inline-flex items-center justify-center min-h-10 min-w-10 rounded-md text-ink-muted hover:text-ink hover:bg-surface-muted shrink-0"
+              onClick={toggleSidebar}
+              aria-label="Open menu"
+              aria-expanded={overlayNavOpen}
+            >
+              <Menu size={20} />
+            </button>
             {folderPaneVisible && (
               <button
                 type="button"

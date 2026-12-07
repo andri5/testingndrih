@@ -6,10 +6,11 @@ import { executionAPI } from '../services/api'
 import apiClient from '../services/api'
 import ExportFormatButton from '../components/ExportFormatButton'
 import { PlayCircle, CheckCircle2, XCircle, TrendingUp } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 const i18n = {
     title: '📈 Reports',
-    subtitle: 'Run history, trends, and export — live counters stay on Dashboard',
+    subtitle: 'Riwayat run, **tren kualitas**, dan ekspor laporan dalam satu tempat. Angka live tetap ada di Dashboard.',
     exportExcel: 'Export Excel',
     loadError: 'Failed to load report data',
     trendTitle: '📊 Pass/Fail Trend (last 14 days)',
@@ -202,7 +203,7 @@ export default function ReportsPage() {
             <h1 className="text-2xl sm:text-3xl font-bold text-[#E0E0E2] inline-flex items-center gap-2">
               {t.title}
             </h1>
-            <p className="text-[#A0A0A4] mt-1">{t.subtitle}</p>
+            <PageSubtitle>{t.subtitle}</PageSubtitle>
           </div>
           <ExportFormatButton
             format="excel"

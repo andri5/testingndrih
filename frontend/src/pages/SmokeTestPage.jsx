@@ -7,10 +7,11 @@ import ExportButtons from '../components/ExportButtons'
 import Layout from '../components/Layout'
 import apiClient from '../services/api'
 import { analyzeSmokeTestResults } from '../utils/testAnalysis'
+import PageSubtitle from '../components/PageSubtitle'
 
 const i18n = {
     title: 'Smoke Tests',
-    description: 'Quick validation of core functionality through automated smoke tests',
+    description: 'Cek cepat apakah **fitur inti** masih aman sebelum rilis.',
     selectScenario: 'Select Scenario',
     noScenarios: 'No scenarios marked for smoke testing',
     runAllTests: 'Run All Smoke Tests',
@@ -103,7 +104,7 @@ export default function SmokeTestPage() {
               ? Help
             </a>
           </div>
-          <p className="text-[#A0A0A4] html.theme-light:text-[#666] text-sm sm:text-base">{t.description}</p>
+          <PageSubtitle>{t.description}</PageSubtitle>
         </div>
 
         {/* Error Display */}

@@ -3,6 +3,7 @@ import Layout from '../components/Layout'
 import api from '../services/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Alert } from '../components/ui'
 import { Loader, CheckCircle2, XCircle } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 const BROWSERS = [
   { id: 'chromium', name: 'Chromium', icon: '⚙️' },
@@ -24,7 +25,7 @@ export default function BrowserMatrixPage() {
 
   const i18n = {
       title: 'Browser Matrix Testing',
-      description: 'Test your scenarios across multiple browsers for compatibility',
+      description: 'Pastikan case berjalan mulus di **berbagai browser**.',
       selectScenario: 'Select Scenario',
       selectBrowsers: 'Select Browsers',
       concurrency: 'Max Concurrent',
@@ -156,9 +157,7 @@ export default function BrowserMatrixPage() {
           <h1 className={`text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
             {t.title}
           </h1>
-          <p className={`${'text-gray-600'}`}>
-            {t.description}
-          </p>
+          <PageSubtitle>{t.description}</PageSubtitle>
         </div>
 
         {/* Alerts */}

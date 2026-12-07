@@ -233,7 +233,7 @@ export default function ScenarioRepositoryTable({
         </p>
       ) : null}
       <p className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-surface-border bg-sky-50/50">
-        Klik baris untuk buka panel · Move atau ⋯ untuk Open / Edit / Duplicate / Delete.
+        Klik baris untuk membuka detail. Pakai Move untuk pindah folder, atau ⋯ untuk aksi lainnya.
       </p>
       <div className="table-wrap max-w-full overflow-x-hidden">
         <table className={`w-full text-sm ${compact ? 'table-fixed' : ''}`}>
@@ -244,11 +244,11 @@ export default function ScenarioRepositoryTable({
                   type="checkbox"
                   checked={allSelected}
                   onChange={onToggleSelectAll}
-                  className="rounded border-surface-border accent-brand"
+                  className="h-4 w-4 rounded border-surface-border accent-brand"
                 />
               </th>
               <th
-                className={`${compact ? 'w-7' : 'w-8'} px-1 py-2.5`}
+                className={`${compact ? 'w-7' : 'w-8'} px-1 py-2.5 hidden sm:table-cell`}
                 title={canReorder ? 'Drag to reorder' : undefined}
               />
               <th className="px-2 sm:px-3 py-2.5 font-semibold min-w-0">Title</th>
@@ -260,7 +260,7 @@ export default function ScenarioRepositoryTable({
               </th>
               <th
                 className={`px-2 sm:px-3 py-2.5 font-semibold ${
-                  compact ? 'hidden' : ''
+                  compact ? 'hidden' : 'hidden md:table-cell'
                 }`}
               >
                 Severity
@@ -363,11 +363,11 @@ export default function ScenarioRepositoryTable({
                         type="checkbox"
                         checked={selected}
                         onChange={() => onToggleSelect(s.id)}
-                        className="rounded border-surface-border accent-brand"
+                        className="h-4 w-4 rounded border-surface-border accent-brand"
                         onMouseDown={(e) => e.stopPropagation()}
                       />
                     </td>
-                    <td className="px-1 py-2.5">
+                    <td className="px-1 py-2.5 hidden sm:table-cell">
                       <button
                         type="button"
                         draggable
@@ -398,7 +398,7 @@ export default function ScenarioRepositoryTable({
                         <GripVertical size={14} />
                       </button>
                     </td>
-                    <td className="px-2 sm:px-3 py-2.5 min-w-0">
+                    <td className="px-2 sm:px-3 py-2.5 min-w-0 w-full max-w-0">
                       <div className="text-left group min-w-0 overflow-hidden">
                         <div className="flex items-center gap-2 min-w-0">
                           <button
@@ -407,8 +407,10 @@ export default function ScenarioRepositoryTable({
                               e.stopPropagation()
                               onToggleFavorite?.(s.id)
                             }}
-                            className={s.isFavorite ? 'text-amber-500' : 'text-ink-subtle hover:text-amber-500'}
+                            className={`-m-1.5 p-1.5 rounded shrink-0 ${s.isFavorite ? 'text-amber-500' : 'text-ink-subtle hover:text-amber-500'}`}
                             title="Favorite"
+                            aria-label="Favorite"
+                            aria-pressed={!!s.isFavorite}
                           >
                             <Star size={14} fill={s.isFavorite ? 'currentColor' : 'none'} />
                           </button>
@@ -451,12 +453,12 @@ export default function ScenarioRepositoryTable({
                           />
                         </div>
                         {s.description && !compact ? (
-                          <p className="text-[11px] text-ink-muted truncate max-w-[280px] sm:max-w-md mt-0.5 pl-6">
+                          <p className="text-[11px] text-ink-muted truncate max-w-[11rem] sm:max-w-xs xl:max-w-md mt-0.5 pl-6">
                             {s.description}
                           </p>
                         ) : null}
                         {s.url && !compact ? (
-                          <p className="text-[11px] text-ink-subtle truncate max-w-[280px] sm:max-w-md mt-0.5 pl-6">
+                          <p className="text-[11px] text-ink-subtle truncate max-w-[11rem] sm:max-w-xs xl:max-w-md mt-0.5 pl-6">
                             {s.url}
                           </p>
                         ) : null}
@@ -484,7 +486,7 @@ export default function ScenarioRepositoryTable({
                     >
                       {s.stepCount ?? s.steps ?? 0}
                     </td>
-                    <td className={`px-3 py-2.5 ${compact ? 'hidden' : ''}`}>
+                    <td className={`px-3 py-2.5 ${compact ? 'hidden' : 'hidden md:table-cell'}`}>
                       <SeverityBadge priority={s.priority} />
                     </td>
                     <td

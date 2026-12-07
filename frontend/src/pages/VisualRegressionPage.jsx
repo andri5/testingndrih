@@ -5,6 +5,7 @@ import { scenarioAPI, visualRegressionAPI } from '../services/api'
 import { useSettingsStore } from '../store/settingsStore'
 import toast from 'react-hot-toast'
 import { Image, Play, Camera, CheckCircle2 } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 const STATUS_VARIANT = {
   PASSED: 'success',
@@ -16,7 +17,7 @@ const STATUS_VARIANT = {
 
 const i18n = {
   title: 'Visual Regression',
-  subtitle: 'Detect unintended UI changes by comparing step screenshots to saved baselines',
+  subtitle: 'Tangkap perubahan UI yang tidak disengaja dengan membandingkan screenshot ke **baseline**.',
   howItWorks:
     '1) Capture Baselines — run the scenario and save reference screenshots per step. 2) Run Visual Test — run again and pixel-compare each step. Steps that differ beyond the threshold are flagged.',
   selectScenario: 'Select scenario',
@@ -166,7 +167,7 @@ export default function VisualRegressionPage() {
             <Image size={22} className="text-[#0F766E]" />
             {t.title}
           </h1>
-          <p className="text-sm text-[#666] mt-0.5">{t.subtitle}</p>
+          <PageSubtitle>{t.subtitle}</PageSubtitle>
         </div>
 
         <Alert type="info" message={t.howItWorks} />

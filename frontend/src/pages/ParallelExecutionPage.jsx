@@ -3,6 +3,7 @@ import Layout from '../components/Layout'
 import api from '../services/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Alert } from '../components/ui'
 import { Loader, CheckCircle2, XCircle, Clock } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 export default function ParallelExecutionPage() {
   const [scenarios, setScenarios] = useState([])
@@ -16,7 +17,7 @@ export default function ParallelExecutionPage() {
 
   const i18n = {
       title: 'Parallel Test Execution',
-      description: 'Execute multiple scenarios simultaneously for faster testing',
+      description: 'Jalankan banyak case **sekaligus** supaya regresi selesai lebih cepat.',
       selectScenarios: 'Select Scenarios',
       concurrency: 'Max Concurrent Executions',
       execute: 'Execute in Parallel',
@@ -142,9 +143,7 @@ export default function ParallelExecutionPage() {
           <h1 className={`text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
             {t.title}
           </h1>
-          <p className={`${'text-gray-600'}`}>
-            {t.description}
-          </p>
+          <PageSubtitle>{t.description}</PageSubtitle>
         </div>
 
         {/* Alerts */}

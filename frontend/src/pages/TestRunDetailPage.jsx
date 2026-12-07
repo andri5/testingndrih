@@ -467,7 +467,7 @@ export default function TestRunDetailPage() {
             <button
               type="button"
               onClick={() => navigate('/test-runs')}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-brand mb-3"
+              className="inline-flex items-center gap-1.5 py-1.5 -mt-1.5 mb-1.5 text-xs font-medium text-ink-muted hover:text-brand"
             >
               <ArrowLeft size={14} />
               Back to Test Runs
@@ -687,7 +687,7 @@ export default function TestRunDetailPage() {
                       setPanelOpen(true)
                     }}
                   >
-                    <td className="py-3 pr-3 text-ink-subtle">{idx + 1}</td>
+                    <td className="py-3 pr-2 sm:pr-3 text-ink-subtle">{idx + 1}</td>
                     <td className="py-3 pr-3">
                       <p className="font-medium text-ink text-left">{item.scenario?.name}</p>
                       <p className="text-xs text-ink-subtle mt-0.5">
@@ -729,12 +729,13 @@ export default function TestRunDetailPage() {
                             <button
                               type="button"
                               title="Keluarkan dari run"
+                              aria-label="Keluarkan dari run"
                               disabled={busyId === item.id}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 handleRemoveCase(item)
                               }}
-                              className="p-1 rounded text-ink-subtle hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                              className="-my-1 p-1.5 rounded text-ink-subtle hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
                             >
                               {busyId === item.id ? (
                                 <Loader2 size={14} className="animate-spin" />
@@ -744,7 +745,7 @@ export default function TestRunDetailPage() {
                             </button>
                           </ActionTip>
                         )}
-                        <span className="text-[11px] text-ink-subtle">Panel →</span>
+                        <span className="hidden sm:inline whitespace-nowrap text-[11px] text-ink-subtle">Panel →</span>
                       </div>
                     </td>
                   </tr>
@@ -972,7 +973,7 @@ export default function TestRunDetailPage() {
             <button
               type="button"
               onClick={() => navigate('/issues')}
-              className="text-xs font-semibold text-brand hover:underline"
+              className="-my-1.5 py-1.5 text-xs font-semibold text-brand hover:underline"
             >
               Open Bugs →
             </button>

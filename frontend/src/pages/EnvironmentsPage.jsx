@@ -8,12 +8,13 @@ import { canMutateEnvironments } from '../constants/roles'
 import toast from 'react-hot-toast'
 import { Layers, Plus, Trash2, Key, Star } from 'lucide-react'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import PageSubtitle from '../components/PageSubtitle'
 
 const inputCls = 'w-full px-3 py-2 bg-[#0F0E11] border border-[#2D2D2F] rounded-lg text-[#E0E0E2] text-sm focus:outline-none focus:border-[#0F766E]'
 
 const i18n = {
     title: 'Environments',
-    subtitle: 'Manage profiles and variables for dev, staging, and production',
+    subtitle: 'Simpan profil dan variabel untuk **dev, staging, dan production**, lalu pakai ulang di semua case.',
     hint: 'Use {{variableName}} in step URLs, selectors, and values — e.g. {{baseUrl}}/login',
     addEnv: 'Add Environment',
     name: 'Name',
@@ -194,7 +195,7 @@ export default function EnvironmentsPage() {
             <Layers size={22} className="text-[#0F766E]" />
             {t.title}
           </h1>
-          <p className="text-sm text-[#666] mt-0.5">{t.subtitle}</p>
+          <PageSubtitle>{t.subtitle}</PageSubtitle>
           <div className="mt-3"><Alert type="info" message={t.hint} /></div>
         </div>
 

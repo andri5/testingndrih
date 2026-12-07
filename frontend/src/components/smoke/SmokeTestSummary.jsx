@@ -115,7 +115,7 @@ export default function SmokeTestSummary() {
 
       <button
         onClick={loadSummary}
-        className="mt-4 text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium"
+        className="mt-3 py-1 text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium"
       >
         ↻ Refresh
       </button>

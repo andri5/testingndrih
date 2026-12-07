@@ -8,6 +8,7 @@ import UserActivityLog from '../components/UserActivityLog'
 import SiteAnalytics from '../components/SiteAnalytics'
 import LandingFeedbackAdmin from '../components/landing/LandingFeedbackAdmin'
 import apiClient from '../services/api'
+import PageSubtitle from '../components/PageSubtitle'
 
 const cardCls = 'bg-[#1A1A1C] border border-[#2D2D2F] rounded-xl p-6'
 const sectionTitleCls = 'text-sm font-semibold text-[#E0E0E2] uppercase tracking-wider mb-4'
@@ -61,9 +62,9 @@ export default function AdminPage() {
           <h1 className="text-xl font-semibold text-[#E0E0E2] inline-flex items-center gap-2">
             Admin
           </h1>
-          <p className="text-sm text-[#666] mt-0.5">
-            Users, menus, integrations, OWASP security, and site tools — separate from personal Settings.
-          </p>
+          <PageSubtitle>
+            Pusat kendali workspace: **pengguna, akses menu, dan integrasi**, plus keamanan OWASP dan tools situs.
+          </PageSubtitle>
         </div>
 
         <div className="flex flex-col md:flex-row gap-6">

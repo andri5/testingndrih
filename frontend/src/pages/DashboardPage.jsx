@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore'
 import Layout from '../components/Layout'
 import { executionAPI } from '../services/api'
 import apiClient from '../services/api'
+import PageSubtitle from '../components/PageSubtitle'
 import {
   ClipboardList,
   PlayCircle,
@@ -20,7 +21,7 @@ import { WELCOME_SPLASH_STORAGE_KEY } from '../constants/welcomeSplash'
 
 const i18n = {
   welcome: 'Welcome back',
-  hereIs: 'What needs your attention in Manual QA today.',
+  hereIs: 'Ini yang perlu kamu perhatikan di **Manual QA** hari ini. Siapkan kopinya, kita mulai.',
   testScenarios: 'Cases',
   totalExecutions: 'Runs',
   successRate: 'Success Rate',
@@ -152,7 +153,7 @@ export default function DashboardPage() {
               {t.welcome}, <span className="text-brand">{user?.name || 'User'}</span>
             </span>
           </h1>
-          <p className="text-ink-muted mt-1 text-sm">{t.hereIs}</p>
+          <PageSubtitle>{t.hereIs}</PageSubtitle>
         </div>
 
         <ScenarioReminders />

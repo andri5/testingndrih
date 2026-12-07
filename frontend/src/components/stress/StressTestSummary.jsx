@@ -111,7 +111,7 @@ export default function StressTestSummary() {
 
       <button
         onClick={loadSummary}
-        className="mt-4 text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 font-medium"
+        className="mt-3 py-1 text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 font-medium"
       >
         ↻ Refresh
       </button>

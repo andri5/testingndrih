@@ -6,12 +6,13 @@ import { useSettingsStore } from '../store/settingsStore'
 import toast from 'react-hot-toast'
 import { Play, Plus, Trash2, Globe } from 'lucide-react'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import PageSubtitle from '../components/PageSubtitle'
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']
 
 const i18n = {
     title: 'API Testing',
-    subtitle: 'HTTP request tests linked to cases',
+    subtitle: 'Uji **endpoint HTTP** langsung dari case yang sudah ada.',
     selectScenario: 'Select case',
     addTest: 'Add API Test',
     run: 'Run',
@@ -152,7 +153,7 @@ export default function ApiTestingPage() {
             <Globe size={22} className="text-[#0F766E]" />
             {t.title}
           </h1>
-          <p className="text-sm text-[#666] mt-0.5">{t.subtitle}</p>
+          <PageSubtitle>{t.subtitle}</PageSubtitle>
         </div>
 
         <div className="flex flex-wrap gap-3 items-center">

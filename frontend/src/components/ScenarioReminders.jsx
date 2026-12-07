@@ -199,8 +199,8 @@ export default function ScenarioReminders() {
 
   return (
     <div className="linear-card p-5 border border-accent/30 bg-gradient-to-br from-accent-soft/90 to-brand-soft/40">
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="min-w-0 flex items-start gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3 mb-3">
+        <div className="min-w-0 flex-1 flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-brand-soft text-brand-ink flex items-center justify-center shrink-0">
             <Coffee size={18} />
           </div>
@@ -209,7 +209,7 @@ export default function ScenarioReminders() {
             <p className="text-sm text-ink-muted mt-0.5">{t.subtitle(visible.length)}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={hidePanel}

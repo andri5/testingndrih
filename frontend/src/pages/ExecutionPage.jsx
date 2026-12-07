@@ -11,6 +11,7 @@ import StepResultCard, { StepResultsSummary } from '../components/StepResultCard
 import { ExecuteScenarioButton } from '../components/ExecuteScenarioButton'
 import SoftSelect from '../components/SoftSelect'
 import ExecutionRunDiff from '../components/ExecutionRunDiff'
+import PageSubtitle from '../components/PageSubtitle'
 import {
   PlayCircle,
   CheckCircle2,
@@ -27,7 +28,7 @@ import ShareRunModal from '../components/ShareRunModal'
 
 const i18n = {
     title: 'Test Execution',
-    subtitle: 'Jalankan Manual checklist atau Automated (Playwright), lalu pantau hasilnya',
+    subtitle: 'Jalankan case secara **manual atau otomatis** dengan Playwright, lalu pantau hasilnya secara langsung.',
     runScenario: 'Run Scenario',
     selectScenario: 'Select Scenario',
     selectScenarioPlaceholder: 'Choose a scenario...',
@@ -251,9 +252,7 @@ export default function ExecutionPage() {
           <h1 className="text-3xl font-bold text-[#E0E0E2] inline-flex items-center gap-2">
             {t.title}
           </h1>
-          <p className="text-[#A0A0A4] mt-2">
-            {t.subtitle}
-          </p>
+          <PageSubtitle>{t.subtitle}</PageSubtitle>
         </div>
 
         {/* Error Alert */}

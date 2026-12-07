@@ -92,7 +92,7 @@ export default function FolderMovePicker({
           setOpen((v) => !v)
         }}
         onMouseDown={stop}
-        className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border border-brand/25 bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-brand hover:bg-teal-100/90 disabled:opacity-40 ${className}`}
+        className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border border-brand/25 bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-brand hover:bg-teal-100/90 disabled:opacity-40 ${className}`}
         title="Pindah ke feature folder"
         aria-label="Pindah ke feature folder"
         aria-expanded={open}

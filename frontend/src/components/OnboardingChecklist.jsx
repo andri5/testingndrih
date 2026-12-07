@@ -37,7 +37,7 @@ export default function OnboardingChecklist() {
         <h3 className="text-sm font-semibold text-[#E0E0E2]">{t('onboarding.title')}</h3>
         <button
           type="button"
-          className="text-[#888] hover:text-[#E0E0E2]"
+          className="-m-1.5 p-1.5 rounded-md text-[#888] hover:text-[#E0E0E2]"
           aria-label="Dismiss"
           onClick={() => setState((s) => ({ ...s, dismissed: true }))}
         >
@@ -51,7 +51,9 @@ export default function OnboardingChecklist() {
             <li key={item.key} className="flex items-center gap-2 text-sm">
               <button
                 type="button"
-                className="text-[#0F766E]"
+                className="-m-1.5 p-1.5 rounded-md text-[#0F766E]"
+                aria-label={item.label}
+                aria-pressed={checked}
                 onClick={() => setState((s) => ({ ...s, [item.key]: !s[item.key] }))}
               >
                 {checked ? <CheckCircle2 size={16} className="text-emerald-400" /> : <Circle size={16} />}

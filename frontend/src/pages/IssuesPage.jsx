@@ -12,6 +12,7 @@ import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 import { useAuthStore } from '../store/authStore'
 import ActionTip from '../components/ActionTip'
 import { canMutateBugs } from '../constants/roles'
+import PageSubtitle from '../components/PageSubtitle'
 
 const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'CLOSED']
 const SEVERITY_OPTIONS = SEVERITY_LEVELS
@@ -227,11 +228,11 @@ export default function IssuesPage() {
               <Bug size={22} className="text-brand" />
               Bug Management
             </h1>
-            <p className="text-sm text-ink-muted mt-1">
+            <PageSubtitle>
               {canWriteBugs
-                ? 'Catat bug manual (bisa lampirkan gambar/PDF), atau otomatis saat skenario gagal.'
-                : 'Mode Viewer: daftar bug hanya bisa dilihat (tidak bisa menambah atau mengubah).'}
-            </p>
+                ? 'Catat bug lengkap dengan **lampiran gambar atau PDF**, atau biarkan tercatat otomatis saat case gagal.'
+                : 'Mode Viewer: kamu bisa **melihat semua bug**, tapi tidak bisa menambah atau mengubahnya.'}
+            </PageSubtitle>
           </div>
           <button
             type="button"

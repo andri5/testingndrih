@@ -4,6 +4,7 @@ import Layout from '../components/Layout'
 import api from '../services/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Alert } from '../components/ui'
 import { Loader } from 'lucide-react'
+import PageSubtitle from '../components/PageSubtitle'
 
 const FREQUENCIES = [
   { value: 'ONCE', label: 'Run Once', icon: '⏰' },
@@ -31,7 +32,7 @@ export default function SchedulerPage() {
 
   const i18n = {
       title: 'Test Scheduler',
-      description: 'Schedule automated test execution at specific times',
+      description: 'Jadwalkan test otomatis supaya **berjalan sendiri** di waktu yang kamu tentukan.',
       newSchedule: 'New Schedule',
       noSchedules: 'No schedules yet',
       createOne: 'Create one to get started',
@@ -159,9 +160,7 @@ export default function SchedulerPage() {
           <h1 className={`text-3xl font-bold mb-2 inline-flex items-center gap-2 ${'text-gray-900'}`}>
             {t.title}
           </h1>
-          <p className={`${'text-gray-600'}`}>
-            {t.description}
-          </p>
+          <PageSubtitle>{t.description}</PageSubtitle>
         </div>
 
         {/* Alerts */}

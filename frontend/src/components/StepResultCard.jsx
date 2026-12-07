@@ -5,7 +5,7 @@ const TYPE_COLORS = {
   NAVIGATE: 'bg-[#0F766E]/15 text-[#0F766E] border border-[#0F766E]/20',
   CLICK: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
   FILL: 'bg-amber-50 text-amber-800 border border-amber-200',
-  WAIT: 'bg-violet-50 text-violet-700 border border-violet-200',
+  WAIT: 'bg-amber-50 text-amber-800 border border-amber-200',
   ASSERTION: 'bg-teal-50 text-teal-700 border border-teal-200',
   SCREENSHOT: 'bg-pink-50 text-pink-700 border border-pink-200',
   default: 'bg-[#EEF0FF] text-[#0F766E] border border-[#0F766E]/20',
