@@ -190,7 +190,7 @@ function wouldClipAbove(node) {
   return top - TOOLTIP_CLEARANCE < boundary
 }
 
-export function Tooltip({ children, text, position = 'top', delay = 300, multiline = false }) {
+export function Tooltip({ children, text, position = 'top', delay = 300, multiline = false, className = '' }) {
   const [visible, setVisible] = useState(false)
   const [placement, setPlacement] = useState(position)
   const timerRef = useRef(null)
@@ -226,7 +226,7 @@ export function Tooltip({ children, text, position = 'top', delay = 300, multili
   return (
     <span
       ref={wrapRef}
-      className="relative inline-flex"
+      className={`relative inline-flex ${className}`.trim()}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}

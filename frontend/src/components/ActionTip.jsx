@@ -19,7 +19,7 @@ export default function ActionTip({
   if (!tip) return <>{children}</>
 
   return (
-    <Tooltip text={tip} position={position} delay={delay} multiline={multiline}>
+    <Tooltip text={tip} position={position} delay={delay} multiline={multiline} className={className}>
       <span className={`inline-flex max-w-full ${className}`}>{children}</span>
     </Tooltip>
   )
