@@ -151,6 +151,10 @@ function mockPlatformApis(page) {
 }
 
 async function expandToolsMenu(page) {
+  // Sidebar starts collapsed (icon rail) on a fresh session; the Tools label is only shown when expanded.
+  const expandSidebar = page.getByRole('button', { name: 'Expand sidebar' })
+  await expandSidebar.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
+  if (await expandSidebar.isVisible()) await expandSidebar.click()
   await page.getByRole('button').filter({ hasText: /^Tools$/i }).click()
 }
 
@@ -163,7 +167,7 @@ test.describe('Platform Features E2E', () => {
   test('API Testing page loads with title and scenario selector', async ({ page }) => {
     await page.goto('/api-testing')
     await expect(page.locator('h1').filter({ hasText: /API Testing/i })).toBeVisible()
-    await expect(page.getByText(/HTTP request tests linked to scenarios/i)).toBeVisible()
+    await expect(page.getByText(/Uji endpoint HTTP langsung dari case/i)).toBeVisible()
     await expect(page.locator('select').first()).toBeVisible()
   })
 
@@ -173,9 +177,10 @@ test.describe('Platform Features E2E', () => {
     await expect(page.getByText('Step failed: click button')).toBeVisible()
   })
 
-  test('/issues redirects to dashboard', async ({ page }) => {
+  test('/issues loads the Bugs page', async ({ page }) => {
     await page.goto('/issues')
-    await expect(page).toHaveURL(/\/dashboard$/)
+    await expect(page).toHaveURL(/\/issues$/)
+    await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 })
   })
 
   test('Environments page loads with environment card', async ({ page }) => {
@@ -197,18 +202,18 @@ test.describe('Platform Features E2E', () => {
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 })
 
     await expandToolsMenu(page)
-    await page.getByRole('link', { name: /^API Testing$/i }).click()
+    await page.getByRole('menuitem', { name: /^API Testing$/i }).click()
     await expect(page).toHaveURL(/\/api-testing/)
 
     await expandToolsMenu(page)
-    await page.getByRole('link', { name: /^Visual Regression$/i }).click()
+    await page.getByRole('menuitem', { name: /^Visual Regression$/i }).click()
     await expect(page).toHaveURL(/\/visual-regression/)
   })
 
   test('Admin Tools menu reaches scheduler page', async ({ page }) => {
     await page.goto('/dashboard')
     await expandToolsMenu(page)
-    await page.getByRole('link', { name: /^Scheduler$/i }).click()
+    await page.getByRole('menuitem', { name: /^Scheduler$/i }).click()
     await expect(page).toHaveURL(/\/scheduler/)
     await expect(page.locator('h1').filter({ hasText: /Test Scheduler/i })).toBeVisible()
   })
