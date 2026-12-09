@@ -1,3 +1,10 @@
+## [1.21.3](https://github.com/andri5/testingndrih/compare/v1.21.2...v1.21.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ui:** restyle reset password requirements to brand soft teal ([f3fd316](https://github.com/andri5/testingndrih/commit/f3fd31619f142ebe3e075ea31f87e461fda47ee2))
+
 ## [1.21.2](https://github.com/andri5/testingndrih/compare/v1.21.1...v1.21.2) (2026-12-09)
 
 
