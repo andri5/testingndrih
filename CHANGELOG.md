@@ -1,3 +1,10 @@
+## [1.21.2](https://github.com/andri5/testingndrih/compare/v1.21.1...v1.21.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ui:** keep forgot-password errors on the form ([c05f3d1](https://github.com/andri5/testingndrih/commit/c05f3d107603933143c25c7134e705633ce9d7bc))
+
 ## [1.21.1](https://github.com/andri5/testingndrih/compare/v1.21.0...v1.21.1) (2026-12-07)
 
 
