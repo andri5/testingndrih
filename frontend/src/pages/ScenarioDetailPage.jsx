@@ -19,6 +19,8 @@ import CaseHistoryPanel from '../components/CaseHistoryPanel'
 import { useFolderStore } from '../store/folderStore'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
 import toast from 'react-hot-toast'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, validateFormFields } from '../utils/validation'
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 
 const RecordIcon = (props) => <Circle {...props} className="text-red-500 fill-red-500" />
@@ -559,6 +561,21 @@ export default function ScenarioDetailPage() {
 
   const handleSaveCaseMeta = async () => {
     if (!scenario) return
+    if (findSqlInjectionInForm({
+      precondition: caseMeta.precondition,
+      expectedResult: caseMeta.expectedResult,
+    })) {
+      setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'description', value: caseMeta.precondition, label: 'Precondition', key: 'precondition' },
+      { kind: 'description', value: caseMeta.expectedResult, label: 'Expected result', key: 'expectedResult' },
+    ])
+    if (invalid) {
+      setError(invalid.message)
+      return
+    }
     setIsSavingCaseMeta(true)
     setError(null)
     try {
@@ -654,6 +671,27 @@ export default function ScenarioDetailPage() {
     }
     if (!manualSteps && !stepType) {
       setError(t.typeRequired)
+      return
+    }
+
+    if (findSqlInjectionInForm({
+      description: stepForm.description,
+      expectedResult: stepForm.expectedResult,
+      selector: stepForm.selector,
+      value: stepForm.value,
+    })) {
+      setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalidStep = validateFormFields([
+      { kind: 'description', value: stepForm.description, required: true, label: 'Description', key: 'description' },
+      { kind: 'description', value: stepForm.expectedResult, label: 'Expected result', key: 'expectedResult' },
+      { kind: 'selector', value: stepForm.selector, label: 'Selector', key: 'selector' },
+      { kind: 'selector', value: stepForm.value, label: 'Value', key: 'value' },
+      { kind: 'jsonish', value: stepForm.metadata, label: 'Metadata', key: 'metadata' },
+    ])
+    if (invalidStep) {
+      setError(invalidStep.message)
       return
     }
 
@@ -1421,6 +1459,17 @@ export default function ScenarioDetailPage() {
       setError(t.enterUrlForRecording)
       return
     }
+    if (findSqlInjectionInForm({ recordingUrl: url })) {
+      setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalidUrl = validateFormFields([
+      { kind: 'url', value: url, required: true, label: 'URL', key: 'recordingUrl' },
+    ])
+    if (invalidUrl) {
+      setError(invalidUrl.message)
+      return
+    }
 
     const selectedMode =
       targetKind === 'internal' ? 'client-direct' : (recordingModeChoice || 'client-direct')
@@ -1919,6 +1968,7 @@ export default function ScenarioDetailPage() {
             <label className="block text-xs font-medium text-ink-muted mb-1">Precondition</label>
             <textarea
               value={caseMeta.precondition}
+              maxLength={FIELD_RULES.description.max}
               onChange={(e) => setCaseMeta((m) => ({ ...m, precondition: e.target.value }))}
               rows={3}
               placeholder="Kondisi awal sebelum step dijalankan…"
@@ -1956,6 +2006,7 @@ export default function ScenarioDetailPage() {
             </div>
             <textarea
               value={caseMeta.expectedResult}
+              maxLength={FIELD_RULES.description.max}
               onChange={(e) => setCaseMeta((m) => ({ ...m, expectedResult: e.target.value }))}
               rows={3}
               placeholder="Mis. User berhasil login dan diarahkan ke dashboard…"
@@ -2147,6 +2198,7 @@ export default function ScenarioDetailPage() {
                         <input
                           type="text"
                           value={stepForm.description}
+                          maxLength={FIELD_RULES.description.max}
                           onChange={(e) => setStepForm({ ...stepForm, description: e.target.value })}
                           placeholder={t.stepDescriptionPlaceholder}
                           autoFocus
@@ -2164,6 +2216,7 @@ export default function ScenarioDetailPage() {
                         <input
                           type="text"
                           value={stepForm.expectedResult}
+                          maxLength={FIELD_RULES.description.max}
                           onChange={(e) => setStepForm({ ...stepForm, expectedResult: e.target.value })}
                           placeholder={t.expectedResultPlaceholder}
                           className="w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-[#0F766E] focus:outline-none bg-white border-gray-300 text-gray-900 placeholder-gray-400"
@@ -2185,6 +2238,7 @@ export default function ScenarioDetailPage() {
                           <input
                             type="text"
                             value={stepForm.selector}
+                            maxLength={FIELD_RULES.selector.max}
                             onChange={(e) => setStepForm({ ...stepForm, selector: e.target.value })}
                             placeholder={getStepTypeConfig(stepForm.type).placeholder.selector}
                             className="w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-[#0F766E] focus:outline-none bg-white border-gray-300 text-gray-900 placeholder-gray-400"
@@ -2199,6 +2253,7 @@ export default function ScenarioDetailPage() {
                           <input
                             type="text"
                             value={stepForm.value}
+                            maxLength={FIELD_RULES.selector.max}
                             onChange={(e) => setStepForm({ ...stepForm, value: e.target.value })}
                             placeholder={getStepTypeConfig(stepForm.type).placeholder.value}
                             className="w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-[#0F766E] focus:outline-none bg-white border-gray-300 text-gray-900 placeholder-gray-400"
@@ -2211,6 +2266,7 @@ export default function ScenarioDetailPage() {
                           <label className="block text-sm font-medium mb-1 text-gray-700">{t.fieldMetadata}</label>
                           <textarea
                             value={stepForm.metadata}
+                            maxLength={FIELD_RULES.jsonish.max}
                             onChange={(e) => setStepForm({ ...stepForm, metadata: e.target.value })}
                             placeholder={getStepTypeConfig(stepForm.type).placeholder.metadata}
                             rows={3}
@@ -2348,6 +2404,8 @@ export default function ScenarioDetailPage() {
                     <input
                       type="url"
                       value={recordingUrl}
+                      maxLength={FIELD_RULES.url.max}
+                      inputMode={FIELD_RULES.url.inputMode}
                       onChange={(e) => setRecordingUrl(e.target.value)}
                       placeholder="https://example.com"
                       className="w-full px-3 py-2 bg-white border border-surface-border text-ink placeholder-ink-subtle rounded-lg focus:ring-1 focus:ring-brand focus:outline-none"

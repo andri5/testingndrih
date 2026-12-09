@@ -7,6 +7,7 @@ import { Bug, Plus, RefreshCw, Link2, Paperclip, Trash2, FileText } from 'lucide
 import ShareBugModal from '../components/ShareBugModal'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 import SeverityBadge from '../components/SeverityBadge'
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 import { useAuthStore } from '../store/authStore'
@@ -126,12 +127,17 @@ export default function IssuesPage() {
       toast.error('Viewer hanya bisa melihat bugs')
       return
     }
-    if (!form.title.trim()) {
-      toast.error('Judul bug wajib diisi')
-      return
-    }
     if (findSqlInjectionInForm({ title: form.title, description: form.description })) {
       toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { key: 'title', kind: 'title', value: form.title, required: true, label: 'Judul bug' },
+      { key: 'description', kind: 'description', value: form.description, label: 'Deskripsi' },
+      { key: 'stepNumber', kind: 'number', value: form.stepNumber, label: 'Step #' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
       return
     }
     try {
@@ -256,7 +262,8 @@ export default function IssuesPage() {
               <label className="text-xs font-medium text-ink-muted">Judul *</label>
               <input
                 value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, title: sanitizeFieldInput('title', e.target.value) }))}
+                maxLength={FIELD_RULES.title.max}
                 className="mt-1 w-full rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink focus:ring-1 focus:ring-brand focus:border-brand outline-none"
                 placeholder="Contoh: Tombol Bayar tidak responsif di mobile"
               />
@@ -265,7 +272,8 @@ export default function IssuesPage() {
               <label className="text-xs font-medium text-ink-muted">Deskripsi</label>
               <textarea
                 value={form.description}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, description: sanitizeFieldInput('description', e.target.value) }))}
+                maxLength={FIELD_RULES.description.max}
                 rows={3}
                 className="mt-1 w-full rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink focus:ring-1 focus:ring-brand focus:border-brand outline-none"
                 placeholder="Langkah reproduce, expected vs actual…"
@@ -287,10 +295,11 @@ export default function IssuesPage() {
               <div>
                 <label className="text-xs font-medium text-ink-muted">Step #</label>
                 <input
-                  type="number"
-                  min="1"
+                  type="text"
+                  inputMode={FIELD_RULES.number.inputMode}
+                  maxLength={FIELD_RULES.number.max}
                   value={form.stepNumber}
-                  onChange={(e) => setForm((f) => ({ ...f, stepNumber: e.target.value }))}
+                  onChange={(e) => setForm((f) => ({ ...f, stepNumber: sanitizeFieldInput('number', e.target.value) }))}
                   className="mt-1 w-full rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink focus:ring-1 focus:ring-brand focus:border-brand outline-none"
                   placeholder="Opsional"
                 />

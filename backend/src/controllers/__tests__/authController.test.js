@@ -70,7 +70,7 @@ describe('AuthController', () => {
     })
 
     it('should return 400 if name is invalid', async () => {
-      mockReq.body = { name: 'User123', email: 'test@example.com', password: 'ValidPass123!' }
+      mockReq.body = { name: 'User@#$', email: 'test@example.com', password: 'ValidPass123!' }
 
       await registerUser(mockReq, mockRes, mockNext)
 
@@ -78,7 +78,7 @@ describe('AuthController', () => {
       expect(mockRes.json).toHaveBeenCalledWith(
         expect.objectContaining({
           success: false,
-          message: expect.stringContaining('letters and spaces')
+          message: expect.stringContaining('letters, numbers, and spaces')
         })
       )
     })

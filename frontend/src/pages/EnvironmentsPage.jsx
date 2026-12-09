@@ -8,6 +8,7 @@ import { canMutateEnvironments } from '../constants/roles'
 import toast from 'react-hot-toast'
 import { Layers, Plus, Trash2, Key, Star } from 'lucide-react'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 import PageSubtitle from '../components/PageSubtitle'
 
 const inputCls = 'w-full px-3 py-2 bg-[#0F0E11] border border-[#2D2D2F] rounded-lg text-[#E0E0E2] text-sm focus:outline-none focus:border-[#0F766E]'
@@ -98,6 +99,15 @@ export default function EnvironmentsPage() {
       toast.error(SQLI_REJECT_MESSAGE)
       return
     }
+    const invalid = validateFormFields([
+      { kind: 'title', value: envForm.name, required: true, label: 'Name', key: 'name' },
+      { kind: 'url', value: envForm.baseUrl, label: 'Base URL', key: 'baseUrl' },
+      { kind: 'description', value: envForm.description, label: 'Description', key: 'description' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
+      return
+    }
     try {
       await environmentAPI.create(envForm)
       setEnvForm(emptyEnv)
@@ -134,8 +144,19 @@ export default function EnvironmentsPage() {
   const handleSaveVar = async (e) => {
     e.preventDefault()
     if (!selectedId) return
-    if (findSqlInjectionInForm({ key: varForm.key, value: varForm.value })) {
+    if (findSqlInjectionInForm(
+      { key: varForm.key, value: varForm.value },
+      { skipFields: varForm.isSecret ? ['value'] : [] },
+    )) {
       toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'shortCode', value: varForm.key, required: true, label: 'Key', key: 'key' },
+      { kind: varForm.isSecret ? 'password' : 'selector', value: varForm.value, label: 'Value', key: 'value' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
       return
     }
     try {
@@ -238,9 +259,9 @@ export default function EnvironmentsPage() {
             {showEnvForm && (
               <Card>
                 <form onSubmit={handleCreateEnv} className="grid gap-3 md:grid-cols-2">
-                  <input className={inputCls} placeholder={t.name} value={envForm.name} onChange={(e) => setEnvForm({ ...envForm, name: e.target.value })} required />
-                  <input className={inputCls} placeholder={t.baseUrl} value={envForm.baseUrl} onChange={(e) => setEnvForm({ ...envForm, baseUrl: e.target.value })} />
-                  <input className={`${inputCls} md:col-span-2`} placeholder={t.description} value={envForm.description} onChange={(e) => setEnvForm({ ...envForm, description: e.target.value })} />
+                  <input className={inputCls} placeholder={t.name} value={envForm.name} maxLength={FIELD_RULES.title.max} onChange={(e) => setEnvForm({ ...envForm, name: sanitizeFieldInput('title', e.target.value) })} required />
+                  <input className={inputCls} placeholder={t.baseUrl} value={envForm.baseUrl} maxLength={FIELD_RULES.url.max} inputMode={FIELD_RULES.url.inputMode} onChange={(e) => setEnvForm({ ...envForm, baseUrl: e.target.value })} />
+                  <input className={`${inputCls} md:col-span-2`} placeholder={t.description} value={envForm.description} maxLength={FIELD_RULES.description.max} onChange={(e) => setEnvForm({ ...envForm, description: e.target.value })} />
                   <label className="flex items-center gap-2 text-sm text-[#A0A0A4] md:col-span-2">
                     <input type="checkbox" checked={envForm.isDefault} onChange={(e) => setEnvForm({ ...envForm, isDefault: e.target.checked })} />
                     {t.setDefault}
@@ -280,8 +301,8 @@ export default function EnvironmentsPage() {
                     <Key size={16} /> {t.variables}
                   </p>
                   <form onSubmit={handleSaveVar} className="grid gap-3 md:grid-cols-4 mb-4">
-                    <input className={inputCls} placeholder={t.key} value={varForm.key} onChange={(e) => setVarForm({ ...varForm, key: e.target.value })} required />
-                    <input className={inputCls} placeholder={t.value} value={varForm.value} onChange={(e) => setVarForm({ ...varForm, value: e.target.value })} type={varForm.isSecret ? 'password' : 'text'} />
+                    <input className={inputCls} placeholder={t.key} value={varForm.key} maxLength={FIELD_RULES.shortCode.max} onChange={(e) => setVarForm({ ...varForm, key: sanitizeFieldInput('shortCode', e.target.value) })} required />
+                    <input className={inputCls} placeholder={t.value} value={varForm.value} maxLength={varForm.isSecret ? FIELD_RULES.password.max : FIELD_RULES.selector.max} onChange={(e) => setVarForm({ ...varForm, value: e.target.value })} type={varForm.isSecret ? 'password' : 'text'} />
                     <label className="flex items-center gap-2 text-sm text-[#A0A0A4]">
                       <input type="checkbox" checked={varForm.isSecret} onChange={(e) => setVarForm({ ...varForm, isSecret: e.target.checked })} />
                       {t.secret}

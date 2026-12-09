@@ -21,6 +21,8 @@ import CaseHistoryPanel from './CaseHistoryPanel'
 import StepAttachmentsBlock from './StepAttachmentsBlock'
 import ExportFormatButton from './ExportFormatButton'
 import { Spinner } from './ui'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 
@@ -134,6 +136,21 @@ export default function CaseDetailSidePanel({
   const persistStep = useCallback(
     async (step) => {
       if (!scenarioId || !step?.id) return
+      if (findSqlInjectionInForm({
+        description: step.description,
+        expectedResult: step.expectedResult,
+        selector: step.selector,
+        value: step.value,
+      })) {
+        throw new Error(SQLI_REJECT_MESSAGE)
+      }
+      const invalidStep = validateFormFields([
+        { kind: 'description', value: step.description, label: 'Deskripsi step', key: 'description' },
+        { kind: 'description', value: step.expectedResult, label: 'Expected result', key: 'expectedResult' },
+        { kind: 'selector', value: step.selector, label: 'Selector', key: 'selector' },
+        { kind: 'selector', value: step.value, label: 'Value', key: 'value' },
+      ])
+      if (invalidStep) throw new Error(invalidStep.message)
       await scenarioAPI.updateStep(scenarioId, step.id, {
         type: step.type || 'CLICK',
         description: step.description || '',
@@ -231,6 +248,23 @@ export default function CaseDetailSidePanel({
     const name = (meta.name || '').trim()
     if (!name) {
       toast.error('Judul case wajib diisi')
+      return
+    }
+    if (findSqlInjectionInForm({
+      name,
+      precondition: meta.precondition,
+      expectedResult: meta.expectedResult,
+    })) {
+      toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'title', value: name, required: true, label: 'Judul case', key: 'name' },
+      { kind: 'description', value: meta.precondition, label: 'Precondition', key: 'precondition' },
+      { kind: 'description', value: meta.expectedResult, label: 'Expected result', key: 'expectedResult' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
       return
     }
     setSaving(true)
@@ -379,7 +413,8 @@ export default function CaseDetailSidePanel({
               <input
                 type="text"
                 value={meta.name}
-                onChange={(e) => setMeta((m) => ({ ...m, name: e.target.value }))}
+                maxLength={FIELD_RULES.title.max}
+                onChange={(e) => setMeta((m) => ({ ...m, name: sanitizeFieldInput('title', e.target.value) }))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault()
@@ -546,6 +581,7 @@ export default function CaseDetailSidePanel({
                   </label>
                   <textarea
                     value={meta.precondition}
+                    maxLength={FIELD_RULES.description.max}
                     onChange={(e) => setMeta((m) => ({ ...m, precondition: e.target.value }))}
                     rows={3}
                     placeholder="Kondisi awal…"
@@ -559,6 +595,7 @@ export default function CaseDetailSidePanel({
                   </label>
                   <textarea
                     value={meta.expectedResult}
+                    maxLength={FIELD_RULES.description.max}
                     onChange={(e) => setMeta((m) => ({ ...m, expectedResult: e.target.value }))}
                     rows={3}
                     placeholder="Hasil yang diharapkan…"
@@ -691,6 +728,7 @@ export default function CaseDetailSidePanel({
                                       </div>
                                       <textarea
                                         value={step.description || ''}
+                                        maxLength={FIELD_RULES.description.max}
                                         onChange={(e) =>
                                           patchStepLocal(step.id, { description: e.target.value })
                                         }
@@ -702,6 +740,7 @@ export default function CaseDetailSidePanel({
                                       <input
                                         type="text"
                                         value={step.expectedResult || ''}
+                                        maxLength={FIELD_RULES.description.max}
                                         onChange={(e) =>
                                           patchStepLocal(step.id, {
                                             expectedResult: e.target.value,

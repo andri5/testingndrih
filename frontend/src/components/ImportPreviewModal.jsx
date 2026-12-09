@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { X, CheckCircle, ChevronDown, FileUp, HelpCircle } from 'lucide-react'
 import { Tooltip } from './ui'
+import toast from 'react-hot-toast'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 
 export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
   const [expandedScenario, setExpandedScenario] = useState(0)
@@ -23,6 +26,37 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
   }
 
   const handleConfirm = () => {
+    for (let i = 0; i < editedData.length; i += 1) {
+      const sc = editedData[i]
+      const prefix = `Case #${i + 1}: `
+      if (findSqlInjectionInForm({
+        featureFolder: sc.featureFolder,
+        name: sc.name,
+        description: sc.description,
+        url: sc.url,
+        caseType: sc.caseType,
+        precondition: sc.precondition,
+        expectedResult: sc.expectedResult,
+      })) {
+        toast.error(`${prefix}${SQLI_REJECT_MESSAGE}`)
+        setExpandedScenario(i)
+        return
+      }
+      const invalid = validateFormFields([
+        { kind: 'title', value: sc.featureFolder, label: 'Feature Folder', key: 'featureFolder' },
+        { kind: 'title', value: sc.name, required: true, label: 'Case Name', key: 'name' },
+        { kind: 'description', value: sc.description, label: 'Description', key: 'description' },
+        { kind: 'url', value: sc.url, label: 'Base URL', key: 'url' },
+        { kind: 'title', value: sc.caseType, label: 'Case Type', key: 'caseType' },
+        { kind: 'description', value: sc.precondition, label: 'Precondition', key: 'precondition' },
+        { kind: 'description', value: sc.expectedResult, label: 'Case Expected Result', key: 'expectedResult' },
+      ])
+      if (invalid) {
+        toast.error(`${prefix}${invalid.message}`)
+        setExpandedScenario(i)
+        return
+      }
+    }
     onConfirm({ scenarios: editedData })
   }
 
@@ -120,8 +154,9 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         <input
                           type="text"
                           value={scenario.featureFolder || ''}
+                          maxLength={FIELD_RULES.title.max}
                           onChange={(e) =>
-                            handleEditScenario(scenarioIdx, 'featureFolder', e.target.value)
+                            handleEditScenario(scenarioIdx, 'featureFolder', sanitizeFieldInput('title', e.target.value))
                           }
                           placeholder="mis. Login"
                           className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
@@ -134,7 +169,8 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         <input
                           type="text"
                           value={scenario.name}
-                          onChange={(e) => handleEditScenario(scenarioIdx, 'name', e.target.value)}
+                          maxLength={FIELD_RULES.title.max}
+                          onChange={(e) => handleEditScenario(scenarioIdx, 'name', sanitizeFieldInput('title', e.target.value))}
                           className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
                         />
                       </div>
@@ -145,6 +181,7 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         <input
                           type="text"
                           value={scenario.description || ''}
+                          maxLength={FIELD_RULES.description.max}
                           onChange={(e) =>
                             handleEditScenario(scenarioIdx, 'description', e.target.value)
                           }
@@ -158,6 +195,8 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         <input
                           type="text"
                           value={scenario.url}
+                          maxLength={FIELD_RULES.url.max}
+                          inputMode={FIELD_RULES.url.inputMode}
                           onChange={(e) => handleEditScenario(scenarioIdx, 'url', e.target.value)}
                           className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
                         />
@@ -187,8 +226,9 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         <input
                           type="text"
                           value={scenario.caseType || 'Functional'}
+                          maxLength={FIELD_RULES.title.max}
                           onChange={(e) =>
-                            handleEditScenario(scenarioIdx, 'caseType', e.target.value)
+                            handleEditScenario(scenarioIdx, 'caseType', sanitizeFieldInput('title', e.target.value))
                           }
                           className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
                         />
@@ -199,6 +239,7 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         </label>
                         <textarea
                           value={scenario.precondition || ''}
+                          maxLength={FIELD_RULES.description.max}
                           onChange={(e) =>
                             handleEditScenario(scenarioIdx, 'precondition', e.target.value)
                           }
@@ -212,6 +253,7 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         </label>
                         <textarea
                           value={scenario.expectedResult || ''}
+                          maxLength={FIELD_RULES.description.max}
                           onChange={(e) =>
                             handleEditScenario(scenarioIdx, 'expectedResult', e.target.value)
                           }

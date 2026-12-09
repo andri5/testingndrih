@@ -4,6 +4,7 @@ import { MessageSquare, Send, CheckCircle2 } from 'lucide-react'
 import { siteAPI } from '../../services/api'
 import { getPublicLang } from '../../utils/landingRoutes'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../../utils/validation'
 
 export default function LandingFeedbackSection({ t, lang: langProp }) {
   const { pathname } = useLocation()
@@ -21,6 +22,15 @@ export default function LandingFeedbackSection({ t, lang: langProp }) {
     const sqli = findSqlInjectionInForm({ name, email, message })
     if (sqli) {
       setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { key: 'name', kind: 'personName', value: name, label: 'Name' },
+      { key: 'email', kind: 'email', value: email, label: 'Email' },
+      { key: 'message', kind: 'description', value: message, required: true, label: 'Message' },
+    ])
+    if (invalid) {
+      setError(invalid.message)
       return
     }
     setSubmitting(true)
@@ -82,9 +92,9 @@ export default function LandingFeedbackSection({ t, lang: langProp }) {
                   id="fb-name"
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => setName(sanitizeFieldInput('personName', e.target.value))}
                   placeholder={t.feedbackNamePlaceholder}
-                  maxLength={120}
+                  maxLength={FIELD_RULES.personName.max}
                   className="lp-feedback-input w-full"
                 />
               </div>
@@ -94,9 +104,9 @@ export default function LandingFeedbackSection({ t, lang: langProp }) {
                   id="fb-email"
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => setEmail(sanitizeFieldInput('email', e.target.value))}
                   placeholder={t.feedbackEmailPlaceholder}
-                  maxLength={254}
+                  maxLength={FIELD_RULES.email.max}
                   className="lp-feedback-input w-full"
                 />
               </div>
@@ -106,11 +116,11 @@ export default function LandingFeedbackSection({ t, lang: langProp }) {
               <textarea
                 id="fb-message"
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => setMessage(sanitizeFieldInput('description', e.target.value))}
                 placeholder={t.feedbackMessagePlaceholder}
                 required
                 minLength={10}
-                maxLength={2000}
+                maxLength={FIELD_RULES.description.max}
                 rows={5}
                 className="lp-feedback-input w-full resize-y min-h-[120px]"
               />

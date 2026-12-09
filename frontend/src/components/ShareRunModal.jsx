@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link2, Copy, Check, Trash2, X } from 'lucide-react'
 import { executionAPI } from '../services/api'
 import { Alert, Badge, Spinner } from './ui'
+import { FIELD_RULES, sanitizeFieldInput, validateField } from '../utils/validation'
 
 /**
  * Modal to create / list / revoke shareable run links.
@@ -39,11 +40,17 @@ export default function ShareRunModal({ executionId, open, onClose }) {
   if (!open) return null
 
   const handleCreate = async () => {
+    const daysError = validateField('number', expiresInDays, { required: true, label: 'Expires in (days)' })
+    const days = parseInt(expiresInDays, 10)
+    if (daysError || days < 1 || days > 90) {
+      setError(daysError || 'Expires in (days) must be between 1 and 90')
+      return
+    }
     setCreating(true)
     setError(null)
     setCopied(false)
     try {
-      const res = await executionAPI.createShare(executionId, { expiresInDays })
+      const res = await executionAPI.createShare(executionId, { expiresInDays: days })
       const url = res.data.shareUrl || `${window.location.origin}${res.data.sharePath}`
       setFreshUrl(url.startsWith('http') ? url : `${window.location.origin}${url}`)
       setShares((prev) => [res.data.share, ...prev.filter((s) => s.id !== res.data.share?.id)])
@@ -103,11 +110,11 @@ export default function ShareRunModal({ executionId, open, onClose }) {
           <label className="text-sm text-slate-600">
             Expires in (days)
             <input
-              type="number"
-              min={1}
-              max={90}
+              type="text"
+              inputMode={FIELD_RULES.number.inputMode}
+              maxLength={2}
               value={expiresInDays}
-              onChange={(e) => setExpiresInDays(Number(e.target.value) || 30)}
+              onChange={(e) => setExpiresInDays(sanitizeFieldInput('number', e.target.value))}
               className="mt-1 block w-24 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
             />
           </label>

@@ -13,6 +13,8 @@ import {
 } from '../utils/profilePictureStorage'
 import { APP_VERSION } from '../constants/appVersion'
 import PageSubtitle from '../components/PageSubtitle'
+import { FIELD_RULES, sanitizeFieldInput, validateField } from '../utils/validation'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
 
 const inputCls =
   'w-full px-3 py-2 bg-[#0F0E11] border border-[#2D2D2F] rounded-lg text-[#E0E0E2] text-sm placeholder-[#666] focus:outline-none focus:border-[#0F766E] transition'
@@ -50,13 +52,24 @@ export default function SettingsPage() {
     if (!user) return
     const trimmed = nextName.trim()
     if (!trimmed || trimmed === user.name) return
+    if (findSqlInjectionInForm({ name: trimmed })) {
+      setError(SQLI_REJECT_MESSAGE)
+      setTimeout(() => setError(null), 4000)
+      return
+    }
+    const nameError = validateField('personName', trimmed, { required: true, label: 'Nama' })
+    if (nameError) {
+      setError(nameError)
+      setTimeout(() => setError(null), 4000)
+      return
+    }
     setUser({ ...user, name: trimmed })
     setSuccess('Profil disimpan')
     setTimeout(() => setSuccess(null), 2500)
   }
 
   const handleNameChange = (e) => {
-    const next = e.target.value
+    const next = sanitizeFieldInput('personName', e.target.value)
     setName(next)
     if (nameSaveTimer.current) clearTimeout(nameSaveTimer.current)
     nameSaveTimer.current = setTimeout(() => persistName(next), 600)
@@ -159,6 +172,7 @@ export default function SettingsPage() {
               <input
                 className={inputCls}
                 value={name}
+                maxLength={FIELD_RULES.personName.max}
                 onChange={handleNameChange}
                 onBlur={() => persistName(name)}
                 placeholder="Nama"

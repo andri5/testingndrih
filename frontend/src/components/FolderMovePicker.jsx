@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FIELD_RULES } from '../utils/validation'
 import { createPortal } from 'react-dom'
 import { FolderInput, Folder, Search, Check, X } from 'lucide-react'
 
@@ -155,6 +156,7 @@ export default function FolderMovePicker({
           <input
             ref={searchRef}
             value={q}
+            maxLength={FIELD_RULES.search.max}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Cari folder…"
             className="min-w-0 flex-1 bg-transparent text-sm sm:text-xs text-ink outline-none placeholder:text-ink-subtle"

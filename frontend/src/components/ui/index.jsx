@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { getFieldRule, sanitizeFieldInput } from '../../utils/validation'
 
 // ─── Button Component ───────────────────────────────────────────────────────
 export function Button({
@@ -48,8 +49,35 @@ export function Input({
   onChange,
   error = '',
   disabled = false,
+  fieldKind,
+  maxLength: maxLengthProp,
+  inputMode: inputModeProp,
   ...props
 }) {
+  const rule = fieldKind ? getFieldRule(fieldKind) : null
+  const maxLength = maxLengthProp ?? rule?.max
+  const inputMode = inputModeProp ?? rule?.inputMode
+
+  const handleChange = (e) => {
+    if (!onChange) return
+    if (fieldKind && (rule?.filter || rule?.max)) {
+      const next = sanitizeFieldInput(fieldKind, e.target.value)
+      const target = e.target
+      onChange({
+        ...e,
+        target: {
+          ...target,
+          value: next,
+          name: target.name,
+          id: target.id,
+          type: target.type,
+        },
+      })
+      return
+    }
+    onChange(e)
+  }
+
   return (
     <div className="w-full">
       {label && (
@@ -60,9 +88,11 @@ export function Input({
       <input
         type={type}
         value={value}
-        onChange={onChange}
+        onChange={handleChange}
         placeholder={placeholder}
         disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
         className={`w-full px-3 py-2 bg-white border rounded-md focus:ring-1 focus:ring-brand focus:border-brand outline-none transition-all text-ink placeholder-ink-subtle text-sm ${
           error ? 'border-[#C24B4B]' : 'border-surface-border'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}

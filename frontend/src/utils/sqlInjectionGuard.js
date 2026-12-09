@@ -26,10 +26,13 @@ export function looksLikeSqlInjection(value) {
 
 /**
  * @param {Record<string, unknown>} fields
+ * @param {{ skipFields?: string[] }} [options]
  * @returns {{ field: string } | null}
  */
-export function findSqlInjectionInForm(fields = {}) {
+export function findSqlInjectionInForm(fields = {}, options = {}) {
+  const skip = new Set((options.skipFields || []).map((k) => String(k).toLowerCase()))
   for (const [field, value] of Object.entries(fields)) {
+    if (skip.has(String(field).toLowerCase())) continue
     if (looksLikeSqlInjection(value)) return { field }
   }
   return null

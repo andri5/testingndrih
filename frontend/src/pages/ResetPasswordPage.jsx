@@ -5,6 +5,7 @@ import api from '../services/api'
 import TurnstileWidget from '../components/TurnstileWidget'
 import { useTurnstileSiteKey } from '../hooks/useTurnstileSiteKey'
 import AuthPageHeader from '../components/AuthPageHeader'
+import { FIELD_RULES, sanitizeFieldInput, validateField } from '../utils/validation'
 
 const translations = {
     title: 'Reset Password',
@@ -107,6 +108,13 @@ export default function ResetPasswordPage() {
 
     if (!password || !confirmPassword) {
       setError('Please fill all fields')
+      setLoading(false)
+      return
+    }
+
+    const passwordFieldError = validateField('password', password, { label: 'Password' })
+    if (passwordFieldError) {
+      setError(passwordFieldError)
       setLoading(false)
       return
     }
@@ -215,7 +223,8 @@ export default function ResetPasswordPage() {
               type="password"
               required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => setPassword(sanitizeFieldInput('password', e.target.value))}
+              maxLength={FIELD_RULES.password.max}
               placeholder={t.passwordPlaceholder}
               className={inputClass}
             />
@@ -243,7 +252,8 @@ export default function ResetPasswordPage() {
               type="password"
               required
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => setConfirmPassword(sanitizeFieldInput('password', e.target.value))}
+              maxLength={FIELD_RULES.password.max}
               placeholder={t.confirmPasswordPlaceholder}
               className={inputClass}
             />

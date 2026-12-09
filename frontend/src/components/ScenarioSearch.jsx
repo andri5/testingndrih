@@ -4,6 +4,7 @@ import SoftSelect from './SoftSelect'
 import ExportFormatButton from './ExportFormatButton'
 import { Star } from 'lucide-react'
 import { looksLikeSqlInjection } from '../utils/sqlInjectionGuard'
+import { sanitizeFieldInput, validateField } from '../utils/validation'
 
 const FILTER_OPTIONS = [
   { value: 'all', label: 'All Cases' },
@@ -28,6 +29,7 @@ export function ScenarioSearch({
     setSearchText(value)
     // Block obvious SQLi payloads from hitting the search API
     if (looksLikeSqlInjection(value)) return
+    if (validateField('search', value, { label: 'Search' })) return
     onSearch(value)
   }
 
@@ -53,7 +55,8 @@ export function ScenarioSearch({
           <Input
             placeholder="Search by name, description, or URL..."
             value={searchText}
-            onChange={(e) => handleSearch(e.target.value)}
+            fieldKind="search"
+            onChange={(e) => handleSearch(sanitizeFieldInput('search', e.target.value))}
             disabled={isLoading}
           />
         </div>

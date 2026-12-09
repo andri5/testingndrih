@@ -5,6 +5,8 @@ import api from '../services/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Alert } from '../components/ui'
 import { Loader } from 'lucide-react'
 import PageSubtitle from '../components/PageSubtitle'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { validateFormFields } from '../utils/validation'
 
 const FREQUENCIES = [
   { value: 'ONCE', label: 'Run Once', icon: '⏰' },
@@ -89,6 +91,27 @@ export default function SchedulerPage() {
     e.preventDefault()
     if (!formData.scenarioId) {
       setError('Please select a scenario')
+      return
+    }
+    if (findSqlInjectionInForm({
+      scenarioId: formData.scenarioId,
+      frequency: formData.frequency,
+      timeOfDay: formData.timeOfDay,
+    })) {
+      setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const [hour = '', minute = ''] = String(formData.timeOfDay || '').split(':')
+    const invalid = validateFormFields([
+      { kind: 'number', value: hour, required: true, label: 'Hour', key: 'hour' },
+      { kind: 'number', value: minute, required: true, label: 'Minute', key: 'minute' },
+    ])
+    if (invalid) {
+      setError(invalid.message)
+      return
+    }
+    if (Number(hour) > 23 || Number(minute) > 59) {
+      setError('Time of day must be between 00:00 and 23:59')
       return
     }
 

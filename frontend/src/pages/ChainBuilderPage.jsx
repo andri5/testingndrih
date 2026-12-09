@@ -8,6 +8,8 @@ import Layout from '../components/Layout'
 import { chainAPI, scenarioAPI } from '../services/api'
 import { Tooltip } from '../components/ui'
 import { Plus, Trash2, ChevronUp, ChevronDown, Save, X } from 'lucide-react'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 
 const i18n = {
     createChain: 'Create Chain',
@@ -90,6 +92,18 @@ export default function ChainBuilderPage() {
       setError(t.nameRequired)
       return
     }
+    if (findSqlInjectionInForm({ name: chain.name, description: chain.description })) {
+      setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'title', value: chain.name, required: true, label: 'Name', key: 'name' },
+      { kind: 'description', value: chain.description, label: 'Description', key: 'description' },
+    ])
+    if (invalid) {
+      setError(invalid.message)
+      return
+    }
 
     setSaving(true)
     setError(null)
@@ -136,13 +150,26 @@ export default function ChainBuilderPage() {
   }
 
   async function handleUpdateStep(stepId, updates) {
+    if (findSqlInjectionInForm({ description: updates.description })) {
+      setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'description', value: updates.description, label: 'Description', key: 'description' },
+      { kind: 'number', value: updates.waitTime, label: 'Wait (ms)', key: 'waitTime' },
+      { kind: 'number', value: updates.retryCount, label: 'Retry Count', key: 'retryCount' },
+    ])
+    if (invalid) {
+      setError(invalid.message)
+      return
+    }
     try {
       const response = await chainAPI.updateStep(
         stepId,
         updates.description,
         updates.runMode,
-        updates.waitTime,
-        updates.retryCount,
+        parseInt(updates.waitTime, 10) || 0,
+        parseInt(updates.retryCount, 10) || 1,
         updates.stopOnFail
       )
       setSteps(steps.map(s => s.id === stepId ? response.data.step : s))
@@ -210,7 +237,8 @@ export default function ChainBuilderPage() {
               <input
                 type="text"
                 value={chain.name}
-                onChange={(e) => setChain({ ...chain, name: e.target.value })}
+                maxLength={FIELD_RULES.title.max}
+                onChange={(e) => setChain({ ...chain, name: sanitizeFieldInput('title', e.target.value) })}
                 placeholder="My Test Chain"
                 className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 ${'bg-white border-gray-300 text-gray-900 placeholder-gray-400'}`}
               />
@@ -222,6 +250,7 @@ export default function ChainBuilderPage() {
               </label>
               <textarea
                 value={chain.description || ''}
+                maxLength={FIELD_RULES.description.max}
                 onChange={(e) => setChain({ ...chain, description: e.target.value })}
                 placeholder="Describe what this chain does..."
                 rows={3}
@@ -408,6 +437,7 @@ function StepEditor({ step, onSave, onCancel }) {
         <input
           type="text"
           value={updates.description}
+          maxLength={FIELD_RULES.description.max}
           onChange={(e) => setUpdates({ ...updates, description: e.target.value })}
           className="w-full px-2 py-1 bg-slate-900 border border-slate-600 rounded text-white text-sm"
         />
@@ -417,20 +447,22 @@ function StepEditor({ step, onSave, onCancel }) {
         <div>
           <label className="text-xs text-slate-400 block mb-1">Wait (ms)</label>
           <input
-            type="number"
+            type="text"
+            inputMode={FIELD_RULES.number.inputMode}
+            maxLength={FIELD_RULES.number.max}
             value={updates.waitTime}
-            onChange={(e) => setUpdates({ ...updates, waitTime: parseInt(e.target.value) || 0 })}
-            min="0"
+            onChange={(e) => setUpdates({ ...updates, waitTime: sanitizeFieldInput('number', e.target.value) })}
             className="w-full px-2 py-1 bg-slate-900 border border-slate-600 rounded text-white text-sm"
           />
         </div>
         <div>
           <label className="text-xs text-slate-400 block mb-1">Retry Count</label>
           <input
-            type="number"
+            type="text"
+            inputMode={FIELD_RULES.number.inputMode}
+            maxLength={FIELD_RULES.number.max}
             value={updates.retryCount}
-            onChange={(e) => setUpdates({ ...updates, retryCount: parseInt(e.target.value) || 1 })}
-            min="1"
+            onChange={(e) => setUpdates({ ...updates, retryCount: sanitizeFieldInput('number', e.target.value) })}
             className="w-full px-2 py-1 bg-slate-900 border border-slate-600 rounded text-white text-sm"
           />
         </div>

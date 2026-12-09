@@ -6,6 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import UserMenuAssignment, { MenuAssignButton } from './UserMenuAssignment'
 import { ROLE_DEFINITIONS, ROLE_MENU_SUMMARY, roleLabel } from '../constants/roles'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { validateFormFields } from '../utils/validation'
 
 const emptyForm = {
   name: '',
@@ -150,8 +151,24 @@ export default function UserManagement() {
     setError(null)
     setSuccess(null)
 
-    if (findSqlInjectionInForm({ name: formData.name, email: formData.email })) {
+    if (
+      findSqlInjectionInForm(
+        { name: formData.name, email: formData.email, password: formData.password },
+        { skipFields: ['password'] }
+      )
+    ) {
       setError(SQLI_REJECT_MESSAGE)
+      setSaving(false)
+      return
+    }
+
+    const invalid = validateFormFields([
+      { key: 'name', kind: 'personName', value: formData.name, required: true, label: 'Name' },
+      { key: 'email', kind: 'email', value: formData.email, required: true, label: 'Email' },
+      { key: 'password', kind: 'password', value: formData.password, label: 'Password' },
+    ])
+    if (invalid) {
+      setError(invalid.message)
       setSaving(false)
       return
     }
@@ -387,6 +404,7 @@ export default function UserManagement() {
             <Input
               label="Name"
               value={formData.name}
+              fieldKind="personName"
               onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
               required
             />
@@ -394,6 +412,7 @@ export default function UserManagement() {
               label="Email"
               type="email"
               value={formData.email}
+              fieldKind="email"
               onChange={(e) => setFormData((p) => ({ ...p, email: e.target.value }))}
               disabled={editingUser?.isPrimaryAdmin === true}
               required
@@ -402,6 +421,7 @@ export default function UserManagement() {
               label={formMode === 'create' ? 'Password' : 'New password (optional)'}
               type="password"
               value={formData.password}
+              fieldKind="password"
               onChange={(e) => setFormData((p) => ({ ...p, password: e.target.value }))}
               required={formMode === 'create'}
               placeholder={formMode === 'edit' ? 'Leave blank to keep current password' : ''}

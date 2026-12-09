@@ -4,7 +4,7 @@ import { useAuthStore } from '../store/authStore'
 import { CheckCircle2, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import TurnstileWidget from '../components/TurnstileWidget'
 import { useTurnstileSiteKey } from '../hooks/useTurnstileSiteKey'
-import { validateEmail } from '../utils/validation'
+import { FIELD_RULES, sanitizeFieldInput, validateField, validateEmail } from '../utils/validation'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
 import AuthPageHeader from '../components/AuthPageHeader'
 
@@ -77,7 +77,7 @@ export default function LoginPage() {
       return
     }
 
-    const sqli = findSqlInjectionInForm({ email })
+    const sqli = findSqlInjectionInForm({ email, password }, { skipFields: ['password'] })
     if (sqli) {
       setLocalError(SQLI_REJECT_MESSAGE)
       return
@@ -85,6 +85,12 @@ export default function LoginPage() {
 
     if (!password) {
       setLocalError(t.emailRequired)
+      return
+    }
+
+    const passwordError = validateField('password', password, { label: 'Password' })
+    if (passwordError) {
+      setLocalError(passwordError)
       return
     }
 
@@ -150,7 +156,8 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(sanitizeFieldInput('email', e.target.value))}
+                maxLength={FIELD_RULES.email.max}
                 placeholder={t.emailPlaceholder}
                 disabled={isLoading}
                 className="auth-input w-full px-3 py-2 bg-white border border-surface-border rounded-md focus:ring-1 focus:ring-brand focus:border-brand outline-none transition-all text-ink placeholder-ink-subtle text-sm disabled:opacity-50"
@@ -166,7 +173,8 @@ export default function LoginPage() {
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(sanitizeFieldInput('password', e.target.value))}
+                  maxLength={FIELD_RULES.password.max}
                   placeholder={t.passwordPlaceholder}
                   disabled={isLoading}
                   className="auth-input w-full px-3 py-2 pr-10 bg-white border border-surface-border rounded-md focus:ring-1 focus:ring-brand focus:border-brand outline-none transition-all text-ink placeholder-ink-subtle text-sm disabled:opacity-50"

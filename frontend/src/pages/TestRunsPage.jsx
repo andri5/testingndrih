@@ -11,6 +11,8 @@ import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
 import ActionTip from '../components/ActionTip'
 import PageSubtitle from '../components/PageSubtitle'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateField } from '../utils/validation'
 
 function groupScenariosByFeature(scenarios = []) {
   const map = new Map()
@@ -138,6 +140,17 @@ export default function TestRunsPage() {
       setError('Isi judul dan pilih minimal 1 test case')
       return
     }
+    if (findSqlInjectionInForm({ title })) {
+      setError(SQLI_REJECT_MESSAGE)
+      toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const titleError = validateField('title', title, { required: true, label: 'Title' })
+    if (titleError) {
+      setError(titleError)
+      toast.error(titleError)
+      return
+    }
     setCreating(true)
     setError(null)
     try {
@@ -258,6 +271,7 @@ export default function TestRunsPage() {
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <input
                   value={caseQuery}
+                  maxLength={FIELD_RULES.search.max}
                   onChange={(e) => setCaseQuery(e.target.value)}
                   placeholder="Cari nama case…"
                   className="flex-1 min-w-[10rem] text-xs rounded-lg border border-surface-border px-2.5 py-1.5"
@@ -341,9 +355,10 @@ export default function TestRunsPage() {
               <label className="block text-xs font-medium text-ink-muted mb-1">Title</label>
               <input
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                maxLength={FIELD_RULES.title.max}
+                onChange={(e) => setTitle(sanitizeFieldInput('title', e.target.value))}
                 className="w-full mb-3 text-sm rounded-lg border border-surface-border px-3 py-2"
-                placeholder="Mis. Sprint 12 · Login + Checkout"
+                placeholder="Mis. Sprint 12 - Login Checkout"
               />
               <div className="max-h-72 overflow-y-auto border border-surface-border rounded-lg mb-3">
                 {selected.size === 0 ? (

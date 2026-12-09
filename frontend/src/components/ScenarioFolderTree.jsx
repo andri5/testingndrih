@@ -15,6 +15,22 @@ import {
 } from 'lucide-react'
 import { useFolderStore } from '../store/folderStore'
 import toast from 'react-hot-toast'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, validateField } from '../utils/validation'
+
+/** SQLi + title validation for project / modul / folder names. Returns true when OK (toasts on failure). */
+function isValidFolderName(name) {
+  if (findSqlInjectionInForm({ name })) {
+    toast.error(SQLI_REJECT_MESSAGE)
+    return false
+  }
+  const message = validateField('title', name, { required: true, label: 'Nama' })
+  if (message) {
+    toast.error(message)
+    return false
+  }
+  return true
+}
 
 function readScenarioDragId(dt) {
   const custom = (dt.getData('application/x-scenario-id') || '').trim()
@@ -275,6 +291,7 @@ export default function ScenarioFolderTree({
   const handleCreateProject = async () => {
     const name = window.prompt('Nama project (contoh: eRispro, Aksaya, Portal Vendor)')
     if (!name?.trim()) return
+    if (!isValidFolderName(name.trim())) return
     try {
       await createProject(name.trim())
       toast.success('Project dibuat')
@@ -288,8 +305,9 @@ export default function ScenarioFolderTree({
     // No parent: under filtered project → new modul; else new project
     if (!parentId) {
       if (selectedProjectId !== 'all') {
-        const name = window.prompt('Nama modul (contoh: Auth & Access, Penerima Manfaat)')
+        const name = window.prompt('Nama modul (contoh: Auth and Access, Penerima Manfaat)')
         if (!name?.trim()) return
+        if (!isValidFolderName(name.trim())) return
         try {
           await createFolder(name.trim(), selectedProjectId)
           toast.success('Modul dibuat')
@@ -303,10 +321,11 @@ export default function ScenarioFolderTree({
     }
     const name = window.prompt(
       showingAllProjects && tree.some((r) => r.id === parentId)
-        ? 'Nama modul (contoh: Auth & Access)'
+        ? 'Nama modul (contoh: Auth and Access)'
         : 'Nama fitur / sub-alur (contoh: Login, Buat Proposal)'
     )
     if (!name?.trim()) return
+    if (!isValidFolderName(name.trim())) return
     try {
       await createFolder(name.trim(), parentId)
       toast.success('Folder berhasil dibuat')
@@ -319,6 +338,7 @@ export default function ScenarioFolderTree({
     const isRoot = tree.some((r) => r.id === node.id)
     const name = window.prompt(isRoot ? 'Rename project' : 'Rename folder', node.name)
     if (!name?.trim() || name.trim() === node.name) return
+    if (!isValidFolderName(name.trim())) return
     try {
       await renameFolder(node.id, name.trim())
       toast.success(isRoot ? 'Project diubah' : 'Folder berhasil diubah')
@@ -457,6 +477,7 @@ export default function ScenarioFolderTree({
         </label>
         <input
           value={filterQuery}
+          maxLength={FIELD_RULES.search.max}
           onChange={(e) => setFilterQuery(e.target.value)}
           placeholder={
             showingAllProjects ? 'Filter project / modul…' : 'Filter modul / fitur…'

@@ -12,6 +12,8 @@ import { canMutateQa } from '../constants/roles'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
 import ActionTip from '../components/ActionTip'
 import toast from 'react-hot-toast'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 import {
   ArrowLeft,
   Loader2,
@@ -129,6 +131,18 @@ export default function TestRunDetailPage() {
     const title = editTitle.trim()
     if (!title) {
       toast.error('Title wajib diisi')
+      return
+    }
+    if (findSqlInjectionInForm({ title, description: editDescription })) {
+      toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'title', value: title, required: true, label: 'Title', key: 'title' },
+      { kind: 'description', value: editDescription, label: 'Description', key: 'description' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
       return
     }
     setSavingMeta(true)
@@ -603,13 +617,15 @@ export default function TestRunDetailPage() {
             <label className="block text-xs font-medium text-ink-muted mb-1">Title</label>
             <input
               value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
+              maxLength={FIELD_RULES.title.max}
+              onChange={(e) => setEditTitle(sanitizeFieldInput('title', e.target.value))}
               className="w-full mb-3 text-sm rounded-lg border border-surface-border px-3 py-2"
               placeholder="Judul run"
             />
             <label className="block text-xs font-medium text-ink-muted mb-1">Description</label>
             <textarea
               value={editDescription}
+              maxLength={FIELD_RULES.description.max}
               onChange={(e) => setEditDescription(e.target.value)}
               rows={3}
               className="w-full mb-3 text-sm rounded-lg border border-surface-border px-3 py-2"
@@ -856,6 +872,7 @@ export default function TestRunDetailPage() {
                     <div className="mt-2 space-y-2">
                       <textarea
                         value={notes}
+                        maxLength={FIELD_RULES.description.max}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={3}
                         placeholder="Notes wajib untuk Failed/Blocked"

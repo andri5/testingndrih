@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Button, Alert } from './ui'
 import { notificationAPI, apiTokenAPI } from '../services/api'
 import toast from 'react-hot-toast'
+import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 import { Copy, Key, Bell } from 'lucide-react'
 
 const cardCls = 'bg-[#1A1A1C] border border-[#2D2D2F] rounded-xl p-6'
@@ -49,6 +51,17 @@ export default function IntegrationsSettings() {
   }, [])
 
   const saveNotifications = async () => {
+    if (findSqlInjectionInForm({ webhookUrl: settings.webhookUrl })) {
+      toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'url', value: settings.webhookUrl, label: 'Webhook URL', key: 'webhookUrl' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
+      return
+    }
     setSaving(true)
     try {
       const res = await notificationAPI.updateSettings(settings)
@@ -62,6 +75,17 @@ export default function IntegrationsSettings() {
   }
 
   const createToken = async () => {
+    if (findSqlInjectionInForm({ tokenName })) {
+      toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'title', value: tokenName, required: true, label: 'Token name', key: 'tokenName' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
+      return
+    }
     try {
       const res = await apiTokenAPI.create(tokenName, 365)
       setNewToken(res.data.token)
@@ -118,6 +142,8 @@ export default function IntegrationsSettings() {
             <input
               className={inputCls}
               value={settings.webhookUrl || ''}
+              maxLength={FIELD_RULES.url.max}
+              inputMode={FIELD_RULES.url.inputMode}
               onChange={(e) => setSettings({ ...settings, webhookUrl: e.target.value })}
               placeholder="https://hooks.slack.com/..."
             />
@@ -131,7 +157,7 @@ export default function IntegrationsSettings() {
           <Key size={16} /> {t.ciTokens}
         </p>
         <div className="flex flex-wrap gap-2 mb-4 max-w-md">
-          <input className={inputCls + ' flex-1'} value={tokenName} onChange={(e) => setTokenName(e.target.value)} />
+          <input className={inputCls + ' flex-1'} value={tokenName} maxLength={FIELD_RULES.title.max} onChange={(e) => setTokenName(sanitizeFieldInput('title', e.target.value))} />
           <Button onClick={createToken}>{t.createToken}</Button>
         </div>
         {newToken && (

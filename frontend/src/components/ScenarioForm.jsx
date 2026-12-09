@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Input, Alert } from './ui'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateField } from '../utils/validation'
 
 function normalizeUrlInput(value) {
   const trimmed = String(value || '').trim()
@@ -41,8 +42,9 @@ export function ScenarioForm({
   const [errors, setErrors] = useState({})
   const [showAlert, setShowAlert] = useState(false)
 
-  const handleChange = (e) => {
-    const { name, value } = e.target
+  // `name` is passed explicitly because shared Input's fieldKind wrapper does not preserve e.target.name
+  const handleChange = (name, value, kind) => {
+    if (kind) value = sanitizeFieldInput(kind, value)
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -57,16 +59,6 @@ export function ScenarioForm({
 
   const validate = () => {
     const newErrors = {}
-    if (!formData.name.trim()) {
-      newErrors.name = 'Case name is required'
-    }
-    const url = formData.url.trim()
-    if (url) {
-      const normalized = normalizeUrlInput(url)
-      if (!isValidUrl(normalized)) {
-        newErrors.url = 'Please enter a valid URL (e.g. https://example.com)'
-      }
-    }
     const sqli = findSqlInjectionInForm({
       name: formData.name,
       description: formData.description,
@@ -74,6 +66,24 @@ export function ScenarioForm({
     })
     if (sqli) {
       newErrors[sqli.field] = SQLI_REJECT_MESSAGE
+      return newErrors
+    }
+    const nameError = validateField('title', formData.name, {
+      required: true,
+      requiredMessage: 'Case name is required',
+      label: 'Case name',
+    })
+    if (nameError) newErrors.name = nameError
+    const descError = validateField('description', formData.description, { label: 'Description' })
+    if (descError) newErrors.description = descError
+    const url = formData.url.trim()
+    if (url) {
+      const urlError = validateField('url', url, { label: 'URL' })
+      if (urlError) {
+        newErrors.url = urlError
+      } else if (!isValidUrl(normalizeUrlInput(url))) {
+        newErrors.url = 'Please enter a valid URL (e.g. https://example.com)'
+      }
     }
     return newErrors
   }
@@ -127,7 +137,8 @@ export function ScenarioForm({
         name="name"
         placeholder="Enter case name"
         value={formData.name}
-        onChange={handleChange}
+        fieldKind="title"
+        onChange={(e) => handleChange('name', e.target.value, 'title')}
         error={errors.name}
         disabled={isLoading}
         required
@@ -141,7 +152,7 @@ export function ScenarioForm({
           id="scenario-folder"
           name="folderId"
           value={formData.folderId}
-          onChange={handleChange}
+          onChange={(e) => handleChange('folderId', e.target.value)}
           disabled={isLoading}
           className="w-full px-3 py-2.5 text-sm rounded-lg border border-surface-border bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand disabled:opacity-50"
         >
@@ -165,7 +176,8 @@ export function ScenarioForm({
         autoComplete="url"
         placeholder="https://example.com — can set later via Record"
         value={formData.url}
-        onChange={handleChange}
+        fieldKind="url"
+        onChange={(e) => handleChange('url', e.target.value, 'url')}
         error={errors.url}
         disabled={isLoading}
       />
@@ -178,7 +190,8 @@ export function ScenarioForm({
           name="description"
           placeholder="Describe what this case tests"
           value={formData.description}
-          onChange={handleChange}
+          maxLength={FIELD_RULES.description.max}
+          onChange={(e) => handleChange('description', e.target.value, 'description')}
           disabled={isLoading}
           rows="3"
           className="w-full px-3 py-2 text-sm rounded-lg border border-surface-border bg-surface text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand disabled:opacity-50"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Spinner } from './ui'
 import { scenarioAPI, recorderAPI } from '../services/api'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 
 const PHASE = {
   FORM: 'form',
@@ -160,13 +161,18 @@ export function QuickRecordModal({ onClose, onFinished, folderId = null }) {
   const handleStart = async (e) => {
     e.preventDefault()
     const trimmedUrl = url.trim()
-    if (!trimmedUrl) {
-      setError('URL is required')
-      return
-    }
 
     if (findSqlInjectionInForm({ url: trimmedUrl, name: customName })) {
       setError(SQLI_REJECT_MESSAGE)
+      return
+    }
+
+    const invalid = validateFormFields([
+      { key: 'url', kind: 'url', value: trimmedUrl, required: true, label: 'URL' },
+      { key: 'name', kind: 'title', value: customName, label: 'Nama case' },
+    ])
+    if (invalid) {
+      setError(invalid.key === 'url' && !trimmedUrl ? 'URL is required' : invalid.message)
       return
     }
 
@@ -404,7 +410,9 @@ export function QuickRecordModal({ onClose, onFinished, folderId = null }) {
               <input
                 type="text"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => setUrl(sanitizeFieldInput('url', e.target.value))}
+                maxLength={FIELD_RULES.url.max}
+                inputMode={FIELD_RULES.url.inputMode}
                 placeholder="https://example.com"
                 autoFocus
                 className="w-full bg-[#141316] border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-2.5 text-sm text-[#E0E0E2] placeholder-[#555] focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent"
@@ -418,7 +426,8 @@ export function QuickRecordModal({ onClose, onFinished, folderId = null }) {
               <input
                 type="text"
                 value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
+                onChange={(e) => setCustomName(sanitizeFieldInput('title', e.target.value))}
+                maxLength={FIELD_RULES.title.max}
                 placeholder={`Recording ${new Date().toLocaleDateString('en-GB')} ...`}
                 className="w-full bg-[#141316] border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-2.5 text-sm text-[#E0E0E2] placeholder-[#555] focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:border-transparent"
               />

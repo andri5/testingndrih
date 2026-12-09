@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, Mail, Loader2, CheckCircle2 } from 'lucide-react'
 import api from '../services/api'
-import { validateEmail } from '../utils/validation'
+import { FIELD_RULES, sanitizeFieldInput, validateField, validateEmail } from '../utils/validation'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
 import AuthPageHeader from '../components/AuthPageHeader'
 
@@ -65,6 +65,12 @@ export default function ForgotPasswordPage() {
     setError('')
     setAccountNotFound(false)
 
+    if (findSqlInjectionInForm({ email })) {
+      setError(SQLI_REJECT_MESSAGE)
+      setLoading(false)
+      return
+    }
+
     const emailError = validateEmail(email, validationMessages)
     if (emailError) {
       setError(emailError)
@@ -72,8 +78,9 @@ export default function ForgotPasswordPage() {
       return
     }
 
-    if (findSqlInjectionInForm({ email })) {
-      setError(SQLI_REJECT_MESSAGE)
+    const emailFieldError = validateField('email', email, { required: true, label: 'Email' })
+    if (emailFieldError) {
+      setError(emailFieldError)
       setLoading(false)
       return
     }
@@ -157,7 +164,8 @@ export default function ForgotPasswordPage() {
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmail(sanitizeFieldInput('email', e.target.value))}
+              maxLength={FIELD_RULES.email.max}
               placeholder={t.emailPlaceholder}
               disabled={loading}
               autoComplete="email"

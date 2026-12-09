@@ -4,7 +4,7 @@ import { useAuthStore } from '../store/authStore'
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import TurnstileWidget from '../components/TurnstileWidget'
 import { useTurnstileSiteKey } from '../hooks/useTurnstileSiteKey'
-import { validateEmail, validateFullName, NAME_MAX_LENGTH } from '../utils/validation'
+import { FIELD_RULES, sanitizeFieldInput, validateField, validateEmail, validateFullName, NAME_MAX_LENGTH } from '../utils/validation'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
 import AuthPageHeader from '../components/AuthPageHeader'
 
@@ -37,7 +37,7 @@ const translations = {
     ruleSpecial: 'At least 1 special character (!@#$%^&*)',
     nameRequired: 'Full name is required',
     nameMaxLength: 'Full name must be at most 30 characters',
-    nameAlphabetOnly: 'Full name may only contain letters and spaces',
+    nameAlphabetOnly: 'Full name may only contain letters, numbers, and spaces',
     emailRequired: 'Email is required',
     emailMissingAt: 'Email must contain @ (example: user@email.com)',
     emailInvalid: 'Email format is invalid (example: user@email.com)',
@@ -74,8 +74,7 @@ export default function RegisterPage() {
   }
 
   const handleNameChange = (value) => {
-    const filtered = value.replace(/[^a-zA-Z\s]/g, '').slice(0, NAME_MAX_LENGTH)
-    setName(filtered)
+    setName(sanitizeFieldInput('personName', value))
   }
 
   const resetCaptcha = () => {
@@ -109,16 +108,18 @@ export default function RegisterPage() {
     setLocalError('')
     clearError()
 
+    const sqliHit = findSqlInjectionInForm({ name, email, password, confirmPassword }, { skipFields: ['password', 'confirmPassword'] })
+    if (sqliHit) { setLocalError(SQLI_REJECT_MESSAGE); return }
+
     const nameError = validateFullName(name, validationMessages)
     if (nameError) { setLocalError(nameError); return }
 
     const emailError = validateEmail(email, validationMessages)
     if (emailError) { setLocalError(emailError); return }
 
-    const sqliHit = findSqlInjectionInForm({ name, email })
-    if (sqliHit) { setLocalError(SQLI_REJECT_MESSAGE); return }
-
     if (!password || !confirmPassword) { setLocalError(t.fieldRequired); return }
+    const passwordError = validateField('password', password, { label: 'Password' })
+    if (passwordError) { setLocalError(passwordError); return }
     if (!allRulesPassed) { setLocalError(t.passwordNotMeet); return }
     if (password !== confirmPassword) { setLocalError(t.passwordDoNotMatch); return }
     if (turnstileSiteKey && !captchaToken) { setLocalError(t.captchaRequired); return }
@@ -153,12 +154,12 @@ export default function RegisterPage() {
             </div>
             <div>
               <label htmlFor="email" className={labelCls}>{t.email}</label>
-              <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.emailPlaceholder} disabled={isLoading} className={inputCls} />
+              <input id="email" type="email" value={email} onChange={(e) => setEmail(sanitizeFieldInput('email', e.target.value))} placeholder={t.emailPlaceholder} disabled={isLoading} maxLength={FIELD_RULES.email.max} className={inputCls} />
             </div>
             <div>
               <label htmlFor="password" className={labelCls}>{t.password}</label>
               <div className="relative">
-                <input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" disabled={isLoading} maxLength={64} className={inputCls + ' pr-10'} />
+                <input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(sanitizeFieldInput('password', e.target.value))} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" disabled={isLoading} maxLength={FIELD_RULES.password.max} className={inputCls + ' pr-10'} />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex items-center pr-3 text-ink-subtle hover:text-ink-muted transition-colors" tabIndex={-1}>
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -188,7 +189,7 @@ export default function RegisterPage() {
             <div>
               <label htmlFor="confirmPassword" className={labelCls}>{t.confirmPassword}</label>
               <div className="relative">
-                <input id="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" disabled={isLoading} maxLength={64} className={inputCls + ' pr-10'} />
+                <input id="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(sanitizeFieldInput('password', e.target.value))} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" disabled={isLoading} maxLength={FIELD_RULES.password.max} className={inputCls + ' pr-10'} />
                 <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute inset-y-0 right-0 flex items-center pr-3 text-ink-subtle hover:text-ink-muted transition-colors" tabIndex={-1}>
                   {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>

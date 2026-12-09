@@ -6,6 +6,7 @@ import { useSettingsStore } from '../store/settingsStore'
 import toast from 'react-hot-toast'
 import { Play, Plus, Trash2, Globe } from 'lucide-react'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
+import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 import PageSubtitle from '../components/PageSubtitle'
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']
@@ -89,8 +90,20 @@ export default function ApiTestingPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault()
+    // headers/body are free-form request payloads (may intentionally contain SQL-like text), so only name/url are checked
     if (findSqlInjectionInForm({ name: form.name, url: form.url })) {
       toast.error(SQLI_REJECT_MESSAGE)
+      return
+    }
+    const invalid = validateFormFields([
+      { kind: 'title', value: form.name, required: true, label: 'Name', key: 'name' },
+      { kind: 'url', value: form.url, required: true, label: 'URL', key: 'url' },
+      { kind: 'number', value: form.expectedCode, label: 'Expected status', key: 'expectedCode' },
+      { kind: 'jsonish', value: form.headers, label: 'Headers', key: 'headers' },
+      { kind: 'jsonish', value: form.body, label: 'Body', key: 'body' },
+    ])
+    if (invalid) {
+      toast.error(invalid.message)
       return
     }
     try {
@@ -98,7 +111,7 @@ export default function ApiTestingPage() {
         name: form.name,
         method: form.method,
         url: form.url,
-        expectedCode: form.expectedCode,
+        expectedCode: parseInt(form.expectedCode, 10) || 200,
       }
       if (form.headers?.trim()) payload.headers = parseOptionalJson(form.headers)
       if (form.body?.trim()) payload.body = form.body
@@ -185,14 +198,14 @@ export default function ApiTestingPage() {
         {showForm && (
           <Card>
             <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-2">
-              <input className="input-dark" placeholder={t.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              <input className="input-dark" placeholder={t.name} value={form.name} maxLength={FIELD_RULES.title.max} onChange={(e) => setForm({ ...form, name: sanitizeFieldInput('title', e.target.value) })} required />
               <select className="input-dark" value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
                 {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              <input className="input-dark md:col-span-2" placeholder={t.url} value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} required />
-              <input type="number" className="input-dark" placeholder={t.expectedCode} value={form.expectedCode} onChange={(e) => setForm({ ...form, expectedCode: parseInt(e.target.value) })} />
-              <textarea className="input-dark md:col-span-2 font-mono text-xs" rows={2} placeholder={t.headers} value={form.headers} onChange={(e) => setForm({ ...form, headers: e.target.value })} />
-              <textarea className="input-dark md:col-span-2 font-mono text-xs" rows={3} placeholder={t.body} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
+              <input className="input-dark md:col-span-2" placeholder={t.url} value={form.url} maxLength={FIELD_RULES.url.max} inputMode={FIELD_RULES.url.inputMode} onChange={(e) => setForm({ ...form, url: e.target.value })} required />
+              <input type="text" inputMode={FIELD_RULES.number.inputMode} maxLength={3} className="input-dark" placeholder={t.expectedCode} value={form.expectedCode} onChange={(e) => setForm({ ...form, expectedCode: sanitizeFieldInput('number', e.target.value) })} />
+              <textarea className="input-dark md:col-span-2 font-mono text-xs" rows={2} placeholder={t.headers} value={form.headers} maxLength={FIELD_RULES.jsonish.max} onChange={(e) => setForm({ ...form, headers: e.target.value })} />
+              <textarea className="input-dark md:col-span-2 font-mono text-xs" rows={3} placeholder={t.body} value={form.body} maxLength={FIELD_RULES.jsonish.max} onChange={(e) => setForm({ ...form, body: e.target.value })} />
               <div className="flex gap-2 md:col-span-2">
                 <Button type="submit">{t.save}</Button>
                 <Button variant="ghost" type="button" onClick={() => setShowForm(false)}>{t.cancel}</Button>
