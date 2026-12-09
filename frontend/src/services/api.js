@@ -27,7 +27,12 @@ apiClient.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     const currentPath = window.location.pathname
-    const isAuthPage = ['/login', '/register', '/session-expired'].includes(currentPath)
+    const isAuthPage = [
+      '/login',
+      '/register',
+      '/forgot-password',
+      '/session-expired',
+    ].includes(currentPath) || currentPath.startsWith('/reset-password/')
 
     if (error.config?.skipGlobalErrorRedirect) {
       return Promise.reject(error)

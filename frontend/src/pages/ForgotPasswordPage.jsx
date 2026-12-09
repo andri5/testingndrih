@@ -79,7 +79,7 @@ export default function ForgotPasswordPage() {
     }
 
     try {
-      await api.post('/auth/forgot-password', { email: email.trim() })
+      await api.post('/auth/forgot-password', { email: email.trim() }, { skipGlobalErrorRedirect: true })
       setSubmitted(true)
     } catch (err) {
       const code = err.response?.data?.code
