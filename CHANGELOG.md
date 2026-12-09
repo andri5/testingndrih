@@ -1,3 +1,10 @@
+# [1.22.0](https://github.com/andri5/testingndrih/compare/v1.21.3...v1.22.0) (2026-12-09)
+
+
+### Features
+
+* **validation:** roll out field rules and SQLi checks across forms ([6205370](https://github.com/andri5/testingndrih/commit/62053708b17d7d08ea5ae080f5ac5cd350f5663f))
+
 ## [1.21.3](https://github.com/andri5/testingndrih/compare/v1.21.2...v1.21.3) (2026-12-09)
 
 
