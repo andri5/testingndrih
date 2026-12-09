@@ -148,7 +148,7 @@ npm install
   "start": "node dist/server.js",
   "build": "babel src -d dist",
   "test": "jest",
-  "seed": "node seed.js",
+  "db:seed": "node scripts/seed.js",
   "migrate": "prisma migrate dev",
   "migrate:deploy": "prisma migrate deploy"
 }

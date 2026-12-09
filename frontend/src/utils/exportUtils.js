@@ -1,44 +1,6 @@
 /**
- * Export utilities for PDF and Excel (English)
+ * Export utilities for HTML / JSON downloads
  */
-
-/**
- * Export data to CSV (Excel compatible)
- * @param {Array} data - Array of objects to export
- * @param {string} filename - Output filename
- * @param {Array} headers - Column headers
- */
-export const exportToCSV = (data, filename, headers) => {
-  if (!data || data.length === 0) {
-    alert('No data to export')
-    return
-  }
-
-  // Build CSV header
-  const csvHeaders = headers.map(h => `"${h}"`).join(',')
-
-  // Build CSV rows
-  const csvRows = data.map(row => {
-    return headers.map(header => {
-      const value = row[header.toLowerCase().replace(/\s+/g, '')]
-      if (value === undefined || value === null) return '""'
-      return `"${String(value).replace(/"/g, '""')}"`
-    }).join(',')
-  })
-
-  const csv = [csvHeaders, ...csvRows].join('\n')
-  
-  // Create blob and download
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const link = document.createElement('a')
-  const url = URL.createObjectURL(blob)
-  link.setAttribute('href', url)
-  link.setAttribute('download', `${filename}.csv`)
-  link.style.visibility = 'hidden'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-}
 
 /**
  * Create SVG bar chart for PDF export

@@ -138,7 +138,7 @@ sequenceDiagram
 | **API testing** | apiTestService | ApiTestingPage |
 | **Visual regression** | visualRegressionService | VisualRegressionPage (admin) |
 | **Environments** | environmentService | EnvironmentsPage |
-| **Analytics** | analyticsService | AnalyticsPage, ReportsPage |
+| **Analytics** | analyticsService | DashboardPage, ReportsPage |
 | **Users** | userService, userActivityService | UserManagement (admin) |
 | **CI** | ciController, apiTokenService | API tokens in Settings |
 | **Auth** | authController | Login, Register, Reset |

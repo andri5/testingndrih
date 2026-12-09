@@ -3,7 +3,7 @@
 Welcome to **Test Sambil Ngopi** documentation — guides for setup, development, testing, and production deployment.
 
 **Live:** [testsambilngopi.my.id](https://testsambilngopi.my.id)  
-**Last updated:** November 2026 · **Project version:** 1.19.x+
+**Last updated:** December 2026 · **Project version:** 1.22.x
 
 ---
 
@@ -50,9 +50,9 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 
 | Metric | Count |
 |--------|-------|
-| Backend controllers | ~25 |
-| Backend services | ~37 |
-| Frontend pages | ~36 |
+| Backend controllers | ~30 |
+| Backend services | ~38 |
+| Frontend pages | ~34 |
 | Active E2E specs | 2 (CI + prod monitor) |
 | GitHub workflows | 6 |
 
@@ -62,7 +62,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 
 | Layer | Stack |
 |-------|-------|
-| Frontend | React 18, Vite 5, TailwindCSS, Zustand, Axios, Recharts |
+| Frontend | React 18, Vite 5, TailwindCSS, Zustand, Axios |
 | Backend | Node.js 20, Express 4, Prisma 7, Playwright 1.58 |
 | Database | PostgreSQL 16 |
 | Auth | JWT, bcrypt, Cloudflare Turnstile |

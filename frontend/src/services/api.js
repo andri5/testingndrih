@@ -395,44 +395,6 @@ export const recorderAPI = {
     }),
 }
 
-export const analyticsAPI = {
-  // Get overall analytics summary
-  getSummary: () =>
-    apiClient.get('/analytics/summary'),
-
-  // Get execution history (paginated)
-  getExecutionHistory: (limit = 50, offset = 0) =>
-    apiClient.get('/analytics/executions', { params: { limit, offset } }),
-
-  // Get scenario performance metrics
-  getScenarioMetrics: (scenarioId) =>
-    apiClient.get(`/analytics/scenarios/${scenarioId}`),
-
-  // Export analytics data
-  exportData: (format = 'json') =>
-    apiClient.get('/analytics/export', { params: { format }, responseType: format === 'csv' ? 'blob' : 'json' }),
-
-  // Get pass/fail trend data
-  getPassFailTrend: (days = 30) =>
-    apiClient.get('/analytics/dashboard/trends', { params: { days } }),
-
-  // Get execution volume data
-  getExecutionVolume: (days = 30) =>
-    apiClient.get('/analytics/dashboard/volume', { params: { days } }),
-
-  // Get top failing steps
-  getTopFailingSteps: (limit = 10) =>
-    apiClient.get('/analytics/dashboard/failing-steps', { params: { limit } }),
-
-  // Get scenario performance ranking
-  getScenarioPerformance: (limit = 20) =>
-    apiClient.get('/analytics/dashboard/scenario-performance', { params: { limit } }),
-
-  // Flaky steps (intermittent failures)
-  getFlakySteps: (limit = 15) =>
-    apiClient.get('/analytics/dashboard/flaky-steps', { params: { limit } })
-}
-
 export const apiTestAPI = {
   list: (scenarioId) => apiClient.get(`/api-tests/scenarios/${scenarioId}`),
   create: (scenarioId, data) => apiClient.post(`/api-tests/scenarios/${scenarioId}`, data),

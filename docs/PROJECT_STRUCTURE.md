@@ -2,7 +2,7 @@
 
 High-level map of the **Test Sambil Ngopi** monorepo (canonical folder layout).
 
-**Last updated:** November 2026 · **Version:** 1.20.x
+**Last updated:** December 2026 · **Version:** 1.22.x
 
 ---
 
@@ -71,6 +71,8 @@ testingndrih/
 │   ├── release.yml               # semantic-release
 │   ├── deploy-production.yml     # VPS deploy (self-hosted runner)
 │   ├── post-maintenance-deploy.yml
+│   ├── promote-user-admin.yml    # Ops: promote a user to admin
+│   ├── transfer-primary-admin.yml# Ops: transfer primary admin
 │   └── (example → docs/examples/ci-run-scenario.example.yml)
 │
 ├── docker-compose.yml
