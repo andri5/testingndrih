@@ -221,8 +221,8 @@ export default function ResetPasswordPage() {
             />
 
             {password && (
-              <div className="mt-3 p-3 rounded-md bg-[#1A1A1D] border border-[rgba(255,255,255,0.06)]">
-                <p className="text-xs font-semibold text-[#8A8A8F] mb-2">{t.requirements}</p>
+              <div className="mt-3 p-3 rounded-lg bg-brand-soft/70 border border-brand/20">
+                <p className="text-xs font-semibold text-brand-ink mb-2">{t.requirements}</p>
                 <div className="space-y-1.5">
                   <RequirementItem met={passwordRequirements.length} text={t.req8Chars} />
                   <RequirementItem met={passwordRequirements.uppercase} text={t.reqUppercase} />
@@ -306,11 +306,11 @@ function RequirementItem({ met, text }) {
   return (
     <div className="flex items-center gap-2">
       {met ? (
-        <Check size={16} className="text-green-500 shrink-0" />
+        <Check size={16} className="text-emerald-600 shrink-0" />
       ) : (
-        <X size={16} className="text-[#4A4A52] shrink-0" />
+        <X size={16} className="text-ink-subtle shrink-0" />
       )}
-      <span className={`text-xs ${met ? 'text-green-400' : 'text-[#8A8A8F]'}`}>{text}</span>
+      <span className={`text-xs ${met ? 'text-emerald-700' : 'text-ink-muted'}`}>{text}</span>
     </div>
   )
 }
