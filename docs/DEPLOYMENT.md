@@ -133,9 +133,10 @@ Create di repository: Manual / Quick Record / Templates / Excel / AI — assign 
 Setelah CI `main` sukses, workflow **Release**:
 
 1. Analisis commit sejak tag terakhir  
-2. Bump versi + `CHANGELOG.md`  
-3. Tag `vX.Y.Z` + GitHub Release  
-4. Dispatch **Deploy Production** (`use_main=true`)
+2. Tag `vX.Y.Z` + GitHub Release (release notes ada di halaman Releases)  
+3. Dispatch **Deploy Production** (`use_main=true`)
+
+Release tidak push commit ke `main` (branch dilindungi: wajib PR + status checks), jadi `CHANGELOG.md` dan `version` di root `package.json` tidak di-update otomatis.
 
 ---
 
