@@ -2,6 +2,9 @@
 node_modules/
 yarn.lock
 pnpm-lock.yaml
+# npm workspaces: only the root package-lock.json is used
+backend/package-lock.json
+frontend/package-lock.json
 
 # Environment variables
 .env
