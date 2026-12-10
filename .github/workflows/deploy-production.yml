@@ -108,7 +108,7 @@ jobs:
           fi
           echo "Deploy path OK: ${PROD_APP_PATH}"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.tag.outputs.tag }}
           fetch-depth: 1
