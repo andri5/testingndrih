@@ -21,7 +21,7 @@ jobs:
       recovered: ${{ steps.recovery.outputs.recovered }}
     steps:
       - name: Restore last probe state
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .probe-state
           key: prod-probe-state-v1
@@ -70,7 +70,7 @@ jobs:
             echo "unhealthy" > .probe-state/status
           fi
 
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           path: .probe-state
           key: prod-probe-state-v1
