@@ -23,6 +23,10 @@ export default {
     'type-case': [2, 'always', 'lowercase'],
     'subject-empty': [2, 'never'],
     'subject-max-length': [2, 'always', 100],
-    'subject-full-stop': [2, 'never']
+    'subject-full-stop': [2, 'never'],
+    // Dependabot / security notes often wrap past 100 chars in the body.
+    'body-max-line-length': [0, 'always', 100],
+    // Allow "Bump" from older Dependabot titles if commitlint still runs.
+    'subject-case': [1, 'always', 'lower-case']
   }
 };

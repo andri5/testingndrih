@@ -14,7 +14,10 @@ jobs:
   commitlint:
     name: Commit lint
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+    # Dependabot bodies often exceed 100 chars; commit-message prefix is set in dependabot.yml.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.actor != 'dependabot[bot]'
     steps:
       - uses: actions/checkout@v4
         with:
