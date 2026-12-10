@@ -85,5 +85,13 @@ jobs:
         env:
           CI: true
 
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Same image the VPS deploy builds — catches lockfile / Prisma / Dockerfile breakage before deploy.
+      - run: docker build --pull -t testingndrih-app:ci .
+
   # Production smoke (production-smoke-e2e.spec.js) is run manually — not gated on CI
   # so prod issues or deploy lag do not block releases.
