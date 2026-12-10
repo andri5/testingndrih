@@ -137,7 +137,7 @@ export const browserMatrixService = {
 
     try {
       // Launch browser with environment-aware settings
-      const launchOptions = { headless: true }
+      let launchOptions = { headless: true }
       if (browserLauncher && browserLauncher.getBrowserLaunchOptions) {
         launchOptions = browserLauncher.getBrowserLaunchOptions(config.browserType, {
           headless: config.headless,

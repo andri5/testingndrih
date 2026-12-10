@@ -54,7 +54,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 | Backend services | ~38 |
 | Frontend pages | ~34 |
 | Active E2E specs | 2 (CI + prod monitor) |
-| GitHub workflows | 6 |
+| GitHub workflows | 4 |
 
 ---
 

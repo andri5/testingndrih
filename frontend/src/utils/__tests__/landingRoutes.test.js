@@ -3,7 +3,6 @@ import {
   isIndonesianPublicPath,
   isEnglishPublicPath,
   toPublicPath,
-  publicHomePath,
   publicAboutPath,
   isAboutPublicPath,
   toEnglishBasePath,

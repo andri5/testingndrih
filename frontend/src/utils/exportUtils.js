@@ -67,7 +67,7 @@ const createSVGBarChart = (labels, values, colors, description = '') => {
  * @param {string} filename - Output filename
  * @param {Object} analysis - Analysis data with conclusions, recommendations, solutions
  */
-export const exportToHTML = (title, summary, details, filename, language = 'en', analysis = null) => {
+export const exportToHTML = (title, summary, details, filename, _language = 'en', analysis = null) => {
   const l = {
     report: 'Test Report',
     date: 'Generated Date',
@@ -90,7 +90,7 @@ export const exportToHTML = (title, summary, details, filename, language = 'en',
     <html>
     <head>
       <meta charset="UTF-8">
-      <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"><\/script>
+      <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { 

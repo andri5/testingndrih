@@ -109,7 +109,7 @@ export const analyzeSmokeTestResults = (summary, details) => {
 /**
  * Analyze Stress Test results and generate conclusions/recommendations
  */
-export const analyzeStressTestResults = (summary, details) => {
+export const analyzeStressTestResults = (summary, _details) => {
   const analysis = {
     conclusions: [],
     recommendations: [],
