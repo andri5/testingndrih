@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js'
-import { createManualIssue } from './issueService.js'
+import { createManualIssue, createIssueFromExecution } from './issueService.js'
 
 const MANUAL_OUTCOMES = new Set(['PASSED', 'FAILED', 'BLOCKED', 'SKIPPED'])
 const NOTES_REQUIRED = new Set(['FAILED', 'BLOCKED'])
@@ -225,6 +225,12 @@ export async function finishManualExecution(userId, executionId) {
       scenario: { select: { id: true, name: true } },
     },
   })
+
+  // Failed manual run must also be recorded in Bug Management (auto issue).
+  // createIssueFromExecution dedups by executionId and guards the user role.
+  if (hasHardFail) {
+    createIssueFromExecution(executionId).catch(() => {})
+  }
 
   return updated
 }

@@ -790,7 +790,7 @@ export default function CaseDetailSidePanel({
       </div>
 
       {/* Footer — always pinned inside panel height */}
-      <div className="shrink-0 sticky bottom-0 z-10 border-t border-surface-border px-3 sm:px-4 py-2.5 bg-white/95 backdrop-blur-sm flex flex-wrap items-center gap-2 justify-between pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <div className="shrink-0 sticky bottom-0 z-10 border-t border-surface-border px-3 sm:px-4 py-2.5 bg-white flex flex-wrap items-center gap-2 justify-between pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1 text-xs text-ink-muted">
           <button
             type="button"

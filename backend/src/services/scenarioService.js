@@ -571,6 +571,11 @@ export async function duplicateScenario(scenarioId, userId) {
         folderId: original.folderId || null,
         sortOrder: original.sortOrder ?? 0,
         scenarioCode,
+        precondition: original.precondition,
+        expectedResult: original.expectedResult,
+        priority: original.priority ?? 'MEDIUM',
+        caseType: original.caseType ?? 'Functional',
+        ownerId: original.ownerId,
       }
     })
 

@@ -1,4 +1,4 @@
-import { createScenario, getUserScenarios, getScenarioById, updateScenario, deleteScenario } from '../scenarioService'
+import { createScenario, getUserScenarios, getScenarioById, updateScenario, deleteScenario, duplicateScenario } from '../scenarioService'
 import { prisma } from '../../lib/prisma.js'
 
 jest.mock('../../lib/prisma.js')
@@ -381,6 +381,66 @@ describe('ScenarioService - Comprehensive Business Logic Testing', () => {
       prisma.scenario.delete.mockRejectedValue(new Error('DB error'))
 
       await expect(deleteScenario('scenario-1', 'user-123')).rejects.toThrow('Failed to delete scenario')
+    })
+  })
+
+  describe('duplicateScenario', () => {
+    it('should copy case metadata (description, precondition, expectedResult, priority, caseType, ownerId)', async () => {
+      const original = {
+        id: 'scenario-1',
+        name: 'Login Test',
+        description: 'Test login flow',
+        url: 'https://example.com',
+        userId: 'user-123',
+        steps: 0,
+        tags: ['auth'],
+        folderId: null,
+        sortOrder: 1,
+        precondition: 'User is on login page',
+        expectedResult: 'User lands on dashboard',
+        priority: 'HIGH',
+        caseType: 'Regression',
+        ownerId: 'owner-9',
+        testSteps: []
+      }
+
+      prisma.scenario.findUnique.mockImplementation(({ where }) => {
+        if (where?.id) return Promise.resolve(original)
+        return Promise.resolve(null)
+      })
+      prisma.scenario.findMany.mockResolvedValue([])
+      prisma.scenario.create.mockResolvedValue({
+        ...original,
+        id: 'scenario-2',
+        name: 'Login Test (Copy)'
+      })
+
+      const result = await duplicateScenario('scenario-1', 'user-123')
+
+      expect(result.id).toBe('scenario-2')
+      expect(prisma.scenario.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          name: 'Login Test (Copy)',
+          description: 'Test login flow',
+          precondition: 'User is on login page',
+          expectedResult: 'User lands on dashboard',
+          priority: 'HIGH',
+          caseType: 'Regression',
+          ownerId: 'owner-9',
+          scenarioCode: expect.stringMatching(/^[A-Z][A-Z0-9]{1,5}-\d{5}$/),
+        })
+      })
+    })
+
+    it('should reject duplicating an unauthorized scenario', async () => {
+      prisma.scenario.findUnique.mockResolvedValue({
+        id: 'scenario-1',
+        name: 'Other',
+        userId: 'other-user',
+        testSteps: []
+      })
+
+      await expect(duplicateScenario('scenario-1', 'user-123')).rejects.toThrow('Unauthorized')
     })
   })
 })

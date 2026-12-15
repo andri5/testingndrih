@@ -2126,9 +2126,9 @@ export default function ScenarioDetailPage() {
             </div>
 
             {showStepForm && (
-              <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop">
+              <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
                 <div
-                  className="absolute inset-0 backdrop-blur-sm bg-black/40"
+                  className="absolute inset-0 bg-black/60"
                   onClick={cancelForm}
                   aria-label={t.closeDialog}
                 />

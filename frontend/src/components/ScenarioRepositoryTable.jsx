@@ -16,9 +16,41 @@ import SeverityBadge from './SeverityBadge'
 import FolderMovePicker from './FolderMovePicker'
 
 function ActionsMenu({ open, onOpenChange, onOpen, onEdit, onDuplicate, onDelete, s }) {
+  const btnRef = useRef(null)
+  const menuRef = useRef(null)
+  const [pos, setPos] = useState({ right: 8, top: 0, bottom: null, maxHeight: 288 })
+
+  useEffect(() => {
+    if (!open) return undefined
+    const update = () => {
+      const rect = btnRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const gap = 6
+      const menuHeight = menuRef.current?.offsetHeight || 184
+      const spaceBelow = window.innerHeight - rect.bottom - gap
+      const spaceAbove = rect.top - gap
+      const openUp = spaceBelow < Math.min(menuHeight, 288) && spaceAbove > spaceBelow
+      const maxHeight = Math.max(160, Math.min(288, openUp ? spaceAbove : spaceBelow))
+      setPos({
+        right: Math.max(8, window.innerWidth - rect.right),
+        top: openUp ? null : rect.bottom + gap,
+        bottom: openUp ? window.innerHeight - rect.top + gap : null,
+        maxHeight,
+      })
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [open])
+
   return (
     <>
       <button
+        ref={btnRef}
         type="button"
         title="Actions"
         aria-expanded={open}
@@ -28,7 +60,16 @@ function ActionsMenu({ open, onOpenChange, onOpen, onEdit, onDuplicate, onDelete
         <MoreHorizontal size={16} />
       </button>
       {open ? (
-        <div className="absolute right-0 top-full mt-1 z-40 w-44 rounded-lg border border-surface-border bg-white shadow-lg py-1">
+        <div
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            right: pos.right,
+            ...(pos.top != null ? { top: pos.top } : { bottom: pos.bottom }),
+            maxHeight: pos.maxHeight,
+          }}
+          className="z-[70] w-48 overflow-y-auto overscroll-contain rounded-lg border border-surface-border bg-white shadow-2xl py-1"
+        >
           <button
             type="button"
             className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted flex items-center gap-2"

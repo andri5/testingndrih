@@ -18,10 +18,11 @@ jest.mock('../../lib/prisma.js', () => ({
 
 jest.mock('../issueService.js', () => ({
   createManualIssue: jest.fn(),
+  createIssueFromExecution: jest.fn(),
 }))
 
 import { prisma } from '../../lib/prisma.js'
-import { createManualIssue } from '../issueService.js'
+import { createManualIssue, createIssueFromExecution } from '../issueService.js'
 import {
   startManualExecution,
   recordManualStep,
@@ -128,5 +129,33 @@ describe('manualExecutionService', () => {
     prisma.stepResult.findMany.mockResolvedValue([{ status: 'PASSED' }])
 
     await expect(finishManualExecution('u1', 'ex1')).rejects.toMatchObject({ status: 400 })
+  })
+
+  test('finishManualExecution auto-creates a bug issue when the run failed', async () => {
+    prisma.execution.findFirst.mockResolvedValue({
+      id: 'ex1',
+      userId: 'u1',
+      status: 'RUNNING',
+      testType: 'MANUAL',
+      scenarioId: 'sc1',
+      totalSteps: 1,
+      startTime: new Date(),
+      scenario: { id: 'sc1', name: 'Demo', url: null },
+      stepResults: [],
+    })
+    prisma.stepResult.findMany.mockResolvedValue([
+      {
+        status: 'FAILED',
+        errorMessage: 'Button missing',
+        testStep: { stepNumber: 1, description: 'Click login' },
+      },
+    ])
+    prisma.execution.update.mockResolvedValue({ id: 'ex1', status: 'FAILED' })
+    createIssueFromExecution.mockResolvedValue({ id: 'iss1' })
+
+    const result = await finishManualExecution('u1', 'ex1')
+
+    expect(result.status).toBe('FAILED')
+    expect(createIssueFromExecution).toHaveBeenCalledWith('ex1')
   })
 })
