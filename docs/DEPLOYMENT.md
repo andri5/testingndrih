@@ -138,6 +138,8 @@ Setelah CI `main` sukses, workflow **Release**:
 
 Release tidak push commit ke `main` (branch dilindungi: wajib PR + status checks), jadi `CHANGELOG.md` dan `version` di root `package.json` tidak di-update otomatis.
 
+Job Release memakai Node 22 karena semantic-release 25 mensyaratkan Node `^22.14` atau `>=24.10`. Image aplikasi dan CI tetap Node 20.
+
 ---
 
 ## Deploy production
