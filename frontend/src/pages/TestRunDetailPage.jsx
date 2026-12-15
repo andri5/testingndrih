@@ -10,6 +10,7 @@ import { scenarioAPI, testRunAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
+import RichTextView from '../components/RichTextView'
 import ActionTip from '../components/ActionTip'
 import toast from 'react-hot-toast'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
@@ -955,7 +956,11 @@ export default function TestRunDetailPage() {
                               {step.type}
                             </span>
                             <span className="text-xs text-ink">
-                              {step.description || '(tanpa deskripsi)'}
+                              {step.description ? (
+                                <RichTextView value={step.description} />
+                              ) : (
+                                '(tanpa deskripsi)'
+                              )}
                             </span>
                           </div>
                           {activeItem?.scenarioId ? (

@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react'
 import { executionAPI } from '../services/api'
+import RichTextView from './RichTextView'
 import { useAuthStore } from '../store/authStore'
 import { canMutateBugs } from '../constants/roles'
 
@@ -212,14 +213,16 @@ export default function ManualRunPanel({
           </p>
           {precondition ? (
             <p className="text-xs text-slate-600 mt-1 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5 max-w-2xl">
-              <span className="font-semibold">Precondition:</span> {precondition}
+              <span className="font-semibold">Precondition:</span>{' '}
+              <RichTextView value={precondition} />
             </p>
           ) : null}
           {(expectedResult || (expectedResultImages && expectedResultImages.length > 0)) ? (
             <div className="mt-1.5 max-w-2xl rounded-md border border-sky-200 bg-sky-50 px-2 py-1.5">
               {expectedResult ? (
                 <p className="text-xs text-slate-700 whitespace-pre-wrap">
-                  <span className="font-semibold">Expected result:</span> {expectedResult}
+                  <span className="font-semibold">Expected result:</span>{' '}
+                  <RichTextView value={expectedResult} />
                 </p>
               ) : (
                 <p className="text-xs font-semibold text-slate-700">Expected result</p>
@@ -353,7 +356,11 @@ export default function ManualRunPanel({
                       <FileText size={15} className="text-slate-400 mt-0.5 shrink-0" />
                       <div className="min-w-0">
                         <p className="text-slate-800 font-medium leading-snug">
-                          {step.description || `${config.label} step ${step.stepNumber}`}
+                          {step.description ? (
+                            <RichTextView value={step.description} />
+                          ) : (
+                            `${config.label} step ${step.stepNumber}`
+                          )}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           {config.icon} {config.label}
@@ -361,7 +368,7 @@ export default function ManualRunPanel({
                         </p>
                         {step.expectedResult && (
                           <p className="text-[11px] text-teal-800 mt-0.5">
-                            Expected: {step.expectedResult}
+                            Expected: <RichTextView value={step.expectedResult} />
                           </p>
                         )}
                         {recorded?.notes && !isNotesForm && (

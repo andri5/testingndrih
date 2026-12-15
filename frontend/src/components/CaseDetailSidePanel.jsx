@@ -19,6 +19,7 @@ import CaseAttachmentsPanel from './CaseAttachmentsPanel'
 import CaseRunsPanel from './CaseRunsPanel'
 import CaseHistoryPanel from './CaseHistoryPanel'
 import StepAttachmentsBlock from './StepAttachmentsBlock'
+import RichTextField from './RichTextField'
 import ExportFormatButton from './ExportFormatButton'
 import { Spinner } from './ui'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
@@ -596,13 +597,12 @@ export default function CaseDetailSidePanel({
                   <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-subtle mb-1">
                     Precondition
                   </label>
-                  <textarea
+                  <RichTextField
                     value={meta.precondition}
-                    maxLength={FIELD_RULES.description.max}
-                    onChange={(e) => setMeta((m) => ({ ...m, precondition: e.target.value }))}
+                    onChange={(v) => setMeta((m) => ({ ...m, precondition: v }))}
                     rows={3}
                     placeholder="Kondisi awal…"
-                    className="w-full text-xs rounded-lg border border-surface-border px-2.5 py-2 bg-white text-ink"
+                    ariaLabel="Precondition"
                   />
                 </div>
 
@@ -610,13 +610,12 @@ export default function CaseDetailSidePanel({
                   <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-subtle mb-1">
                     Expected result
                   </label>
-                  <textarea
+                  <RichTextField
                     value={meta.expectedResult}
-                    maxLength={FIELD_RULES.description.max}
-                    onChange={(e) => setMeta((m) => ({ ...m, expectedResult: e.target.value }))}
+                    onChange={(v) => setMeta((m) => ({ ...m, expectedResult: v }))}
                     rows={3}
                     placeholder="Hasil yang diharapkan…"
-                    className="w-full text-xs rounded-lg border border-surface-border px-2.5 py-2 bg-white text-ink"
+                    ariaLabel="Expected result"
                   />
                 </div>
 
@@ -743,29 +742,25 @@ export default function CaseDetailSidePanel({
                                           )}
                                         </button>
                                       </div>
-                                      <textarea
+                                      <RichTextField
                                         value={step.description || ''}
-                                        maxLength={FIELD_RULES.description.max}
-                                        onChange={(e) =>
-                                          patchStepLocal(step.id, { description: e.target.value })
+                                        onChange={(v) =>
+                                          patchStepLocal(step.id, { description: v })
                                         }
                                         onBlur={() => autosaveStep(step.id)}
                                         rows={2}
                                         placeholder="Deskripsi step (opsional)…"
-                                        className="w-full text-xs rounded-lg border border-surface-border px-2.5 py-2 bg-white text-ink"
+                                        ariaLabel="Deskripsi step"
                                       />
-                                      <input
-                                        type="text"
+                                      <RichTextField
                                         value={step.expectedResult || ''}
-                                        maxLength={FIELD_RULES.description.max}
-                                        onChange={(e) =>
-                                          patchStepLocal(step.id, {
-                                            expectedResult: e.target.value,
-                                          })
+                                        onChange={(v) =>
+                                          patchStepLocal(step.id, { expectedResult: v })
                                         }
                                         onBlur={() => autosaveStep(step.id)}
+                                        rows={1}
                                         placeholder="Expected result (opsional)…"
-                                        className="w-full text-xs rounded-lg border border-surface-border px-2.5 py-1.5 bg-white text-ink"
+                                        ariaLabel="Expected result step"
                                       />
                                       <StepAttachmentsBlock
                                         scenarioId={scenarioId}

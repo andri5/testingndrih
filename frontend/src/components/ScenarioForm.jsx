@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Button, Input, Alert } from './ui'
+import RichTextField from './RichTextField'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
-import { FIELD_RULES, sanitizeFieldInput, validateField } from '../utils/validation'
+import { sanitizeFieldInput, validateField } from '../utils/validation'
 
 function normalizeUrlInput(value) {
   const trimmed = String(value || '').trim()
@@ -209,15 +210,13 @@ export function ScenarioForm({
         <label className="block text-sm font-medium text-ink-muted mb-1">
           Description (Optional)
         </label>
-        <textarea
-          name="description"
-          placeholder="Describe what this case tests"
+        <RichTextField
           value={formData.description}
-          maxLength={FIELD_RULES.description.max}
-          onChange={(e) => handleChange('description', e.target.value, 'description')}
+          onChange={(v) => handleChange('description', v)}
+          placeholder="Describe what this case tests"
           disabled={isLoading}
-          rows="3"
-          className="w-full px-3 py-2 text-sm rounded-lg border border-surface-border bg-surface text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand disabled:opacity-50"
+          rows={3}
+          ariaLabel="Description"
         />
       </div>
 

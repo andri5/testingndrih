@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import SeverityBadge from './SeverityBadge'
 import PolarityBadge from './PolarityBadge'
+import RichTextView from './RichTextView'
 import FolderMovePicker from './FolderMovePicker'
 
 function ActionsMenu({ open, onOpenChange, onOpen, onEdit, onDuplicate, onDelete, s }) {
@@ -496,9 +497,11 @@ export default function ScenarioRepositoryTable({
                           />
                         </div>
                         {s.description && !compact ? (
-                          <p className="text-[11px] text-ink-muted truncate max-w-[11rem] sm:max-w-xs xl:max-w-md mt-0.5 pl-6">
-                            {s.description}
-                          </p>
+                          <RichTextView
+                            value={s.description}
+                            as="p"
+                            className="text-[11px] text-ink-muted truncate max-w-[11rem] sm:max-w-xs xl:max-w-md mt-0.5 pl-6"
+                          />
                         ) : null}
                         {s.url && !compact ? (
                           <p className="text-[11px] text-ink-subtle truncate max-w-[11rem] sm:max-w-xs xl:max-w-md mt-0.5 pl-6">

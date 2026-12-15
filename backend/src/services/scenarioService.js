@@ -5,6 +5,7 @@ import {
   collectDescendantIds,
 } from './scenarioFolderService.js'
 import { allocateScenarioCode } from '../utils/scenarioCode.js'
+import { sanitizeRichText } from '../utils/richText.js'
 
 export const STUCK_EXECUTION_MINUTES = 15
 
@@ -84,12 +85,12 @@ export async function createScenario(userId, data) {
     const scenario = await prisma.scenario.create({
       data: {
         name: name.trim(),
-        description: description || '',
+        description: sanitizeRichText(description || '') || '',
         url: normalizedUrl,
         userId,
         ownerId: resolvedOwnerId,
-        precondition: precondition != null ? String(precondition) : null,
-        expectedResult: expectedResult != null ? String(expectedResult) : null,
+        precondition: precondition != null ? sanitizeRichText(String(precondition)) : null,
+        expectedResult: expectedResult != null ? sanitizeRichText(String(expectedResult)) : null,
         priority: normalizePriority(priority),
         caseType: caseType != null ? String(caseType).trim() || 'Functional' : 'Functional',
         polarity: normalizePolarity(polarity),
@@ -361,16 +362,16 @@ export async function updateScenario(scenarioId, userId, data) {
 
     const nextData = {
       ...(name && { name }),
-      ...(description !== undefined && { description }),
+      ...(description !== undefined && { description: sanitizeRichText(description) }),
       ...(url !== undefined && { url: normalizeScenarioUrl(url) }),
       ...(tags !== undefined && { tags: normalizeTags(tags) }),
       ...(folderId !== undefined && { folderId: folderId || null }),
       ...(sortOrder !== undefined && { sortOrder: Number(sortOrder) || 0 }),
       ...(precondition !== undefined && {
-        precondition: precondition == null ? null : String(precondition),
+        precondition: precondition == null ? null : sanitizeRichText(String(precondition)),
       }),
       ...(expectedResult !== undefined && {
-        expectedResult: expectedResult == null ? null : String(expectedResult),
+        expectedResult: expectedResult == null ? null : sanitizeRichText(String(expectedResult)),
       }),
       ...(priority !== undefined && { priority: normalizePriority(priority) }),
       ...(caseType !== undefined && {

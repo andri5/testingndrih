@@ -1,5 +1,6 @@
 import { CheckCircle2, XCircle, Clock, ImageIcon, Wrench } from 'lucide-react'
 import StepErrorDetail from './StepErrorDetail'
+import RichTextView from './RichTextView'
 
 const TYPE_COLORS = {
   NAVIGATE: 'bg-[#0F766E]/15 text-[#0F766E] border border-[#0F766E]/20',
@@ -96,7 +97,13 @@ export default function StepResultCard({
             )}
           </div>
 
-          <p className="font-semibold text-gray-900 leading-snug">{description}</p>
+          <p className="font-semibold text-gray-900 leading-snug">
+            {description && description !== '-' ? (
+              <RichTextView value={description} />
+            ) : (
+              '-'
+            )}
+          </p>
 
           {healMeta ? (
             <div className="mt-1.5 text-xs font-mono space-y-1">

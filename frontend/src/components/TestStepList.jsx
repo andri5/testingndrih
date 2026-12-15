@@ -3,6 +3,7 @@ import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd'
 import { Badge } from './ui'
 import ExportFormatButton from './ExportFormatButton'
 import StepAttachmentsBlock from './StepAttachmentsBlock'
+import RichTextView from './RichTextView'
 import { Pencil, Trash2, Paperclip } from 'lucide-react'
 
 export default function TestStepList({
@@ -189,7 +190,11 @@ export default function TestStepList({
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 cursor-pointer" onClick={() => toggleDetail(step.id)}>
                                 <p className="font-medium text-[#E0E0E2] truncate">
-                                  {step.description || '(tanpa deskripsi)'}
+                                  {step.description ? (
+                                    <RichTextView value={step.description} />
+                                  ) : (
+                                    '(tanpa deskripsi)'
+                                  )}
                                 </p>
                                 {(step.attachments?.length || 0) > 0 && (
                                   <span className="inline-flex items-center gap-0.5 text-[10px] text-teal-300 shrink-0">
@@ -208,7 +213,11 @@ export default function TestStepList({
                                   {step.expectedResult && (
                                     <div className="text-xs text-[#888]">
                                       <span className="font-medium">Expected:</span>
-                                      <span className="block mt-0.5 text-[#A0A0A4]">{step.expectedResult}</span>
+                                      <RichTextView
+                                        value={step.expectedResult}
+                                        as="span"
+                                        className="block mt-0.5 text-[#A0A0A4]"
+                                      />
                                     </div>
                                   )}
                                   {step.selector && (

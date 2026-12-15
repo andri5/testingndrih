@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js'
 import { canReadTeamQa } from '../constants/roles.js'
+import { sanitizeRichText } from '../utils/richText.js'
 
 function assertCanReadScenario(scenario, userId, role) {
   if (!scenario) {
@@ -53,8 +54,8 @@ export async function createTestStep(scenarioId, userId, data) {
               scenarioId,
               stepNumber: nextStepNumber,
               type,
-              description: description == null ? '' : String(description),
-              expectedResult: expectedResult != null ? String(expectedResult) : null,
+              description: description == null ? '' : sanitizeRichText(String(description)),
+              expectedResult: expectedResult != null ? sanitizeRichText(String(expectedResult)) : null,
               selector: selector || null,
               value: value || null,
               metadata: metadata ? JSON.stringify(metadata) : null
@@ -202,14 +203,14 @@ export async function updateTestStep(stepId, userId, data) {
         type: data.type || step.type,
         description:
           data.description !== undefined && data.description !== null
-            ? String(data.description)
+            ? sanitizeRichText(String(data.description))
             : step.description,
         selector: data.selector ?? step.selector,
         value: data.value ?? step.value,
         metadata: data.metadata || step.metadata,
         ...(data.expectedResult !== undefined && {
           expectedResult:
-            data.expectedResult == null ? null : String(data.expectedResult),
+            data.expectedResult == null ? null : sanitizeRichText(String(data.expectedResult)),
         }),
       }
     })

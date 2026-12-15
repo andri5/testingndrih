@@ -514,6 +514,27 @@ html.theme-light .auth-input {
 .modal-backdrop {
   background-color: rgba(0, 0, 0, 0.75);
 }
+
+/* ─── Rich text editor (Description / Precondition / Expected result / Steps) ─── */
+.rich-editor:focus {
+  outline: none;
+}
+.rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-subtle, #A8998A);
+  pointer-events: none;
+}
+.rich-editor b,
+.rich-editor strong {
+  font-weight: 700;
+}
+.rich-editor i,
+.rich-editor em {
+  font-style: italic;
+}
+.rich-editor u {
+  text-decoration: underline;
+}
 html.theme-light .modal-backdrop {
   background-color: rgba(0, 0, 0, 0.5);
 }

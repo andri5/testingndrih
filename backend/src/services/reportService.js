@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { prisma } from '../lib/prisma.js'
+import { richTextToPlain } from '../utils/richText.js'
 import fs from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -136,7 +137,7 @@ export const reportService = {
       return `<tr style="background:${rowBg}">
         <td style="padding:9px 10px;color:#9ca3af;font-size:11px;font-weight:600;text-align:center;width:32px">${ts.stepNumber}</td>
         <td style="padding:9px 10px;width:90px"><span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap">${escHtml(ts.type)}</span></td>
-        <td style="padding:9px 10px;font-size:12px;color:#1f2937">${escHtml(ts.description || '—')}</td>
+        <td style="padding:9px 10px;font-size:12px;color:#1f2937">${escHtml(richTextToPlain(ts.description) || '—')}</td>
         <td style="padding:9px 10px;font-size:11px;color:#6b7280;word-break:break-all;max-width:140px">${escHtml(ts.selector || '')}</td>
         <td style="padding:9px 10px;font-size:11px;color:#6b7280;word-break:break-all;max-width:100px">${escHtml(ts.value || '')}</td>
         <td style="padding:9px 10px">${badge}${errHtml}${screenshotHtml}</td>

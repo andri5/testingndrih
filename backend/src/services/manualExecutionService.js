@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js'
 import { createManualIssue, createIssueFromExecution } from './issueService.js'
+import { richTextToPlain } from '../utils/richText.js'
 
 const MANUAL_OUTCOMES = new Set(['PASSED', 'FAILED', 'BLOCKED', 'SKIPPED'])
 const NOTES_REQUIRED = new Set(['FAILED', 'BLOCKED'])
@@ -142,8 +143,8 @@ export async function recordManualStep(userId, executionId, testStepId, payload 
       `Manual ${status.toLowerCase()}: ${execution.scenario?.name || 'scenario'} — step ${testStep.stepNumber}`
     const description = [
       notes,
-      testStep.description ? `Step: ${testStep.description}` : null,
-      testStep.expectedResult ? `Expected: ${testStep.expectedResult}` : null,
+      testStep.description ? `Step: ${richTextToPlain(testStep.description)}` : null,
+      testStep.expectedResult ? `Expected: ${richTextToPlain(testStep.expectedResult)}` : null,
       testStep.selector ? `Selector: ${testStep.selector}` : null,
       execution.scenario?.url ? `URL: ${execution.scenario.url}` : null,
       'Source: MANUAL_RUN checklist',

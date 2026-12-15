@@ -12,6 +12,9 @@ import { CheckCircle2, XCircle, ClipboardList, Clock, HelpCircle, Globe, Play, C
 import ShareRunModal from '../components/ShareRunModal'
 import TargetKindBanner, { defaultTargetKindLabels } from '../components/TargetKindBanner'
 import ManualRunPanel from '../components/ManualRunPanel'
+import RichTextField from '../components/RichTextField'
+import RichTextView from '../components/RichTextView'
+import { richTextToPlain } from '../utils/richText'
 import CaseAttachmentsPanel from '../components/CaseAttachmentsPanel'
 import AttachmentPreviewModal from '../components/AttachmentPreviewModal'
 import CaseRunsPanel from '../components/CaseRunsPanel'
@@ -666,9 +669,10 @@ export default function ScenarioDetailPage() {
   const handleSaveStep = async () => {
     const manualSteps = runMode === 'manual'
     const description = (stepForm.description || '').trim()
+    const descriptionPlain = richTextToPlain(stepForm.description || '').trim()
     const stepType = stepForm.type || (manualSteps ? 'ASSERTION' : '')
 
-    if (!description) {
+    if (!descriptionPlain) {
       setError(t.descriptionRequired)
       return
     }
@@ -1701,7 +1705,11 @@ export default function ScenarioDetailPage() {
               <p className="text-xs font-mono text-brand mt-1">{scenario.scenarioCode}</p>
             )}
             {scenario.description && (
-              <p className="text-[#A0A0A4] mt-1 break-words">{scenario.description}</p>
+              <RichTextView
+                value={scenario.description}
+                as="p"
+                className="text-[#A0A0A4] mt-1 break-words"
+              />
             )}
             <div className="mt-2 space-y-1.5 text-sm text-[#888]">
               <div className="rounded-lg border border-surface-border bg-white/60 px-3 py-2 overflow-x-auto">
@@ -1984,13 +1992,12 @@ export default function ScenarioDetailPage() {
           </div>
           <div className="mb-5">
             <label className="block text-xs font-medium text-ink-muted mb-1">Precondition</label>
-            <textarea
+            <RichTextField
               value={caseMeta.precondition}
-              maxLength={FIELD_RULES.description.max}
-              onChange={(e) => setCaseMeta((m) => ({ ...m, precondition: e.target.value }))}
+              onChange={(v) => setCaseMeta((m) => ({ ...m, precondition: v }))}
               rows={3}
               placeholder="Kondisi awal sebelum step dijalankan…"
-              className="w-full text-sm rounded-lg border border-surface-border px-3 py-2 bg-white text-ink"
+              ariaLabel="Precondition"
             />
           </div>
 
@@ -2022,13 +2029,12 @@ export default function ScenarioDetailPage() {
                 </ExportFormatButton>
               </div>
             </div>
-            <textarea
+            <RichTextField
               value={caseMeta.expectedResult}
-              maxLength={FIELD_RULES.description.max}
-              onChange={(e) => setCaseMeta((m) => ({ ...m, expectedResult: e.target.value }))}
+              onChange={(v) => setCaseMeta((m) => ({ ...m, expectedResult: v }))}
               rows={3}
               placeholder="Mis. User berhasil login dan diarahkan ke dashboard…"
-              className="w-full text-sm rounded-lg border border-surface-border px-3 py-2 bg-white text-ink"
+              ariaLabel="Expected result"
             />
             <div
               ref={expectedPasteZoneRef}
@@ -2213,14 +2219,13 @@ export default function ScenarioDetailPage() {
                           {t.fieldDescription}{' '}
                           <span className="text-xs text-red-600">*{t.required}</span>
                         </label>
-                        <input
-                          type="text"
+                        <RichTextField
                           value={stepForm.description}
-                          maxLength={FIELD_RULES.description.max}
-                          onChange={(e) => setStepForm({ ...stepForm, description: e.target.value })}
+                          onChange={(v) => setStepForm({ ...stepForm, description: v })}
                           placeholder={t.stepDescriptionPlaceholder}
+                          rows={1}
                           autoFocus
-                          className="w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-[#0F766E] focus:outline-none bg-white border-gray-300 text-gray-900 placeholder-gray-400"
+                          ariaLabel={t.fieldDescription}
                         />
                       </div>
 
@@ -2231,13 +2236,12 @@ export default function ScenarioDetailPage() {
                             <span className="text-xs text-ink-subtle font-normal">{t.optional}</span>
                           ) : null}
                         </label>
-                        <input
-                          type="text"
+                        <RichTextField
                           value={stepForm.expectedResult}
-                          maxLength={FIELD_RULES.description.max}
-                          onChange={(e) => setStepForm({ ...stepForm, expectedResult: e.target.value })}
+                          onChange={(v) => setStepForm({ ...stepForm, expectedResult: v })}
                           placeholder={t.expectedResultPlaceholder}
-                          className="w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-[#0F766E] focus:outline-none bg-white border-gray-300 text-gray-900 placeholder-gray-400"
+                          rows={1}
+                          ariaLabel={t.fieldExpectedResult}
                         />
                       </div>
 
