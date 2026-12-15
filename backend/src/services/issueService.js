@@ -173,7 +173,7 @@ export async function createManualIssue(userId, payload = {}) {
       status: 'OPEN',
       severity,
       stepNumber,
-      source: 'MANUAL',
+      source: payload.source === 'AUTO' ? 'AUTO' : 'MANUAL',
       userId,
       scenarioId,
       executionId,

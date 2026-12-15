@@ -75,7 +75,8 @@ export async function updateItemHandler(req, res, next) {
       req.params.itemId,
       req.body || {}
     )
-    res.json({ success: true, run })
+    const issues = await testRunService.listRelatedIssuesForRun(req.user.id, run)
+    res.json({ success: true, run: { ...run, issues } })
   } catch (error) {
     next(error)
   }

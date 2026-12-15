@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma.js'
 import { canReadTeamQa } from '../constants/roles.js'
 import { startManualExecution } from './manualExecutionService.js'
+import { createManualIssue } from './issueService.js'
 
 const ITEM_STATUSES = new Set(['NOT_RUN', 'PASSED', 'FAILED', 'BLOCKED', 'SKIPPED'])
 const NOTES_REQUIRED = new Set(['FAILED', 'BLOCKED'])
@@ -285,12 +286,14 @@ export async function updateTestRunItem(userId, runId, itemId, payload = {}) {
   if (!item) throw httpError('Run item not found', 404)
 
   const data = {}
+  let nextStatus = null
   if (payload.status != null) {
     const status = String(payload.status).toUpperCase()
     if (!ITEM_STATUSES.has(status)) {
       throw httpError('status must be NOT_RUN, PASSED, FAILED, BLOCKED, or SKIPPED')
     }
     data.status = status
+    nextStatus = status
     const notes = payload.notes != null ? String(payload.notes).trim() : item.notes || ''
     if (NOTES_REQUIRED.has(status) && !notes) {
       throw httpError(`Notes are required when marking as ${status}`)
@@ -314,6 +317,51 @@ export async function updateTestRunItem(userId, runId, itemId, payload = {}) {
   }
 
   await prisma.testRunItem.update({ where: { id: itemId }, data })
+
+  // Auto-record Fail/Blocked results in Bug Management (deduped per run item).
+  const isFailure = nextStatus === 'FAILED' || nextStatus === 'BLOCKED'
+  if (isFailure) {
+    try {
+      const dedupOr = []
+      if (item.executionId) dedupOr.push({ executionId: item.executionId })
+      dedupOr.push({ description: { contains: `Test Run ID: ${runId}` } })
+      const existing = await prisma.issue.findFirst({
+        where: {
+          userId,
+          scenarioId: item.scenarioId,
+          status: { in: ['OPEN', 'IN_PROGRESS'] },
+          OR: dedupOr,
+        },
+        select: { id: true },
+      })
+      if (!existing) {
+        const noteText = String(data.notes ?? item.notes ?? '').trim()
+        const scenarioName = item.scenario?.name || 'case'
+        const label = nextStatus === 'FAILED' ? 'failed' : 'blocked'
+        await createManualIssue(userId, {
+          title: `Test run ${label}: ${scenarioName} · ${run.title}`,
+          description: [
+            noteText ? `Notes: ${noteText}` : null,
+            `Test Run: ${run.title}`,
+            `Test Run ID: ${runId}`,
+            item.scenario?.scenarioCode ? `Case: ${item.scenario.scenarioCode}` : null,
+            `Status: ${nextStatus}`,
+            'Source: TEST_RUN result',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          severity: nextStatus === 'FAILED' ? 'HIGH' : 'MEDIUM',
+          scenarioId: item.scenarioId,
+          executionId: item.executionId || undefined,
+          source: 'AUTO',
+        })
+      }
+    } catch (err) {
+      // Bug creation must not block saving the run result (e.g., read-only role).
+      console.warn('Test run auto-issue skipped:', err.message)
+    }
+  }
+
   return withProgress(await getOwnedRun(userId, runId))
 }
 
