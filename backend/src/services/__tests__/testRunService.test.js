@@ -1,7 +1,8 @@
 jest.mock('../../lib/prisma.js', () => ({
   prisma: {
     testRun: { findFirst: jest.fn() },
-    testRunItem: { update: jest.fn() },
+    testRunItem: { update: jest.fn(), createMany: jest.fn() },
+    scenario: { findMany: jest.fn() },
     issue: { findFirst: jest.fn() },
   },
 }))
@@ -13,13 +14,13 @@ jest.mock('../issueService.js', () => ({
 
 import { prisma } from '../../lib/prisma.js'
 import { createManualIssue } from '../issueService.js'
-import { updateTestRunItem } from '../testRunService.js'
+import { updateTestRunItem, addCasesToRun } from '../testRunService.js'
 
-function makeRun({ itemStatus = 'NOT_RUN', item = {} } = {}) {
+function makeRun({ itemStatus = 'NOT_RUN', item = {}, status = 'OPEN' } = {}) {
   return {
     id: 'run1',
     title: 'Sprint 12',
-    status: 'OPEN',
+    status,
     createdById: 'u1',
     items: [
       {
@@ -96,5 +97,30 @@ describe('testRunService.updateTestRunItem', () => {
       updateTestRunItem('u1', 'run1', 'item1', { status: 'FAILED' })
     ).rejects.toMatchObject({ status: 400 })
     expect(createManualIssue).not.toHaveBeenCalled()
+  })
+})
+
+describe('testRunService.addCasesToRun', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    prisma.testRunItem.createMany.mockResolvedValue({ count: 1 })
+    prisma.scenario.findMany.mockResolvedValue([
+      { id: 'sc1', ownerId: 'u1' },
+      { id: 'sc2', ownerId: 'u1' },
+    ])
+    prisma.testRun.findFirst.mockResolvedValue(makeRun())
+  })
+
+  test('adds newly created scenarios that are not yet in the run', async () => {
+    await addCasesToRun('u1', 'run1', ['sc1', 'sc2'])
+
+    expect(prisma.testRunItem.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ testRunId: 'run1', scenarioId: 'sc2' })],
+    })
+  })
+
+  test('rejects adding to a closed run', async () => {
+    prisma.testRun.findFirst.mockResolvedValue(makeRun({ status: 'CLOSED' }))
+    await expect(addCasesToRun('u1', 'run1', ['sc2'])).rejects.toMatchObject({ status: 400 })
   })
 })

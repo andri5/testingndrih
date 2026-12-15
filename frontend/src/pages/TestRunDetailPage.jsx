@@ -33,6 +33,7 @@ import {
   RotateCcw,
   Pencil,
   Trash2,
+  Plus,
 } from 'lucide-react'
 
 function groupItemsByFeature(items = []) {
@@ -86,6 +87,12 @@ export default function TestRunDetailPage() {
   const [editDescription, setEditDescription] = useState('')
   const [savingMeta, setSavingMeta] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [addCaseOpen, setAddCaseOpen] = useState(false)
+  const [addCandidates, setAddCandidates] = useState([])
+  const [addSelected, setAddSelected] = useState(() => new Set())
+  const [addLoading, setAddLoading] = useState(false)
+  const [addSaving, setAddSaving] = useState(false)
+  const [addQuery, setAddQuery] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -212,6 +219,63 @@ export default function TestRunDetailPage() {
       setBusyId(null)
     }
   }
+
+  const openAddCase = async () => {
+    if (!canEdit) return
+    setAddCaseOpen(true)
+    setAddQuery('')
+    setAddSelected(new Set())
+    setAddLoading(true)
+    try {
+      // Fetch fresh list so newly created scenarios are included
+      const res = await scenarioAPI.getAll(0, 200)
+      const list = res.data.scenarios || []
+      const existingIds = new Set((run?.items || []).map((i) => i.scenarioId))
+      setAddCandidates(list.filter((s) => !existingIds.has(s.id)))
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal memuat daftar case')
+      setAddCandidates([])
+    } finally {
+      setAddLoading(false)
+    }
+  }
+
+  const toggleAddCandidate = (scenarioId) => {
+    setAddSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(scenarioId)) next.delete(scenarioId)
+      else next.add(scenarioId)
+      return next
+    })
+  }
+
+  const confirmAddCases = async () => {
+    if (!canEdit || addSaving) return
+    const ids = [...addSelected]
+    if (!ids.length) return
+    setAddSaving(true)
+    try {
+      const res = await testRunAPI.addItems(id, ids)
+      setRun(res.data.run)
+      setAddCaseOpen(false)
+      setAddSelected(new Set())
+      setAddCandidates([])
+      toast.success(`${ids.length} case ditambahkan ke run`)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal menambah case ke run')
+    } finally {
+      setAddSaving(false)
+    }
+  }
+
+  const addFiltered = useMemo(() => {
+    const q = addQuery.trim().toLowerCase()
+    if (!q) return addCandidates
+    return addCandidates.filter((s) => {
+      const hay = `${s.name || ''} ${s.scenarioCode || ''} ${s.folder?.name || ''}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [addCandidates, addQuery])
 
   const advanceToNextCase = (items, currentItemId) => {
     const flat = groupItemsByFeature(items || []).flatMap((g) => g.items)
@@ -562,6 +626,19 @@ export default function TestRunDetailPage() {
                 PDF
               </ExportFormatButton>
             </ActionTip>
+            {canEdit && (
+              <ActionTip tipId="test-run-detail.add-case">
+                <ExportFormatButton
+                  format="primary"
+                  icon={Plus}
+                  onClick={openAddCase}
+                  disabled={addSaving || closing || !!exporting || retestingFailed || deleting}
+                  title="Tambah case ke run ini (termasuk case yang baru dibuat)"
+                >
+                  Tambah Case
+                </ExportFormatButton>
+              </ActionTip>
+            )}
             {canEdit && failedOrBlockedCount > 0 && (
               <ActionTip tipId="test-run-detail.retest-failed">
                 <ExportFormatButton
@@ -1034,6 +1111,126 @@ export default function TestRunDetailPage() {
           )}
         </Card>
       </div>
+
+      {addCaseOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            className="absolute inset-0 bg-black/60"
+            onClick={() => {
+              if (!addSaving) setAddCaseOpen(false)
+            }}
+            aria-label="Tutup"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tambah case ke test run"
+            className="relative w-full sm:max-w-lg max-h-[90vh] overflow-hidden rounded-t-2xl sm:rounded-2xl bg-white border border-surface-border shadow-2xl flex flex-col"
+          >
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-surface-border shrink-0">
+              <div>
+                <p className="text-sm font-semibold text-ink">Tambah Case ke Test Run</p>
+                <p className="text-[11px] text-ink-muted mt-0.5">
+                  Case yang baru dibuat otomatis muncul di daftar ini.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !addSaving && setAddCaseOpen(false)}
+                className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-muted"
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="px-4 pt-3 shrink-0">
+              <input
+                type="search"
+                value={addQuery}
+                onChange={(e) => setAddQuery(e.target.value)}
+                placeholder="Cari case (nama / kode / folder)…"
+                className="w-full text-sm rounded-lg border border-surface-border px-3 py-2 bg-white text-ink"
+              />
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+              {addLoading ? (
+                <div className="flex items-center justify-center py-10 text-ink-muted gap-2 text-sm">
+                  <Loader2 size={16} className="animate-spin" /> Memuat daftar case…
+                </div>
+              ) : addFiltered.length === 0 ? (
+                <p className="text-sm text-ink-muted text-center py-10">
+                  {addCandidates.length === 0
+                    ? 'Semua case sudah ada di run ini (atau belum ada case).'
+                    : 'Tidak ada case yang cocok dengan pencarian.'}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {addFiltered.map((s) => {
+                    const checked = addSelected.has(s.id)
+                    return (
+                      <li key={s.id}>
+                        <label
+                          className={`flex items-start gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-brand bg-brand-soft/40'
+                              : 'border-surface-border hover:bg-surface-muted/60'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAddCandidate(s.id)}
+                            className="mt-0.5 h-4 w-4 rounded border-surface-border accent-brand"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-medium text-ink truncate">{s.name}</span>
+                              {s.scenarioCode ? (
+                                <span className="text-[10px] font-mono text-brand">{s.scenarioCode}</span>
+                              ) : null}
+                            </span>
+                            <span className="block text-[11px] text-ink-muted mt-0.5 truncate">
+                              {s.folder?.name || 'No folder'} · {s.priority || 'MEDIUM'} ·{' '}
+                              {s.stepCount ?? s.steps ?? 0} steps
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-t border-surface-border">
+              <span className="text-xs text-ink-muted tabular-nums">
+                {addSelected.size} dipilih
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => !addSaving && setAddCaseOpen(false)}
+                  disabled={addSaving}
+                >
+                  Batal
+                </Button>
+                <ExportFormatButton
+                  format="primary"
+                  icon={addSaving ? Loader2 : Plus}
+                  onClick={confirmAddCases}
+                  disabled={addSaving || addSelected.size === 0}
+                  className={addSaving ? '[&_svg]:animate-spin' : ''}
+                >
+                  {addSaving ? 'Menambah…' : `Tambah (${addSelected.size})`}
+                </ExportFormatButton>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ShareTestRunModal runId={id} open={shareOpen} onClose={() => setShareOpen(false)} />
     </Layout>
