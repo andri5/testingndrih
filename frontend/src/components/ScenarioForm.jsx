@@ -38,6 +38,7 @@ export function ScenarioForm({
     description: initialScenario?.description || '',
     url: initialScenario?.url || '',
     folderId: initialFolderId(initialScenario, defaultFolderId),
+    polarity: initialScenario?.polarity || 'POSITIVE',
   })
   const [errors, setErrors] = useState({})
   const [showAlert, setShowAlert] = useState(false)
@@ -103,6 +104,7 @@ export function ScenarioForm({
       description: formData.description,
       url: normalizeUrlInput(formData.url),
       folderId: formData.folderId ? formData.folderId : null,
+      polarity: formData.polarity,
     }
 
     try {
@@ -113,6 +115,7 @@ export function ScenarioForm({
           description: '',
           url: '',
           folderId: defaultFolderId || '',
+          polarity: 'POSITIVE',
         })
       }
       setErrors({})
@@ -165,6 +168,26 @@ export function ScenarioForm({
         </select>
         <p className="mt-1 text-[11px] text-ink-subtle">
           Idealnya pilih folder fitur (leaf) di dalam project.
+        </p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-ink-muted mb-1" htmlFor="scenario-polarity">
+          Jenis Skenario
+        </label>
+        <select
+          id="scenario-polarity"
+          name="polarity"
+          value={formData.polarity}
+          onChange={(e) => handleChange('polarity', e.target.value)}
+          disabled={isLoading}
+          className="w-full px-3 py-2.5 text-sm rounded-lg border border-surface-border bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-brand focus:border-brand disabled:opacity-50"
+        >
+          <option value="POSITIVE">Positif — happy path (data valid)</option>
+          <option value="NEGATIVE">Negatif — error / invalid path</option>
+        </select>
+        <p className="mt-1 text-[11px] text-ink-subtle">
+          Positif = skenario normal; Negatif = validasi / input salah / akses ditolak.
         </p>
       </div>
 

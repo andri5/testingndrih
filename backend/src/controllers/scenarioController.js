@@ -33,6 +33,7 @@ export async function createScenarioHandler(req, res, next) {
       expectedResult,
       priority,
       caseType,
+      polarity,
       ownerId,
     } = req.body
     const userId = req.user.id
@@ -47,6 +48,7 @@ export async function createScenarioHandler(req, res, next) {
       expectedResult,
       priority,
       caseType,
+      polarity,
       ownerId,
     })
 
@@ -309,6 +311,7 @@ export async function updateScenarioHandler(req, res, next) {
       expectedResult,
       priority,
       caseType,
+      polarity,
       ownerId,
     } = req.body
 
@@ -323,6 +326,7 @@ export async function updateScenarioHandler(req, res, next) {
       expectedResult,
       priority,
       caseType,
+      polarity,
       ownerId,
     })
 

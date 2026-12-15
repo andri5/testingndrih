@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react'
 import SeverityBadge from './SeverityBadge'
+import PolarityBadge from './PolarityBadge'
 import FolderMovePicker from './FolderMovePicker'
 
 function ActionsMenu({ open, onOpenChange, onOpen, onEdit, onDuplicate, onDelete, s }) {
@@ -468,6 +469,7 @@ export default function ScenarioRepositoryTable({
                           >
                             {s.name}
                           </button>
+                          <PolarityBadge polarity={s.polarity} className="shrink-0" />
                         </div>
                         {s.scenarioCode ? (
                           <p className="text-[10px] font-mono text-brand truncate mt-0.5 pl-6 max-w-full">

@@ -265,6 +265,8 @@ model Scenario {
   priority     String   @default("MEDIUM")
   /// Functional | Regression | Smoke | Other
   caseType     String?  @default("Functional")
+  /// POSITIVE | NEGATIVE (happy path vs invalid/error path)
+  polarity     String   @default("POSITIVE")
   url          String
   steps        Int      @default(0) // count of test steps
   isSmoke      Boolean  @default(false) // Mark scenario as smoke test

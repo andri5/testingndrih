@@ -308,6 +308,7 @@ export default function ScenarioDetailPage() {
     expectedResult: '',
     priority: 'MEDIUM',
     caseType: 'Functional',
+    polarity: 'POSITIVE',
   })
   const [isSavingCaseMeta, setIsSavingCaseMeta] = useState(false)
   const [uploadingExpectedImage, setUploadingExpectedImage] = useState(false)
@@ -451,6 +452,7 @@ export default function ScenarioDetailPage() {
         expectedResult: sc.expectedResult || '',
         priority: sc.priority || 'MEDIUM',
         caseType: sc.caseType || 'Functional',
+        polarity: sc.polarity || 'POSITIVE',
       })
     } catch (err) {
       setError(err.response?.data?.error || t.loadScenarioError)
@@ -589,6 +591,7 @@ export default function ScenarioDetailPage() {
           expectedResult: caseMeta.expectedResult,
           priority: caseMeta.priority,
           caseType: caseMeta.caseType,
+          polarity: caseMeta.polarity,
           ownerId: scenario.ownerId || undefined,
         }
       )
@@ -1928,7 +1931,7 @@ export default function ScenarioDetailPage() {
               Simpan detail
             </ExportFormatButton>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3 mb-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-3">
             <div>
               <label className="block text-xs font-medium text-ink-muted mb-1">Priority</label>
               <select
@@ -1955,6 +1958,21 @@ export default function ScenarioDetailPage() {
                 <option value="Regression">Regression</option>
                 <option value="Smoke">Smoke</option>
                 <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-ink-muted mb-1">Jenis Skenario</label>
+              <select
+                value={caseMeta.polarity}
+                onChange={(e) => setCaseMeta((m) => ({ ...m, polarity: e.target.value }))}
+                className={`w-full text-sm font-semibold rounded-lg border px-3 py-2 transition-colors ${
+                  caseMeta.polarity === 'NEGATIVE'
+                    ? 'border-amber-300 bg-amber-50 text-amber-900'
+                    : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                }`}
+              >
+                <option value="POSITIVE">Positif</option>
+                <option value="NEGATIVE">Negatif</option>
               </select>
             </div>
             <div>

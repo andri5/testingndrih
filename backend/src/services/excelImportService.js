@@ -9,6 +9,7 @@ const VALID_TYPES = [
 
 const VALID_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
 const VALID_CASE_TYPES = ['Functional', 'Regression', 'Smoke', 'Sanity', 'Other']
+const VALID_POLARITIES = ['POSITIVE', 'NEGATIVE']
 
 /** Accept current + legacy header names */
 const HEADER_ALIASES = {
@@ -20,6 +21,7 @@ const HEADER_ALIASES = {
   caseExpectedResult: ['Case Expected Result', 'Expected Result', 'Expected Result (Case)'],
   priority: ['Priority', 'Severity', 'Prioritas'],
   caseType: ['Case Type', 'Type (Case)'],
+  polarity: ['Polarity', 'Scenario Type', 'Jenis Skenario', 'Tipe Skenario'],
   stepNum: ['Step #', 'Step Number', 'Step'],
   stepType: ['Step Type', 'Type'],
   stepDescription: ['Step Description', 'Description (Step)'],
@@ -51,6 +53,12 @@ function normalizeCaseType(value) {
   if (!raw) return 'Functional'
   const hit = VALID_CASE_TYPES.find((t) => t.toLowerCase() === raw.toLowerCase())
   return hit || raw
+}
+
+function normalizePolarity(value) {
+  const raw = String(value || '').trim().toUpperCase()
+  if (['NEGATIVE', 'NEGATIF', 'NEG'].includes(raw)) return 'NEGATIVE'
+  return 'POSITIVE'
 }
 
 function normalizeUrl(url) {
@@ -155,6 +163,7 @@ export async function parseExcelFile(buffer) {
           expectedResult: get('caseExpectedResult') || null,
           priority: normalizePriority(get('priority')),
           caseType: normalizeCaseType(get('caseType')),
+          polarity: normalizePolarity(get('polarity')),
           steps: [],
         }
         scenarios.push(currentScenario)
@@ -279,6 +288,7 @@ export async function createScenariosFromParsedData(userId, parsedData, options 
             expectedResult: scenarioData.expectedResult || null,
             priority: normalizePriority(scenarioData.priority),
             caseType: normalizeCaseType(scenarioData.caseType),
+            polarity: normalizePolarity(scenarioData.polarity),
           },
         })
 
@@ -344,6 +354,7 @@ export async function generateTemplateExcel() {
     { header: 'Case Expected Result', key: 'caseExpectedResult', width: 30 },
     { header: 'Severity', key: 'priority', width: 12 },
     { header: 'Case Type', key: 'caseType', width: 14 },
+    { header: 'Polarity', key: 'polarity', width: 14 },
     { header: 'Step #', key: 'stepNum', width: 9 },
     { header: 'Step Type', key: 'stepType', width: 14 },
     { header: 'Step Description', key: 'stepDesc', width: 32 },
@@ -375,6 +386,7 @@ export async function generateTemplateExcel() {
       caseExpectedResult: 'Masuk dashboard dan melihat menu utama',
       priority: 'HIGH',
       caseType: 'Functional',
+      polarity: 'POSITIVE',
       stepNum: 1,
       stepType: 'NAVIGATE',
       stepDesc: 'Buka halaman login',
@@ -460,6 +472,7 @@ export async function generateTemplateExcel() {
       caseExpectedResult: 'Pesan error password salah',
       priority: 'MEDIUM',
       caseType: 'Functional',
+      polarity: 'NEGATIVE',
       stepNum: 1,
       stepType: 'NAVIGATE',
       stepDesc: 'Buka halaman login',
@@ -540,6 +553,7 @@ export async function generateTemplateExcel() {
 
   const priorityCol = colLetter(columns.findIndex((c) => c.key === 'priority') + 1)
   const caseTypeCol = colLetter(columns.findIndex((c) => c.key === 'caseType') + 1)
+  const polarityCol = colLetter(columns.findIndex((c) => c.key === 'polarity') + 1)
   const stepTypeCol = colLetter(columns.findIndex((c) => c.key === 'stepType') + 1)
 
   ws.dataValidations.add(`${priorityCol}2:${priorityCol}500`, {
@@ -560,6 +574,16 @@ export async function generateTemplateExcel() {
     errorTitle: 'Case Type',
     error: VALID_CASE_TYPES.join(', '),
     formulae: [`"${VALID_CASE_TYPES.join(',')}"`],
+  })
+
+  ws.dataValidations.add(`${polarityCol}2:${polarityCol}500`, {
+    type: 'list',
+    allowBlank: true,
+    showErrorMessage: true,
+    errorStyle: 'warning',
+    errorTitle: 'Polarity',
+    error: VALID_POLARITIES.join(', '),
+    formulae: [`"${VALID_POLARITIES.join(',')}"`],
   })
 
   ws.dataValidations.add(`${stepTypeCol}2:${stepTypeCol}500`, {
@@ -584,7 +608,7 @@ export async function generateTemplateExcel() {
     ['STRUKTUR SAAT INI:'],
     ['  • 1 Feature Folder = 1 fitur (contoh: Login, Checkout)'],
     ['  • 1 Case Name = 1 flow (contoh: Login valid / Login invalid)'],
-    ['  • Case meta: Precondition, Case Expected Result, Priority, Case Type'],
+    ['  • Case meta: Precondition, Case Expected Result, Priority, Case Type, Polarity'],
     ['  • Steps: Step Type + Step Description + Step Expected Result + Selector/Value'],
     [''],
     ['CARA MENGISI:'],
@@ -598,6 +622,7 @@ export async function generateTemplateExcel() {
     ['  • Case Expected Result → Hasil akhir yang diharapkan untuk case (opsional).'],
     ['  • Severity           → LOW / MEDIUM / HIGH / CRITICAL (dropdown; sama dengan Priority di detail).'],
     ['  • Case Type          → Functional / Regression / Smoke / Sanity / Other.'],
+    ['  • Polarity           → POSITIVE (happy path) / NEGATIVE (invalid/error path; default POSITIVE).'],
     ['  • Step #             → Nomor urut step (1, 2, 3, …).'],
     ['  • Step Type          → Dropdown: NAVIGATE, CLICK, FILL, …'],
     ['  • Step Description   → Aksi step (wajib).'],

@@ -150,7 +150,7 @@ export const useScenarioStore = create((set, get) => ({
   updateScenario: async (scenarioId, name, description, url, extra = {}) => {
     set({ isLoading: true, error: null })
     try {
-      const body = { name, description, url }
+      const body = { name, description, url, ...extra }
       if (extra.folderId !== undefined) {
         body.folderId = extra.folderId || null
       }

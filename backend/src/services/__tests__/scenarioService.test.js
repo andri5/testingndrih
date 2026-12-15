@@ -400,6 +400,7 @@ describe('ScenarioService - Comprehensive Business Logic Testing', () => {
         expectedResult: 'User lands on dashboard',
         priority: 'HIGH',
         caseType: 'Regression',
+        polarity: 'NEGATIVE',
         ownerId: 'owner-9',
         testSteps: []
       }
@@ -426,6 +427,7 @@ describe('ScenarioService - Comprehensive Business Logic Testing', () => {
           expectedResult: 'User lands on dashboard',
           priority: 'HIGH',
           caseType: 'Regression',
+          polarity: 'NEGATIVE',
           ownerId: 'owner-9',
           scenarioCode: expect.stringMatching(/^[A-Z][A-Z0-9]{1,5}-\d{5}$/),
         })
@@ -441,6 +443,46 @@ describe('ScenarioService - Comprehensive Business Logic Testing', () => {
       })
 
       await expect(duplicateScenario('scenario-1', 'user-123')).rejects.toThrow('Unauthorized')
+    })
+  })
+
+  describe('polarity', () => {
+    it('createScenario stores NEGATIVE polarity and defaults invalid values to POSITIVE', async () => {
+      prisma.scenario.count.mockResolvedValue(0)
+      prisma.scenario.findUnique.mockResolvedValue(null)
+      prisma.scenario.create.mockResolvedValue({ id: 'scenario-1', polarity: 'NEGATIVE' })
+
+      await createScenario('user-123', {
+        name: 'Invalid login',
+        url: 'https://example.com',
+        polarity: 'negative',
+      })
+      expect(prisma.scenario.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ polarity: 'NEGATIVE' }),
+      })
+
+      await createScenario('user-123', { name: 'Draft', polarity: 'bogus' })
+      expect(prisma.scenario.create).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({ polarity: 'POSITIVE' }),
+      })
+    })
+
+    it('updateScenario updates polarity', async () => {
+      prisma.scenario.findUnique.mockResolvedValue({
+        id: 'scenario-1',
+        userId: 'user-123',
+        polarity: 'POSITIVE',
+      })
+      prisma.scenario.update.mockResolvedValue({ id: 'scenario-1', polarity: 'NEGATIVE' })
+
+      await updateScenario('scenario-1', 'user-123', { polarity: 'NEGATIVE' })
+
+      expect(prisma.scenario.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'scenario-1' },
+          data: expect.objectContaining({ polarity: 'NEGATIVE' }),
+        })
+      )
     })
   })
 })

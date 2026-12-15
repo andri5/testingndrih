@@ -69,6 +69,7 @@ export default function CaseDetailSidePanel({
     expectedResult: '',
     priority: 'MEDIUM',
     caseType: 'Functional',
+    polarity: 'POSITIVE',
   })
   const [savingStepId, setSavingStepId] = useState(null)
   const [savedStepId, setSavedStepId] = useState(null)
@@ -215,6 +216,7 @@ export default function CaseDetailSidePanel({
         expectedResult: sc.expectedResult || '',
         priority: sc.priority || 'MEDIUM',
         caseType: sc.caseType || 'Functional',
+        polarity: sc.polarity || 'POSITIVE',
       })
       applyStepsFromServer(stepsRes.data.steps || stepsRes.data || [])
       setAttachments(attRes.data.attachments || [])
@@ -279,6 +281,7 @@ export default function CaseDetailSidePanel({
           expectedResult: meta.expectedResult,
           priority: meta.priority,
           caseType: meta.caseType,
+          polarity: meta.polarity,
           ownerId: scenario.ownerId || undefined,
         }
       )
@@ -524,6 +527,20 @@ export default function CaseDetailSidePanel({
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-subtle mb-1">
+                    Jenis Skenario
+                  </label>
+                  <select
+                    value={meta.polarity || 'POSITIVE'}
+                    onChange={(e) => setMeta((m) => ({ ...m, polarity: e.target.value }))}
+                    className="w-full text-xs rounded-lg border border-surface-border bg-white px-2 py-2 text-ink"
+                  >
+                    <option value="POSITIVE">Positif (happy path)</option>
+                    <option value="NEGATIVE">Negatif (error / invalid)</option>
+                  </select>
                 </div>
 
                 <div>

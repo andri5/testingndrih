@@ -335,6 +335,7 @@ export default function ScenariosPage() {
     try {
       await createScenario(formData.name, formData.description, formData.url, {
         folderId: formData.folderId ?? null,
+        polarity: formData.polarity,
       })
       setShowCreateForm(false)
       refreshList()
@@ -351,7 +352,7 @@ export default function ScenariosPage() {
         formData.name,
         formData.description,
         formData.url,
-        { folderId: formData.folderId ?? null }
+        { folderId: formData.folderId ?? null, polarity: formData.polarity }
       )
       setEditingScenario(null)
       refreshList()

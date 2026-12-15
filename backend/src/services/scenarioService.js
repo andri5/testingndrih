@@ -31,6 +31,13 @@ function normalizePriority(value) {
   return PRIORITIES.has(p) ? p : 'MEDIUM'
 }
 
+const POLARITIES = new Set(['POSITIVE', 'NEGATIVE'])
+
+function normalizePolarity(value) {
+  const p = String(value || 'POSITIVE').toUpperCase()
+  return POLARITIES.has(p) ? p : 'POSITIVE'
+}
+
 export async function createScenario(userId, data) {
   const {
     name,
@@ -42,6 +49,7 @@ export async function createScenario(userId, data) {
     expectedResult,
     priority,
     caseType,
+    polarity,
     ownerId,
   } = data
 
@@ -84,6 +92,7 @@ export async function createScenario(userId, data) {
         expectedResult: expectedResult != null ? String(expectedResult) : null,
         priority: normalizePriority(priority),
         caseType: caseType != null ? String(caseType).trim() || 'Functional' : 'Functional',
+        polarity: normalizePolarity(polarity),
         steps: 0,
         folderId: folderId || null,
         sortOrder: siblingCount,
@@ -152,6 +161,7 @@ export async function getUserScenarios(userId, options = {}) {
         expectedResult: true,
         priority: true,
         caseType: true,
+        polarity: true,
         url: true,
         steps: true,
         isFavorite: true,
@@ -319,6 +329,7 @@ export async function updateScenario(scenarioId, userId, data) {
     expectedResult,
     priority,
     caseType,
+    polarity,
     ownerId,
   } = data
 
@@ -365,6 +376,7 @@ export async function updateScenario(scenarioId, userId, data) {
       ...(caseType !== undefined && {
         caseType: caseType == null ? null : String(caseType).trim() || 'Functional',
       }),
+      ...(polarity !== undefined && { polarity: normalizePolarity(polarity) }),
       ...(ownerId !== undefined && { ownerId: ownerId || null }),
     }
 
@@ -376,6 +388,7 @@ export async function updateScenario(scenarioId, userId, data) {
       'expectedResult',
       'priority',
       'caseType',
+      'polarity',
       'ownerId',
       'folderId',
     ]
@@ -575,6 +588,7 @@ export async function duplicateScenario(scenarioId, userId) {
         expectedResult: original.expectedResult,
         priority: original.priority ?? 'MEDIUM',
         caseType: original.caseType ?? 'Functional',
+        polarity: original.polarity ?? 'POSITIVE',
         ownerId: original.ownerId,
       }
     })
