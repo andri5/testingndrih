@@ -244,7 +244,7 @@ describe('client-direct CSP bridge E2E', () => {
       bridgePopup = null
     }
     if (!bridgePopup) {
-      ;[bridgePopup] = await Promise.all([
+      [bridgePopup] = await Promise.all([
         context.waitForEvent('page'),
         targetPage.evaluate(() => window.__recConnectBridge()),
       ])
