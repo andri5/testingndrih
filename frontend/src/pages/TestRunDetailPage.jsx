@@ -93,6 +93,7 @@ export default function TestRunDetailPage() {
   const [addLoading, setAddLoading] = useState(false)
   const [addSaving, setAddSaving] = useState(false)
   const [addQuery, setAddQuery] = useState('')
+  const [addFilter, setAddFilter] = useState('all')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -224,14 +225,13 @@ export default function TestRunDetailPage() {
     if (!canEdit) return
     setAddCaseOpen(true)
     setAddQuery('')
+    setAddFilter('all')
     setAddSelected(new Set())
     setAddLoading(true)
     try {
-      // Fetch fresh list so newly created scenarios are included
+      // Fetch fresh list so newly created scenarios are included (all, with in-run status shown)
       const res = await scenarioAPI.getAll(0, 200)
-      const list = res.data.scenarios || []
-      const existingIds = new Set((run?.items || []).map((i) => i.scenarioId))
-      setAddCandidates(list.filter((s) => !existingIds.has(s.id)))
+      setAddCandidates(res.data.scenarios || [])
     } catch (err) {
       toast.error(err.response?.data?.message || 'Gagal memuat daftar case')
       setAddCandidates([])
@@ -268,14 +268,36 @@ export default function TestRunDetailPage() {
     }
   }
 
-  const addFiltered = useMemo(() => {
+  const addExistingIds = useMemo(
+    () => new Set((run?.items || []).map((i) => i.scenarioId)),
+    [run]
+  )
+
+  const addRows = useMemo(() => {
     const q = addQuery.trim().toLowerCase()
-    if (!q) return addCandidates
-    return addCandidates.filter((s) => {
-      const hay = `${s.name || ''} ${s.scenarioCode || ''} ${s.folder?.name || ''}`.toLowerCase()
-      return hay.includes(q)
-    })
-  }, [addCandidates, addQuery])
+    const base = addCandidates.map((s) => ({ s, inRun: addExistingIds.has(s.id) }))
+    if (!q) return base
+    return base.filter(({ s }) =>
+      `${s.name || ''} ${s.scenarioCode || ''} ${s.folder?.name || ''}`
+        .toLowerCase()
+        .includes(q)
+    )
+  }, [addCandidates, addExistingIds, addQuery])
+
+  const addCounts = useMemo(
+    () => ({
+      all: addRows.length,
+      notAdded: addRows.filter((r) => !r.inRun).length,
+      inRun: addRows.filter((r) => r.inRun).length,
+    }),
+    [addRows]
+  )
+
+  const addFiltered = useMemo(() => {
+    if (addFilter === 'not_added') return addRows.filter((r) => !r.inRun)
+    if (addFilter === 'in_run') return addRows.filter((r) => r.inRun)
+    return addRows
+  }, [addRows, addFilter])
 
   const advanceToNextCase = (items, currentItemId) => {
     const flat = groupItemsByFeature(items || []).flatMap((g) => g.items)
@@ -1131,7 +1153,7 @@ export default function TestRunDetailPage() {
               <div>
                 <p className="text-sm font-semibold text-ink">Tambah Case ke Test Run</p>
                 <p className="text-[11px] text-ink-muted mt-0.5">
-                  Case yang baru dibuat otomatis muncul di daftar ini.
+                  Case yang baru dibuat otomatis muncul. Status sudah/belum ditambahkan ditandai di tiap case.
                 </p>
               </div>
               <button
@@ -1152,6 +1174,26 @@ export default function TestRunDetailPage() {
                 placeholder="Cari case (nama / kode / folder)…"
                 className="w-full text-sm rounded-lg border border-surface-border px-3 py-2 bg-white text-ink"
               />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[
+                  ['all', `Semua (${addCounts.all})`],
+                  ['not_added', `Belum ditambah (${addCounts.notAdded})`],
+                  ['in_run', `Sudah di run (${addCounts.inRun})`],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setAddFilter(key)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                      addFilter === key
+                        ? 'bg-brand text-white border-brand'
+                        : 'border-surface-border text-ink-muted hover:bg-surface-muted'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
@@ -1162,34 +1204,52 @@ export default function TestRunDetailPage() {
               ) : addFiltered.length === 0 ? (
                 <p className="text-sm text-ink-muted text-center py-10">
                   {addCandidates.length === 0
-                    ? 'Semua case sudah ada di run ini (atau belum ada case).'
-                    : 'Tidak ada case yang cocok dengan pencarian.'}
+                    ? 'Belum ada case.'
+                    : 'Tidak ada case yang cocok dengan pencarian / filter.'}
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {addFiltered.map((s) => {
-                    const checked = addSelected.has(s.id)
+                  {addFiltered.map(({ s, inRun }) => {
+                    const active = !inRun && addSelected.has(s.id)
                     return (
                       <li key={s.id}>
                         <label
-                          className={`flex items-start gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
-                            checked
-                              ? 'border-brand bg-brand-soft/40'
-                              : 'border-surface-border hover:bg-surface-muted/60'
+                          className={`flex items-start gap-2 rounded-lg border px-3 py-2 transition-colors ${
+                            inRun
+                              ? 'border-surface-border bg-surface-muted/40 cursor-default'
+                              : active
+                                ? 'border-brand bg-brand-soft/40 cursor-pointer'
+                                : 'border-surface-border hover:bg-surface-muted/60 cursor-pointer'
                           }`}
                         >
                           <input
                             type="checkbox"
-                            checked={checked}
+                            checked={inRun || active}
+                            disabled={inRun}
                             onChange={() => toggleAddCandidate(s.id)}
-                            className="mt-0.5 h-4 w-4 rounded border-surface-border accent-brand"
+                            className="mt-0.5 h-4 w-4 rounded border-surface-border accent-brand disabled:opacity-70"
                           />
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-medium text-ink truncate">{s.name}</span>
+                              <span
+                                className={`text-sm font-medium truncate ${
+                                  inRun ? 'text-ink-muted' : 'text-ink'
+                                }`}
+                              >
+                                {s.name}
+                              </span>
                               {s.scenarioCode ? (
                                 <span className="text-[10px] font-mono text-brand">{s.scenarioCode}</span>
                               ) : null}
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border whitespace-nowrap ${
+                                  inRun
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                    : 'border-amber-300 bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                {inRun ? 'Sudah di run' : 'Belum ditambah'}
+                              </span>
                             </span>
                             <span className="block text-[11px] text-ink-muted mt-0.5 truncate">
                               {s.folder?.name || 'No folder'} · {s.priority || 'MEDIUM'} ·{' '}
