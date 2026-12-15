@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { Card, Badge, Spinner, Alert, Tooltip } from '../components/ui'
@@ -94,9 +94,9 @@ const i18n = {
     scenarioNotFound: 'Case not found',
     backToScenarios: '← Back to Cases',
     running: 'Running...',
-    runScenario: 'Jalankan (otomatis)',
-    runOnThisPc: 'Jalankan di PC ini',
-    manualRun: 'Jalankan (manual)',
+    runScenario: 'Jalankan',
+    runOnThisPc: 'Jalankan',
+    manualRun: 'Jalankan',
     manualRunHint: 'Checklist Pass/Fail di browser Anda — cocok untuk staging internal tanpa agent.',
     manualRunStarted: 'Manual run dimulai — tandai Pass/Fail per step.',
     manualRunFinished: (status) => `Manual run selesai: ${status}`,
@@ -174,8 +174,8 @@ const i18n = {
       API_CALL: '💡 Isi endpoint URL dan metadata (JSON)',
     },
     goBackToScenarios: 'Kembali ke Cases',
-    advancedAutomated: 'Advanced · Automated run',
-    backToManualMode: '← Jalankan (manual)',
+    advancedAutomated: 'Otomatis',
+    backToManualMode: 'Manual',
     fieldType: 'Type',
     fieldDescription: 'Description',
     fieldExpectedResult: 'Expected result',
@@ -314,6 +314,25 @@ export default function ScenarioDetailPage() {
     polarity: 'POSITIVE',
   })
   const [isSavingCaseMeta, setIsSavingCaseMeta] = useState(false)
+  const savedCaseMeta = useMemo(
+    () => ({
+      precondition: scenario?.precondition || '',
+      expectedResult: scenario?.expectedResult || '',
+      priority: scenario?.priority || 'MEDIUM',
+      caseType: scenario?.caseType || 'Functional',
+      polarity: scenario?.polarity || 'POSITIVE',
+    }),
+    [scenario]
+  )
+  const caseMetaDirty = useMemo(
+    () =>
+      (caseMeta.precondition || '') !== savedCaseMeta.precondition ||
+      (caseMeta.expectedResult || '') !== savedCaseMeta.expectedResult ||
+      (caseMeta.priority || 'MEDIUM') !== savedCaseMeta.priority ||
+      (caseMeta.caseType || 'Functional') !== savedCaseMeta.caseType ||
+      (caseMeta.polarity || 'POSITIVE') !== savedCaseMeta.polarity,
+    [caseMeta, savedCaseMeta]
+  )
   const [uploadingExpectedImage, setUploadingExpectedImage] = useState(false)
   const [deletingExpectedImageId, setDeletingExpectedImageId] = useState(null)
   const [previewAttachment, setPreviewAttachment] = useState(null)
@@ -600,6 +619,13 @@ export default function ScenarioDetailPage() {
       )
       const updated = res.data.scenario || res.data
       setScenario((prev) => ({ ...prev, ...updated }))
+      setCaseMeta({
+        precondition: updated.precondition ?? '',
+        expectedResult: updated.expectedResult ?? '',
+        priority: updated.priority || 'MEDIUM',
+        caseType: updated.caseType || 'Functional',
+        polarity: updated.polarity || 'POSITIVE',
+      })
       showSuccess('Detail test case disimpan')
     } catch (err) {
       showActionError(err.response?.data?.error || err.response?.data?.message || 'Gagal simpan detail case')
@@ -1810,15 +1836,6 @@ export default function ScenarioDetailPage() {
                     ? t.runOnThisPc
                     : t.runScenario}
             </ExportFormatButton>
-            <p className="text-xs text-ink-muted basis-full max-w-sm sm:text-right">
-              {manualRun
-                ? t.manualRunHint
-                : runMode === 'manual'
-                  ? t.manualRunHint
-                  : needsLocalRun
-                    ? 'Automated internal: butuh local agent di PC VPN.'
-                    : t.liveRunIsolatedHint}
-            </p>
           </div>
         </div>
 
@@ -1929,15 +1946,17 @@ export default function ScenarioDetailPage() {
                 Owner, priority, type, precondition, dan test steps — mirip Testiny Details.
               </p>
             </div>
-            <ExportFormatButton
-              format="primary"
-              icon={isSavingCaseMeta ? Loader2 : Save}
-              onClick={handleSaveCaseMeta}
-              disabled={isSavingCaseMeta}
-              className={isSavingCaseMeta ? '[&_svg]:animate-spin' : ''}
-            >
-              Simpan detail
-            </ExportFormatButton>
+            {(caseMetaDirty || isSavingCaseMeta) && (
+              <ExportFormatButton
+                format="primary"
+                icon={isSavingCaseMeta ? Loader2 : Save}
+                onClick={handleSaveCaseMeta}
+                disabled={isSavingCaseMeta}
+                className={isSavingCaseMeta ? '[&_svg]:animate-spin' : ''}
+              >
+                Simpan detail
+              </ExportFormatButton>
+            )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-3">
             <div>

@@ -39,6 +39,7 @@ const itemInclude = {
       scenarioCode: true,
       priority: true,
       caseType: true,
+      polarity: true,
       steps: true,
       url: true,
       folderId: true,

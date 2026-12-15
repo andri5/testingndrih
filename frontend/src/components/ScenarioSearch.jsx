@@ -21,6 +21,9 @@ export function ScenarioSearch({
   filterTag = '',
   onFavoritesChange = null,
   onTagChange = null,
+  projectOptions = [],
+  projectId = 'all',
+  onProjectChange = null,
 }) {
   const [searchText, setSearchText] = useState('')
   const [filterType, setFilterType] = useState('all')
@@ -72,6 +75,16 @@ export function ScenarioSearch({
       </div>
 
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 items-stretch sm:items-center">
+        {onProjectChange && projectOptions.length > 0 && (
+          <SoftSelect
+            value={projectId}
+            onChange={onProjectChange}
+            options={[{ value: 'all', label: 'All projects' }, ...projectOptions]}
+            disabled={isLoading}
+            className="w-full sm:w-auto"
+          />
+        )}
+
         <SoftSelect
           value={filterType}
           onChange={handleFilterChange}

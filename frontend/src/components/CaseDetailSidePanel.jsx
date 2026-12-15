@@ -72,6 +72,27 @@ export default function CaseDetailSidePanel({
     caseType: 'Functional',
     polarity: 'POSITIVE',
   })
+  const savedMeta = useMemo(
+    () => ({
+      name: scenario?.name || '',
+      precondition: scenario?.precondition || '',
+      expectedResult: scenario?.expectedResult || '',
+      priority: scenario?.priority || 'MEDIUM',
+      caseType: scenario?.caseType || 'Functional',
+      polarity: scenario?.polarity || 'POSITIVE',
+    }),
+    [scenario]
+  )
+  const metaDirty = useMemo(
+    () =>
+      (meta.name || '') !== savedMeta.name ||
+      (meta.precondition || '') !== savedMeta.precondition ||
+      (meta.expectedResult || '') !== savedMeta.expectedResult ||
+      (meta.priority || 'MEDIUM') !== savedMeta.priority ||
+      (meta.caseType || 'Functional') !== savedMeta.caseType ||
+      (meta.polarity || 'POSITIVE') !== savedMeta.polarity,
+    [meta, savedMeta]
+  )
   const [savingStepId, setSavingStepId] = useState(null)
   const [savedStepId, setSavedStepId] = useState(null)
   const [addingStep, setAddingStep] = useState(false)
@@ -288,7 +309,14 @@ export default function CaseDetailSidePanel({
       )
       const updated = res.data.scenario || res.data
       setScenario((prev) => ({ ...prev, ...updated }))
-      setMeta((m) => ({ ...m, name: updated.name || name }))
+      setMeta({
+        name: updated.name || name,
+        precondition: updated.precondition ?? '',
+        expectedResult: updated.expectedResult ?? '',
+        priority: updated.priority || 'MEDIUM',
+        caseType: updated.caseType || 'Functional',
+        polarity: updated.polarity || 'POSITIVE',
+      })
       toast.success('Detail case disimpan')
       onSaved?.(updated)
     } catch (err) {
@@ -834,7 +862,7 @@ export default function CaseDetailSidePanel({
           >
             Close
           </button>
-          {tab === 'details' && !readOnly && (
+          {tab === 'details' && !readOnly && (metaDirty || saving) && (
             <ExportFormatButton
               format="primary"
               icon={saving ? Loader2 : Save}

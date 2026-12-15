@@ -95,6 +95,7 @@ export default function ScenariosPage() {
   const selectedProjectId = useFolderStore((s) => s.selectedProjectId)
   const folderTree = useFolderStore((s) => s.tree)
   const fetchFolders = useFolderStore((s) => s.fetchFolders)
+  const setSelectedProjectId = useFolderStore((s) => s.setSelectedProjectId)
   const currentProject =
     selectedProjectId === 'all'
       ? null
@@ -111,6 +112,10 @@ export default function ScenariosPage() {
       ...flattenFolderOptions(project.children || [], project.name),
     ]
   }, [folderTree, selectedProjectId])
+  const projectFilterOptions = useMemo(
+    () => folderTree.map((r) => ({ value: r.id, label: r.name })),
+    [folderTree]
+  )
   const t = i18n
   const pageSize = pagination.take || 15
   const casePage = Math.floor((pagination.skip || 0) / pageSize)
@@ -982,6 +987,9 @@ export default function ScenariosPage() {
               filterTag={filterTag}
               onFavoritesChange={handleFavoritesChange}
               onTagChange={handleTagFilterChange}
+              projectOptions={projectFilterOptions}
+              projectId={selectedProjectId}
+              onProjectChange={(id) => setSelectedProjectId(id)}
             />
           </Card>
         )}

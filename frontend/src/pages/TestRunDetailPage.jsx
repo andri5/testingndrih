@@ -6,6 +6,7 @@ import ExportFormatButton from '../components/ExportFormatButton'
 import ShareTestRunModal from '../components/ShareTestRunModal'
 import TestRunProgressCounts from '../components/TestRunProgressCounts'
 import SeverityBadge from '../components/SeverityBadge'
+import PolarityBadge from '../components/PolarityBadge'
 import { scenarioAPI, testRunAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
@@ -773,6 +774,7 @@ export default function TestRunDetailPage() {
                 <tr className="border-b border-surface-border text-left text-xs uppercase tracking-wider text-ink-subtle">
                   <th className="py-2 pr-3">#</th>
                   <th className="py-2 pr-3">Test case</th>
+                  <th className="py-2 pr-3 whitespace-nowrap">Jenis</th>
                   <th className="py-2 pr-3 hidden md:table-cell">PIC</th>
                   <th className="py-2 pr-3">Result</th>
                   <th className="py-2 text-right" />
@@ -782,7 +784,7 @@ export default function TestRunDetailPage() {
                 {featureGroups.map((group) => (
                   <Fragment key={group.key}>
                     <tr className="bg-surface-muted/70">
-                      <td colSpan={5} className="py-2 px-1">
+                      <td colSpan={6} className="py-2 px-1">
                         <div className="flex items-center gap-2 text-xs font-semibold text-ink">
                           <Folder size={14} className="text-brand" />
                           <span>{group.label}</span>
@@ -819,6 +821,9 @@ export default function TestRunDetailPage() {
                           Notes: {item.notes}
                         </p>
                       )}
+                    </td>
+                    <td className="py-3 pr-3 whitespace-nowrap">
+                      <PolarityBadge polarity={item.scenario?.polarity} />
                     </td>
                     <td className="py-3 pr-3 hidden md:table-cell text-xs text-ink-muted">
                       {item.assignee?.name || item.assignee?.email || '—'}
@@ -899,10 +904,16 @@ export default function TestRunDetailPage() {
                     <h2 className="text-sm font-semibold text-ink leading-snug line-clamp-2">
                       {activeItem.scenario?.name}
                     </h2>
-                    <p className="text-[11px] text-ink-muted mt-1">
-                      {activeItem.scenario?.priority || 'MEDIUM'} · {activeItem.scenario?.caseType || 'Functional'} ·{' '}
-                      {activeItem.assignee?.name || activeItem.assignee?.email || 'Tanpa PIC'}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted mt-1">
+                      <span>
+                        {activeItem.scenario?.priority || 'MEDIUM'} ·{' '}
+                        {activeItem.scenario?.caseType || 'Functional'}
+                      </span>
+                      <PolarityBadge polarity={activeItem.scenario?.polarity} />
+                      <span>
+                        · {activeItem.assignee?.name || activeItem.assignee?.email || 'Tanpa PIC'}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-ink-muted mt-1 tabular-nums">
                       Diuji {activeItem.attemptCount ?? 1}x di run ini
                       {activeItem.lastRetestAt
