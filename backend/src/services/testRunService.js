@@ -197,6 +197,7 @@ export async function listRelatedIssuesForRun(userId, run) {
         take: 8,
         select: {
           id: true,
+          filename: true,
           originalName: true,
           mimeType: true,
           size: true,

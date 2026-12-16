@@ -11,6 +11,7 @@ import { scenarioAPI, testRunAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
 import StepAttachmentsBlock from '../components/StepAttachmentsBlock'
+import AttachmentPreviewModal from '../components/AttachmentPreviewModal'
 import RichTextView from '../components/RichTextView'
 import ActionTip from '../components/ActionTip'
 import toast from 'react-hot-toast'
@@ -95,6 +96,7 @@ export default function TestRunDetailPage() {
   const [addSaving, setAddSaving] = useState(false)
   const [addQuery, setAddQuery] = useState('')
   const [addFilter, setAddFilter] = useState('all')
+  const [bugPreview, setBugPreview] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -1130,6 +1132,11 @@ export default function TestRunDetailPage() {
                           {issue.stepNumber != null ? ` · step ${issue.stepNumber}` : ''}
                         </p>
                       )}
+                      {issue.description && (
+                        <p className="text-xs text-ink-muted mt-1 whitespace-pre-wrap">
+                          {issue.description}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <SeverityBadge severity={issue.severity} />
@@ -1138,6 +1145,37 @@ export default function TestRunDetailPage() {
                       </span>
                     </div>
                   </div>
+                  {(issue.attachments || []).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 mt-2">
+                      {issue.attachments.map((a) =>
+                        String(a.mimeType || '').startsWith('image/') ? (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() => setBugPreview(a)}
+                            title={a.originalName || 'Attachment'}
+                            className="rounded-lg border border-surface-border overflow-hidden bg-surface-muted hover:ring-2 hover:ring-brand/30"
+                          >
+                            <img
+                              src={a.url}
+                              alt={a.originalName || 'Attachment'}
+                              className="h-16 w-16 object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <a
+                            key={a.id}
+                            href={a.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-medium text-brand hover:underline"
+                          >
+                            {a.originalName || 'Attachment'}
+                          </a>
+                        )
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1303,6 +1341,7 @@ export default function TestRunDetailPage() {
         </div>
       )}
 
+      <AttachmentPreviewModal attachment={bugPreview} onClose={() => setBugPreview(null)} />
       <ShareTestRunModal runId={id} open={shareOpen} onClose={() => setShareOpen(false)} />
     </Layout>
   )

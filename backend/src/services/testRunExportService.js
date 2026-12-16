@@ -2,8 +2,57 @@
  * Test Run report export — Excel (.xlsx) and PDF (via HTML → Chromium).
  */
 import ExcelJS from 'exceljs'
+import fs from 'fs/promises'
+import path from 'path'
 import { getTestRun, listRelatedIssuesForRun } from './testRunService.js'
 import { reportService } from './reportService.js'
+import { ISSUE_ATTACHMENTS_DIR } from './issueAttachmentService.js'
+
+const INLINE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'])
+const MAX_INLINE_IMAGES_PER_ISSUE = 4
+const MAX_INLINE_IMAGE_BYTES = 10 * 1024 * 1024
+
+/**
+ * Inline bug screenshot attachments as data URLs so the PDF (rendered via
+ * setContent, no base URL) can display them in the Related bugs section.
+ */
+async function inlineIssueImages(issues = []) {
+  let budget = MAX_INLINE_IMAGE_BYTES
+  const out = []
+  for (const issue of issues) {
+    let images = 0
+    const attachments = []
+    for (const a of issue.attachments || []) {
+      const mime = String(a.mimeType || '').toLowerCase()
+      let dataUrl = null
+      if (
+        INLINE_IMAGE_TYPES.has(mime) &&
+        a.filename &&
+        images < MAX_INLINE_IMAGES_PER_ISSUE &&
+        budget > 0
+      ) {
+        try {
+          const buf = await fs.readFile(path.join(ISSUE_ATTACHMENTS_DIR, issue.id, a.filename))
+          if (buf.length > 0 && buf.length <= budget) {
+            budget -= buf.length
+            images += 1
+            dataUrl = `data:${mime};base64,${buf.toString('base64')}`
+          }
+        } catch {
+          // File missing on disk — keep the attachment name in the report.
+        }
+      }
+      attachments.push({
+        id: a.id,
+        originalName: a.originalName,
+        mimeType: a.mimeType,
+        dataUrl,
+      })
+    }
+    out.push({ ...issue, attachments })
+  }
+  return out
+}
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -93,6 +142,21 @@ function severityLabel(severity) {
     return s.charAt(0) + s.slice(1).toLowerCase()
   }
   return s
+}
+
+function issueAttachmentsHtml(issue) {
+  const attachments = issue.attachments || []
+  if (!attachments.length) return ''
+  const items = attachments
+    .map((a) =>
+      a.dataUrl
+        ? `<img class="bug-img sc-thumb" src="${a.dataUrl}" alt="${escapeHtml(
+            a.originalName || 'attachment'
+          )}"/>`
+        : `<span class="bug-file">${escapeHtml(a.originalName || 'Attachment')}</span>`
+    )
+    .join('')
+  return `<div class="bug-files">${items}</div>`
 }
 
 function severityColor(severity) {
@@ -195,6 +259,7 @@ export async function buildTestRunExcel(userId, runId, { role } = {}) {
     { header: 'Test case', key: 'caseName', width: 36 },
     { header: 'Step', key: 'step', width: 8 },
     { header: 'Description', key: 'description', width: 48 },
+    { header: 'Attachments', key: 'attachments', width: 32 },
     { header: 'Created', key: 'created', width: 22 },
   ]
   bugs.getRow(1).font = { bold: true }
@@ -213,6 +278,7 @@ export async function buildTestRunExcel(userId, runId, { role } = {}) {
       caseName: '',
       step: '',
       description: '',
+      attachments: '',
       created: '',
     })
   } else {
@@ -226,6 +292,9 @@ export async function buildTestRunExcel(userId, runId, { role } = {}) {
         caseName: issue.scenario?.name || '',
         step: issue.stepNumber ?? '',
         description: issue.description || '',
+        attachments: (issue.attachments || [])
+          .map((a) => a.originalName || 'Attachment')
+          .join(', '),
         created: formatWhen(issue.createdAt),
       })
     })
@@ -296,6 +365,9 @@ export function buildTestRunHtml(run, issues = []) {
   .section{margin-top:28px}
   .section h2{font-size:14px;margin:0 0 10px;color:#0f172a}
   .bug-empty{font-size:12px;color:#64748b;padding:8px 0}
+  .bug-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .bug-img{max-width:210px;max-height:150px;border:1px solid #e2e8f0;border-radius:6px;object-fit:cover;background:#f8fafc}
+  .bug-file{font-size:10px;color:#475569;border:1px solid #e2e8f0;border-radius:6px;padding:2px 6px;background:#f8fafc}
   .foot{margin-top:20px;font-size:10px;color:#94a3b8}
 </style>
 </head>
@@ -357,6 +429,7 @@ export function buildTestRunHtml(run, issues = []) {
                   ? `<div class="notes">${escapeHtml(issue.description)}</div>`
                   : ''
               }
+              ${issueAttachmentsHtml(issue)}
             </td>
             <td><span class="badge" style="color:${sev};border-color:${sev}33;background:${sev}14">${escapeHtml(
               severityLabel(issue.severity)
@@ -378,7 +451,7 @@ export function buildTestRunHtml(run, issues = []) {
 export async function buildTestRunPdf(userId, runId, { role } = {}) {
   const run = await getTestRun(userId, runId, { role })
   const issues = await listRelatedIssuesForRun(userId, run)
-  const html = buildTestRunHtml(run, issues)
+  const html = buildTestRunHtml(run, await inlineIssueImages(issues))
   const buffer = await reportService.buildPdf(html)
   return {
     buffer,

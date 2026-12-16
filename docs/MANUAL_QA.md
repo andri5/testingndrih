@@ -135,7 +135,7 @@ From the Test Run **detail** header (works while the run is still **OPEN** and a
 | **Excel** | Downloads `.xlsx` (Summary + Cases + **Bugs** sheets) |
 | **PDF** | Downloads a printable PDF report (cases + **Related bugs** section) |
 
-Related bugs = issues linked to any case (scenario) or checklist execution in the run. Shown on the detail page, share page, PDF, and Excel.
+Related bugs = issues linked to any case (scenario) or checklist execution in the run. Shown on the detail page, share page, PDF, and Excel. Uploaded bug attachments (screenshots) are viewable as thumbnails with a preview popup on the detail page, on the share page, and are embedded inline in the PDF report (Excel lists the attachment file names).
 
 API: `POST/GET/DELETE /api/test-runs/:id/share(s)`, `GET /api/test-runs/:id/export?format=pdf|excel`, public `GET /api/public/shared-test-runs/:token`.
 
