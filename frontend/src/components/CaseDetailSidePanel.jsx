@@ -565,10 +565,14 @@ export default function CaseDetailSidePanel({
                   <select
                     value={meta.polarity || 'POSITIVE'}
                     onChange={(e) => setMeta((m) => ({ ...m, polarity: e.target.value }))}
-                    className="w-full text-xs rounded-lg border border-surface-border bg-white px-2 py-2 text-ink"
+                    className={`w-full text-xs font-semibold rounded-lg border px-2 py-2 transition-colors ${
+                      meta.polarity === 'NEGATIVE'
+                        ? 'border-amber-300 bg-amber-50 text-amber-900'
+                        : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                    }`}
                   >
-                    <option value="POSITIVE">Positif (happy path)</option>
-                    <option value="NEGATIVE">Negatif (error / invalid)</option>
+                    <option value="POSITIVE">Positif</option>
+                    <option value="NEGATIVE">Negatif</option>
                   </select>
                 </div>
 

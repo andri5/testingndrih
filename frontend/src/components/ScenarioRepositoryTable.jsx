@@ -309,6 +309,13 @@ export default function ScenarioRepositoryTable({
                 Severity
               </th>
               <th
+                className={`px-2 sm:px-3 py-2.5 font-semibold ${
+                  compact ? 'hidden' : 'hidden md:table-cell'
+                }`}
+              >
+                Jenis
+              </th>
+              <th
                 className={`px-2 py-2.5 font-semibold ${
                   compact ? 'hidden' : 'hidden lg:table-cell'
                 }`}
@@ -327,14 +334,14 @@ export default function ScenarioRepositoryTable({
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-ink-subtle">
+                <td colSpan={9} className="px-4 py-10 text-center text-ink-subtle">
                   Loading scenarios...
                 </td>
               </tr>
             )}
             {!isLoading && scenarios.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center">
+                <td colSpan={9} className="px-4 py-10 text-center">
                   <p className="text-sm font-medium text-ink">{emptyTitle}</p>
                   <p className="text-xs text-ink-muted mt-1 max-w-md mx-auto">{emptyHint}</p>
                   {onCreateEmpty ? (
@@ -470,7 +477,6 @@ export default function ScenarioRepositoryTable({
                           >
                             {s.name}
                           </button>
-                          <PolarityBadge polarity={s.polarity} className="shrink-0" />
                         </div>
                         {s.scenarioCode ? (
                           <p className="text-[10px] font-mono text-brand truncate mt-0.5 pl-6 max-w-full">
@@ -486,6 +492,7 @@ export default function ScenarioRepositoryTable({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <SeverityBadge priority={s.priority} className="shrink-0" />
+                          <PolarityBadge polarity={s.polarity} className="shrink-0" />
                           <FolderMovePicker
                             folderOptions={folderOptions}
                             currentFolderId={s.folderId || s.folder?.id || null}
@@ -532,8 +539,11 @@ export default function ScenarioRepositoryTable({
                     >
                       {s.stepCount ?? s.steps ?? 0}
                     </td>
-                    <td className={`px-3 py-2.5 ${compact ? 'hidden' : 'hidden md:table-cell'}`}>
+                    <td className={`px-2 sm:px-3 py-2.5 ${compact ? 'hidden' : 'hidden md:table-cell'}`}>
                       <SeverityBadge priority={s.priority} />
+                    </td>
+                    <td className={`px-2 sm:px-3 py-2.5 ${compact ? 'hidden' : 'hidden md:table-cell'}`}>
+                      <PolarityBadge polarity={s.polarity} />
                     </td>
                     <td
                       className={`px-2 py-2.5 ${compact ? 'hidden' : 'hidden lg:table-cell'}`}
