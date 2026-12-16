@@ -76,7 +76,8 @@ jobs:
       - name: Install Rollup native binding for Linux
         working-directory: .
         run: |
-          ROLLUP_VERSION=$(node -p "require('./frontend/node_modules/rollup/package.json').version")
+          # Workspaces hoist rollup to the repo root; older lockfiles nested it under frontend/. Check both.
+          ROLLUP_VERSION=$(node -e "const fs=require('fs');const p=['node_modules/rollup/package.json','frontend/node_modules/rollup/package.json'].find(f=>fs.existsSync(f));if(!p){console.error('rollup not found');process.exit(1)};console.log(require('./'+p).version)")
           npm install --no-save "@rollup/rollup-linux-x64-gnu@${ROLLUP_VERSION}"
       - run: npx playwright install chromium --with-deps
       - run: npm run build
