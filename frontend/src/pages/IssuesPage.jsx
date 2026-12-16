@@ -9,6 +9,7 @@ import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
 import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/validation'
 import SeverityBadge from '../components/SeverityBadge'
+import CasePickerSelect from '../components/CasePickerSelect'
 import { SEVERITY_LEVELS, severitySelectClass } from '../constants/severity'
 import { useAuthStore } from '../store/authStore'
 import ActionTip from '../components/ActionTip'
@@ -115,10 +116,29 @@ export default function IssuesPage() {
   }, [load])
 
   useEffect(() => {
-    scenarioAPI
-      .getAll(0, 100)
-      .then((res) => setScenarios(res.data?.scenarios || []))
-      .catch(() => {})
+    let cancelled = false
+    const loadScenarios = async () => {
+      try {
+        const all = []
+        const take = 500
+        let skip = 0
+        for (let page = 0; page < 10; page += 1) {
+          const res = await scenarioAPI.getAll(skip, take)
+          const batch = res.data?.scenarios || []
+          all.push(...batch)
+          const total = res.data?.pagination?.total ?? all.length
+          skip += batch.length
+          if (!batch.length || skip >= total) break
+        }
+        if (!cancelled) setScenarios(all)
+      } catch {
+        // ignore — case dropdown simply stays empty
+      }
+    }
+    loadScenarios()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const handleCreate = async (e) => {
@@ -307,16 +327,12 @@ export default function IssuesPage() {
             </div>
             <div>
               <label className="text-xs font-medium text-ink-muted">Case (opsional)</label>
-              <select
+              <CasePickerSelect
                 value={form.scenarioId}
-                onChange={(e) => setForm((f) => ({ ...f, scenarioId: e.target.value }))}
-                className="mt-1 w-full rounded-lg border border-surface-border bg-surface px-2 py-2 text-sm text-ink focus:ring-1 focus:ring-brand focus:border-brand outline-none"
-              >
-                <option value="">— Tidak dilink —</option>
-                {scenarios.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+                onChange={(scenarioId) => setForm((f) => ({ ...f, scenarioId }))}
+                scenarios={scenarios}
+                className="mt-1"
+              />
             </div>
             <div>
               <label className="text-xs font-medium text-ink-muted flex items-center gap-1">

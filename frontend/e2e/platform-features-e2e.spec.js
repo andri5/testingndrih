@@ -12,7 +12,41 @@ const mockUser = {
   role: 'ADMIN',
 }
 const mockToken = 'mock-jwt-token-platform-e2e'
-const mockScenario = { id: 'scenario-1', name: 'Demo Scenario', url: 'https://example.com' }
+const mockScenario = {
+  id: 'scenario-1',
+  scenarioCode: 'DEMO-00001',
+  name: 'Demo Scenario',
+  url: 'https://example.com',
+  folder: { id: 'folder-login', name: 'Login' },
+}
+const mockScenarios = [
+  mockScenario,
+  {
+    id: 'scenario-2',
+    scenarioCode: 'DEMO-00002',
+    name: 'Login Invalid',
+    url: 'https://example.com/login',
+    folder: { id: 'folder-login', name: 'Login' },
+  },
+  {
+    id: 'scenario-3',
+    scenarioCode: 'DEMO-00003',
+    name: 'Checkout Flow',
+    url: 'https://example.com/checkout',
+    folder: { id: 'folder-checkout', name: 'Checkout' },
+  },
+  {
+    id: 'scenario-4',
+    scenarioCode: null,
+    name: 'Unfiled Case',
+    url: 'https://example.com/unfiled',
+    folder: null,
+  },
+]
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64'
+)
 
 function setupAuth(page) {
   return page.addInitScript(({ token, user }) => {
@@ -22,6 +56,20 @@ function setupAuth(page) {
 }
 
 function mockPlatformApis(page) {
+  const issues = [
+    {
+      id: 'issue-1',
+      title: 'Step failed: click button',
+      status: 'OPEN',
+      severity: 'HIGH',
+      source: 'AUTO',
+      scenarioId: 'scenario-1',
+      scenario: { name: 'Demo Scenario' },
+      stepNumber: 2,
+      createdAt: new Date().toISOString(),
+      attachments: [],
+    },
+  ]
   return page.route('**/api/**', async (route) => {
     const url = route.request().url()
     const method = route.request().method()
@@ -78,7 +126,11 @@ function mockPlatformApis(page) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ scenarios: [mockScenario], pagination: { total: 1, skip: 0, take: 100 } })
+        body: JSON.stringify({
+          success: true,
+          scenarios: mockScenarios,
+          pagination: { total: mockScenarios.length, skip: 0, take: 500 },
+        }),
       })
     }
 
@@ -94,23 +146,59 @@ function mockPlatformApis(page) {
       })
     }
 
+    if (url.includes('/api/issue-attachments/')) {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+    }
+
     if (url.includes('/api/issues')) {
+      const pathname = new URL(url).pathname
+
+      if (method === 'POST' && /\/attachments$/.test(pathname)) {
+        const issueId = pathname.split('/')[3]
+        const target = issues.find((i) => i.id === issueId)
+        const attachment = {
+          id: `attachment-${issues.length + 1}`,
+          originalName: 'case-picker-shot.png',
+          mimeType: 'image/png',
+          size: TINY_PNG.length,
+          url: `/api/issue-attachments/${issueId}/case-picker-shot.png`,
+        }
+        if (target) target.attachments = [...(target.attachments || []), attachment]
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, attachments: [attachment] }),
+        })
+      }
+
+      if (method === 'POST' && pathname === '/api/issues') {
+        const body = route.request().postDataJSON() || {}
+        const scenario = mockScenarios.find((s) => s.id === body.scenarioId) || null
+        const issue = {
+          id: `issue-${issues.length + 1}`,
+          title: body.title || '',
+          description: body.description || '',
+          status: 'OPEN',
+          severity: body.severity || 'MEDIUM',
+          source: 'MANUAL',
+          scenarioId: body.scenarioId || null,
+          scenario: scenario ? { id: scenario.id, name: scenario.name } : null,
+          stepNumber: body.stepNumber ?? null,
+          createdAt: new Date().toISOString(),
+          attachments: [],
+        }
+        issues.unshift(issue)
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, issue }),
+        })
+      }
+
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          issues: [{
-            id: 'issue-1',
-            title: 'Step failed: click button',
-            status: 'OPEN',
-            severity: 'HIGH',
-            scenarioId: 'scenario-1',
-            scenario: { name: 'Demo Scenario' },
-            stepNumber: 2,
-            createdAt: new Date().toISOString()
-          }],
-          total: 1
-        })
+        body: JSON.stringify({ success: true, issues, total: issues.length }),
       })
     }
 
@@ -181,6 +269,88 @@ test.describe('Platform Features E2E', () => {
     await page.goto('/issues')
     await expect(page).toHaveURL(/\/issues$/)
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 })
+  })
+
+  test('Bug form Case dropdown searches, groups and links a case', async ({ page }) => {
+    await page.goto('/issues')
+    const form = page.locator('form').first()
+    await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
+      timeout: 10000,
+    })
+
+    const trigger = form.locator('button[aria-haspopup="listbox"]').first()
+    await expect(trigger).toContainText('Tidak dilink')
+
+    await trigger.click()
+    const search = page.locator('input[aria-label="Cari case"]')
+    await expect(search).toBeVisible()
+    await expect(page.getByText('Login (2)')).toBeVisible()
+    await expect(page.getByText('Checkout (1)')).toBeVisible()
+    await expect(page.getByText('No folder (1)')).toBeVisible()
+    await expect(page.locator('[role="listbox"] [role="option"]')).toHaveCount(5)
+
+    await search.fill('checkout')
+    await expect(page.locator('[role="listbox"] li ul [role="option"]')).toHaveCount(1)
+    await search.press('Enter')
+    await expect(search).toHaveCount(0)
+    await expect(trigger).toContainText('DEMO-00003')
+    await expect(trigger).toContainText('Checkout Flow')
+
+    await trigger.click()
+    await page.locator('[role="listbox"] [role="option"] button').first().click()
+    await expect(trigger).toContainText('Tidak dilink')
+
+    await trigger.click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('input[aria-label="Cari case"]')).toHaveCount(0)
+  })
+
+  test('Manual bug links selected case and stores screenshot attachment', async ({ page }) => {
+    await page.goto('/issues')
+    const form = page.locator('form').first()
+    await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
+      timeout: 10000,
+    })
+
+    await form.locator('input[placeholder^="Contoh:"]').fill('E2E bug dengan case')
+    await form.locator('textarea').first().fill('Dibuat oleh E2E Playwright')
+    await form.locator('select').first().selectOption('HIGH')
+    await form.locator('input[placeholder="Opsional"]').fill('3')
+
+    const trigger = form.locator('button[aria-haspopup="listbox"]').first()
+    await trigger.click()
+    await page.locator('input[aria-label="Cari case"]').fill('Demo Scenario')
+    await page.locator('[role="listbox"] li ul [role="option"] button').first().click()
+    await expect(trigger).toContainText('DEMO-00001')
+    await expect(trigger).toContainText('Demo Scenario')
+
+    await form.locator('input[type="file"]').setInputFiles({
+      name: 'case-picker-shot.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG,
+    })
+
+    await form.getByRole('button', { name: /Simpan bug/i }).click()
+    await expect(page.getByText('Bug manual tersimpan')).toBeVisible()
+    await expect(page.getByText('E2E bug dengan case')).toBeVisible()
+    await expect(page.getByText('Demo Scenario · Step 3')).toBeVisible()
+    await expect(page.locator('img[src*="/api/issue-attachments/"]').first()).toBeVisible()
+    await expect(form.locator('input[placeholder^="Contoh:"]')).toHaveValue('')
+    await expect(trigger).toContainText('Tidak dilink')
+  })
+
+  test('Manual bug without linked case is saved as Tanpa skenario', async ({ page }) => {
+    await page.goto('/issues')
+    const form = page.locator('form').first()
+    await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
+      timeout: 10000,
+    })
+
+    await form.locator('input[placeholder^="Contoh:"]').fill('E2E bug tanpa case')
+    await form.getByRole('button', { name: /Simpan bug/i }).click()
+    await expect(page.getByText('Bug manual tersimpan')).toBeVisible()
+    await expect(page.getByText('E2E bug tanpa case')).toBeVisible()
+    await expect(page.getByText('Tanpa skenario').first()).toBeVisible()
   })
 
   test('Environments page loads with environment card', async ({ page }) => {
