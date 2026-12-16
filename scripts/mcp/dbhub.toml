@@ -1,0 +1,40 @@
+# ============================================================================
+# DBHub (database MCP server) configuration — read-only local PostgreSQL
+# ============================================================================
+# Used by MCP clients (VS Code / Cline) through:
+#   npx -y @bytebase/dbhub@latest --transport stdio --config scripts/mcp/dbhub.toml
+#
+# The DSN is NOT stored here. It is injected by the MCP client as the DSN
+# environment variable (VS Code: "env": { "DSN": "${input:dbhub-dsn}" }) and
+# interpolated with ${DSN}. Never commit real credentials to this file.
+#
+# Docs: https://dbhub.ai/config/toml  |  Read-only mode: https://dbhub.ai/config/read-only-mode
+# ============================================================================
+
+[[sources]]
+id = "testingndrih-dev"
+dsn = "${DSN}"
+# Fail fast instead of hanging the agent when Docker Postgres is down.
+connection_timeout = 10
+query_timeout = 15
+
+# execute_sql is restricted to read-only statements: DBHub parses the SQL and
+# runs it inside a `BEGIN READ ONLY` transaction, and cap rows to keep the
+# agent's context small.
+[[tools]]
+name = "execute_sql"
+source = "testingndrih-dev"
+readonly = true
+max_rows = 200
+
+[[tools]]
+name = "search_objects"
+source = "testingndrih-dev"
+
+[[tools]]
+name = "explain_sql"
+source = "testingndrih-dev"
+
+[[tools]]
+name = "health_check"
+source = "testingndrih-dev"

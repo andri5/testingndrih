@@ -20,6 +20,7 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Dev → approve → deploy `.my.id` + UI map + **product version policy** |
 | [RUN_INTERNAL.md](./RUN_INTERNAL.md) | Public cloud vs internal staging Run (local / agent) |
 | [MANUAL_QA.md](./MANUAL_QA.md) | Feature folders, Expected result images, Manual Run, Test Runs (share / PDF / Excel, progress labels) |
+| [MCP_SETUP.md](./MCP_SETUP.md) | MCP servers for AI tooling (Playwright, DBHub read-only, Context7) in VS Code / Cline |
 | [../README.md](../README.md) | Main readme (quick start, features) |
 
 ---

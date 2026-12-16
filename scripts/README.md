@@ -8,6 +8,7 @@ Operational scripts for **Test Sambil Ngopi**. Core application code lives in `b
 scripts/
 ├── deploy/          # Production deploy & maintenance
 ├── local-agent/     # Hybrid VPN agent for private-target runs
+├── mcp/             # MCP server configs (AI tooling)
 ├── notify/          # Telegram notifications
 └── ops/             # Health check, secrets, runner setup
 ```
@@ -41,6 +42,14 @@ scripts/
 | Script | Purpose |
 |--------|---------|
 | `run.mjs` | Hybrid local agent for private/VPN targets (claims `AgentJob` from API). See [`local-agent/README.md`](./local-agent/README.md). |
+
+## MCP (`mcp/`)
+
+AI tooling only — not part of the app runtime. Setup guide: [`../docs/MCP_SETUP.md`](../docs/MCP_SETUP.md).
+
+| File | Purpose |
+|------|---------|
+| `dbhub.toml` | Read-only DBHub (database MCP) definition for the local Docker Postgres. DSN is injected by the MCP client via the `DSN` env var (`${DSN}`), never stored in the file |
 
 ## Backend scripts
 
