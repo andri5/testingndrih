@@ -41,6 +41,86 @@ jobs:
       - run: npm test
       - run: npm run lint
 
+  security:
+    name: Security Tests (informational)
+    runs-on: ubuntu-latest
+    # Known legacy failures (36/149): outdated status/response-shape expectations and
+    # missing type validation in some endpoints. Runs for visibility; flip to blocking
+    # once the suite is modernized.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: testingndrih_user
+          POSTGRES_PASSWORD: testingndrih_ci_password
+          POSTGRES_DB: testingndrih
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U testingndrih_user -d testingndrih"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      PORT: '5001'
+      DATABASE_URL: postgresql://testingndrih_user:testingndrih_ci_password@localhost:5432/testingndrih?schema=public
+      JWT_SECRET: ci-security-test-secret-0123456789abcdef0123456789abcdef
+      JWT_EXPIRES_IN: 7d
+      ADMIN_EMAIL: admin@testingndrih.local
+      SEED_EMAIL: admin@testingndrih.local
+      SEED_PASSWORD: AdminPass123!
+      SECURITY_TEST_EMAIL: admin@testingndrih.local
+      SECURITY_TEST_PASSWORD: AdminPass123!
+      FRONTEND_URL: http://localhost:3001
+      CORS_ORIGIN: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - run: npm run prisma:generate --workspace=backend
+        working-directory: .
+      - run: npm run migrate:deploy --workspace=backend
+        working-directory: .
+      - run: npm run db:seed --workspace=backend
+        working-directory: .
+      - name: Start backend and run security tests
+        run: |
+          node src/server.js > /tmp/backend.log 2>&1 &
+          SERVER_PID=$!
+          ready=false
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5001/health >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "true" ]; then
+            echo "Backend failed to start:"
+            cat /tmp/backend.log
+            kill "$SERVER_PID" 2>/dev/null || true
+            exit 1
+          fi
+          set +e
+          npm run test:security
+          STATUS=$?
+          set -e
+          kill "$SERVER_PID" 2>/dev/null || true
+          if [ "$STATUS" -ne 0 ]; then
+            echo "--- backend log (tail) ---"
+            tail -n 120 /tmp/backend.log
+          fi
+          exit "$STATUS"
+
   frontend-lint:
     name: Frontend Lint
     runs-on: ubuntu-latest
