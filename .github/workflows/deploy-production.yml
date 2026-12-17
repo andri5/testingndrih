@@ -184,3 +184,57 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
         run: bash scripts/notify/telegram-deploy-notify.sh failure
+
+  smoke:
+    name: Production Smoke
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      - name: Run production smoke tests
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ env.PROD_SITE_URL }}
+          CI: true
+        working-directory: frontend
+        run: npx playwright test e2e/production-smoke-e2e.spec.js --project=chromium
+
+      - name: Upload smoke report (failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-smoke-report
+          path: frontend/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Notify Telegram (smoke failure)
+        if: >-
+          failure() &&
+          github.event.inputs.notify_telegram == 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROD_SITE_URL: ${{ env.PROD_SITE_URL }}
+          DEPLOY_TAG: ${{ needs.deploy.outputs.deploy_tag || needs.deploy.outputs.tag }}
+          RELEASE_NOTES_TAG: ${{ needs.deploy.outputs.release_notes_tag }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+        run: bash scripts/notify/telegram-deploy-notify.sh smoke_failure

@@ -1,6 +1,6 @@
 # Testing Strategy & Guide
 
-**Last Updated:** June 8, 2026  
+**Last Updated:** December 17, 2026  
 **Test Stack:** Jest (backend), Vitest (frontend unit), Playwright (E2E)  
 **Coverage Target:** 80% statements, 80% functions, 80% lines, 75% branches
 
@@ -33,7 +33,27 @@ cd frontend && npx playwright test e2e/platform-features-e2e.spec.js --project=c
 cd backend && npm run dev    # Terminal 1
 cd frontend && npm run dev   # Terminal 2
 cd frontend && npm run e2e   # Terminal 3
+
+# Production smoke (read-only; otomatis juga jalan sebagai job "Production Smoke"
+# setelah Deploy Production sukses)
+cd frontend && PLAYWRIGHT_BASE_URL=https://testsambilngopi.my.id \
+  npx playwright test e2e/production-smoke-e2e.spec.js --project=chromium
 ```
+
+---
+
+## CI gates (`.github/workflows/ci.yml`)
+
+| Job | Adds | Blocks merge/deploy? |
+|-----|------|----------------------|
+| Backend Tests | Jest unit suite (49 suites / 466 tests) + backend ESLint | Ya |
+| Frontend Lint | ESLint `src` | Ya |
+| Frontend Unit Tests | Vitest (`npm test --workspace=frontend`, 17 tests + coverage) | Ya |
+| Platform E2E | Playwright chromium (`e2e/platform-features-e2e.spec.js`, mocked API) | Ya |
+| Docker Build | Full Docker image build (same Dockerfile as deploy) | Ya |
+| Dependency Audit | `npm run audit:prod` = `npm audit --omit=dev --audit-level=critical` (blocking), high = informational | Critical: ya |
+
+Catatan: known high production dependency `react-router` (via `react-router-dom` v6; fix = major upgrade ke v7) masih informatif sampai upgrade dilakukan.
 
 ---
 

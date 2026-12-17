@@ -150,9 +150,11 @@ Workflow: `.github/workflows/deploy-production.yml`
 2. **Deploy** — self-hosted `[self-hosted, production]`  
 3. Script: `scripts/deploy/deploy-production.sh`  
    - sync `FRONTEND_URL` / `CORS_ORIGIN` → `https://testsambilngopi.my.id`  
+   - ensure `UPLOADS_DIR` + migrasi uploads dari container lama  
    - build app, recreate app only  
    - attach DB network alias `postgres` (hindari conflict container)  
    - health lokal + publik  
+4. **Production Smoke** — job `Production Smoke` (ubuntu-latest) otomatis menjalankan `frontend/e2e/production-smoke-e2e.spec.js` ke production setelah deploy sukses (cek `/health`, halaman login, redirect `/dashboard` → `/login`). Jika gagal: report diunggah sebagai artifact `production-smoke-report` dan notifikasi Telegram `smoke_failure` dikirim.  
 
 ### Secrets (environment `production`)
 
@@ -191,6 +193,10 @@ FRONTEND_URL=https://testsambilngopi.my.id
 CORS_ORIGIN=https://testsambilngopi.my.id
 DATABASE_URL=postgresql://...@postgres:5432/testingndrih
 RUN_SEED=false
+# Optional — separate HMAC secret for signed attachment URLs (fallback: JWT_SECRET)
+# ATTACHMENT_SIGNING_SECRET=
+# Signed attachment URL lifetime in seconds (default 86400 = 24h)
+# ATTACHMENT_URL_TTL_SECONDS=86400
 ```
 
 Reverse proxy saat ini: **Caddy** → `testsambilngopi.my.id` → `172.17.0.1:3000`.
@@ -210,6 +216,50 @@ Setelah deploy UI: hard refresh (`Ctrl+Shift+R`).
 
 ---
 
+## Backup & restore
+
+**Yang di-backup:** database PostgreSQL (`pg_dump -Fc`) + folder uploads (screenshot bug, attachment case/step) → `backups/<timestamp>/` berisi `db.dump`, `uploads/`, `manifest.json`.
+
+### Otomatis (production)
+
+Workflow **Backup Production** (`.github/workflows/backup-production.yml`) berjalan harian **01:00 WIB** di self-hosted runner VPS:
+
+- backup lokal ke `${PROD_APP_PATH}/backups` (retensi 14 hari, `BACKUP_KEEP_DAYS=14`);
+- folder backup diunggah sebagai artifact GitHub `prod-backup-<timestamp>` (retensi 14 hari) → cadangan **offsite**;
+- run manual: Actions → **Backup Production** → Run workflow.
+
+### Manual (lokal / VPS)
+
+```bash
+npm run backup
+# atau dengan lokasi & retensi khusus:
+BACKUP_DIR=/opt/testingndrih/backups BACKUP_KEEP_DAYS=14 node scripts/ops/backup.js
+```
+
+`docker-compose.yml` mem-mount `${UPLOADS_DIR:-./backend/uploads}` ke `/app/backend/uploads`, dan `deploy-production.sh` otomatis men-set `UPLOADS_DIR=${APP_PATH}/uploads` di `.env` VPS lalu memigrasikan file dari container lama. Jadi uploads tidak lagi hilang saat container di-recreate.
+
+### Restore (menimpa data — hati-hati)
+
+1. (Disarankan) aktifkan maintenance agar tidak ada write: `sudo bash scripts/deploy/maintenance-mode.sh on`.
+2. Restore dari folder backup:
+   ```bash
+   node scripts/ops/restore.js --dir backups/<timestamp> --yes
+   # DB saja: --skip-uploads   |   uploads saja: --skip-db
+   ```
+3. Verifikasi: `curl -fsS https://testsambilngopi.my.id/health`, login, spot-check case/bug dan buka lampiran gambar.
+4. Matikan maintenance: `sudo bash scripts/deploy/maintenance-mode.sh off`.
+
+### Uji restore (aman, ke database terpisah)
+
+```bash
+docker exec testingndrih-db psql -U testingndrih_user -d testingndrih -c "create database testingndrih_restore_test"
+node scripts/ops/restore.js --dir backups/<timestamp> --db testingndrih_restore_test --skip-uploads --yes
+docker exec testingndrih-db psql -U testingndrih_user -d testingndrih_restore_test -c "select count(*) from users;"
+docker exec testingndrih-db psql -U testingndrih_user -d testingndrih -c "drop database testingndrih_restore_test"
+```
+
+---
+
 ## Troubleshooting singkat
 
 | Gejala | Perbaikan |
@@ -219,3 +269,5 @@ Setelah deploy UI: hard refresh (`Ctrl+Shift+R`).
 | App 502 / P1001 postgres | `docker network connect --alias postgres <app_net> testingndrih-db` lalu restart app |
 | UI masih lama | Rebuild `--no-cache` / `force_no_cache=true`; pastikan `PROD_APP_PATH` = checkout git terbaru |
 | Health publik gagal | Cek Caddy + `curl -sk https://testsambilngopi.my.id/health` |
+| Uploads hilang setelah deploy | Pastikan `UPLOADS_DIR` ada di `.env` VPS & container mount `/app/backend/uploads` (deploy script menambahkannya otomatis; cek `docker inspect testingndrih-app`) |
+| Gambar attachment 403 / “Attachment link expired” | URL attachment ditandatangani (HMAC) dan berlaku 24 jam — reload halaman untuk dapat URL baru. Ubah masa berlaku via `ATTACHMENT_URL_TTL_SECONDS`; pastikan `JWT_SECRET`/`ATTACHMENT_SIGNING_SECRET` sama di semua replika |

@@ -5,6 +5,7 @@
 # Usage:
 #   MODE=success DEPLOY_TAG=main@<sha> ./scripts/notify/telegram-deploy-notify.sh success
 #   MODE=failure DEPLOY_TAG=main@<sha> ./scripts/notify/telegram-deploy-notify.sh failure
+#   MODE=smoke_failure DEPLOY_TAG=main@<sha> ./scripts/notify/telegram-deploy-notify.sh smoke_failure
 #   DRY_RUN=1 ... -> print the card instead of sending it
 #
 # Env: DEPLOY_TAG, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, GITHUB_TOKEN, GITHUB_REPOSITORY,
@@ -231,7 +232,16 @@ elif [ "${MODE}" = "failure" ]; then
 EOF
 
   send_message "${MESSAGE}"
+elif [ "${MODE}" = "smoke_failure" ]; then
+  read -r -d '' MESSAGE <<EOF || true
+⚠️ <b>Production smoke test gagal</b>
+🌐 <a href="${SITE_URL}">testsambilngopi.my.id</a> · 🏷 <code>${REF_LABEL}</code> · 👤 ${ACTOR}
+Deploy selesai, tapi smoke test (health / login page) gagal — cek production sekarang.
+🔗 <a href="${RUN_URL}">Buka log smoke test</a>
+EOF
+
+  send_message "${MESSAGE}"
 else
-  echo "Unknown MODE: ${MODE} (use success or failure)"
+  echo "Unknown MODE: ${MODE} (use success, failure, or smoke_failure)"
   exit 1
 fi

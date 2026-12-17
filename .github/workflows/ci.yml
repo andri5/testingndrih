@@ -57,6 +57,22 @@ jobs:
         working-directory: .
       - run: npm run lint
 
+  frontend-unit:
+    name: Frontend Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - run: npm test
+
   frontend-e2e:
     name: Platform E2E
     # Pinned: ubuntu-latest moved to 26.04, which Playwright's chromium installer does not support yet.
@@ -93,6 +109,25 @@ jobs:
       - uses: actions/checkout@v7
       # Same image the VPS deploy builds — catches lockfile / Prisma / Dockerfile breakage before deploy.
       - run: docker build --pull -t testingndrih-app:ci .
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      # Blocking gate: critical vulnerabilities in production dependencies only.
+      # Known high (react-router via react-router-dom v6 → v7 major upgrade) is
+      # reported in the informational step below until that upgrade lands.
+      - name: Audit production dependencies (critical = blocking)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Audit production dependencies (high = informational)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
   # Production smoke (production-smoke-e2e.spec.js) is run manually — not gated on CI
   # so prod issues or deploy lag do not block releases.
