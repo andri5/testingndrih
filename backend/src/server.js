@@ -40,6 +40,7 @@ import testRunRoutes from './routes/testRunRoutes.js'
 import { errorHandler } from './middleware/auth.js'
 import { swaggerSpec } from './lib/swagger.js'
 import { validateProductionSecurity } from './lib/productionSecurity.js'
+import { requireSignedAttachment } from './utils/attachmentSignature.js'
 
 validateProductionSecurity()
 
@@ -181,10 +182,12 @@ app.use('/api/visual', express.static(path.resolve(__dirname, '../uploads/visual
 app.use('/api/videos', express.static(path.resolve(__dirname, '../uploads/videos')))
 app.use(
   '/api/issue-attachments',
+  requireSignedAttachment,
   express.static(path.resolve(__dirname, '../uploads/issue-attachments'))
 )
 app.use(
   '/api/scenario-attachments',
+  requireSignedAttachment,
   express.static(path.resolve(__dirname, '../uploads/scenario-attachments'))
 )
 
