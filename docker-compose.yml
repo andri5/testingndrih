@@ -100,6 +100,10 @@ services:
       
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
+    volumes:
+      # Persist user uploads (bug screenshots, case/step attachments) on the host so
+      # they survive container recreation on every deploy.
+      - ${UPLOADS_DIR:-./backend/uploads}:/app/backend/uploads
     shm_size: "1gb"
     depends_on:
       postgres:

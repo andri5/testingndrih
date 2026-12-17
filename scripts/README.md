@@ -31,6 +31,8 @@ scripts/
 
 | Script | npm / usage |
 |--------|-------------|
+| `backup.js` | `npm run backup` — dump database (`pg_dump -Fc`) + copy uploads → `backups/<timestamp>/` (retensi `BACKUP_KEEP_DAYS`, default 14 hari) |
+| `restore.js` | `npm run restore -- --dir backups/<timestamp> --yes` — restore database + uploads (wajib `--yes`; opsi `--db`, `--uploads`, `--skip-db`, `--skip-uploads`) |
 | `health-check.js` | `npm run health-check` — backend, frontend, DB |
 | `generate-production-secrets.js` | `npm run generate-secrets` — JWT, DB password, etc. |
 | `git-push-safe.js` | `npm run push` — safe push with pre-checks |

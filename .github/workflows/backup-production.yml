@@ -1,0 +1,49 @@
+name: Backup Production
+
+# Daily backup of the production database + uploads (screenshots, attachments).
+# Runs on the VPS self-hosted runner, keeps 14 days locally, and uploads the
+# backup folder as a GitHub artifact for offsite retention.
+# Manual run: Actions → Backup Production → Run workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 18 * * *' # 01:00 WIB (UTC+7)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-production
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup database and uploads
+    runs-on: [self-hosted, production]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: Run backup
+        id: backup
+        env:
+          BACKUP_DIR: ${{ secrets.PROD_APP_PATH }}/backups
+          UPLOADS_DIR: ${{ secrets.PROD_APP_PATH }}/uploads
+          BACKUP_KEEP_DAYS: '14'
+          DB_CONTAINER_NAME: testingndrih-db
+          DB_USER: testingndrih_user
+          DB_NAME: testingndrih
+        run: node scripts/ops/backup.js --github-output
+
+      - name: Upload backup artifact (offsite)
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-backup-${{ steps.backup.outputs.name }}
+          path: ${{ steps.backup.outputs.dir }}
+          retention-days: 14
+          if-no-files-found: error

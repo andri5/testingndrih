@@ -84,6 +84,9 @@ backend/prisma/dev.db
 Thumbs.db
 .DS_Store
 
+# Backups (local / VPS backup output)
+backups/
+
 # Temporary
 tmp/
 temp/

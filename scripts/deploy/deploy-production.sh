@@ -42,6 +42,36 @@ ensure_env_domain() {
   grep -E '^(FRONTEND_URL|CORS_ORIGIN)=' "${ENV_FILE}" || true
 }
 
+ensure_uploads_dir() {
+  # Persist uploads on the host (mounted to /app/backend/uploads) so user files
+  # survive container recreation on every deploy.
+  local dir="${UPLOADS_DIR:-${APP_PATH}/uploads}"
+  mkdir -p "${dir}"
+  if grep -qE '^UPLOADS_DIR=' "${ENV_FILE}"; then
+    sed -i "s|^UPLOADS_DIR=.*|UPLOADS_DIR=${dir}|" "${ENV_FILE}"
+  else
+    echo "UPLOADS_DIR=${dir}" >> "${ENV_FILE}"
+  fi
+  export UPLOADS_DIR="${dir}"
+  # One-time migration: copy files from the still-existing container into the host dir.
+  if docker ps -a --format '{{.Names}}' | grep -qx "${APP_CONTAINER_NAME}"; then
+    if [ -z "$(ls -A "${dir}" 2>/dev/null)" ]; then
+      local existing
+      existing="$(docker exec "${APP_CONTAINER_NAME}" sh -c 'ls -A /app/backend/uploads 2>/dev/null' || true)"
+      if [ -n "${existing}" ]; then
+        echo "Migrating uploads from ${APP_CONTAINER_NAME} to ${dir}..."
+        if ! docker cp "${APP_CONTAINER_NAME}:/app/backend/uploads/." "${dir}/"; then
+          echo "ERROR: failed to migrate uploads from container — aborting deploy to avoid data loss"
+          return 1
+        fi
+      else
+        echo "No existing uploads in container (fresh start)"
+      fi
+    fi
+  fi
+  echo "Uploads dir: ${dir}"
+}
+
 ensure_postgres() {
   # Prefer an already-running DB container (avoids name conflicts across compose projects)
   if docker ps -a --format '{{.Names}}' | grep -qx "${DB_CONTAINER_NAME}"; then
@@ -119,6 +149,7 @@ if grep -qE '^RUN_SEED=(true|1|yes|TRUE|YES)' "${ENV_FILE}"; then
 fi
 
 ensure_env_domain
+ensure_uploads_dir
 
 if [ -d "${SOURCE_PATH}/.git" ]; then
   echo "Deployed revision: $(git -C "${SOURCE_PATH}" rev-parse HEAD) ($(git -C "${SOURCE_PATH}" log -1 --format=%s))"
