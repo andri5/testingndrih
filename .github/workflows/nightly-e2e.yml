@@ -1,0 +1,99 @@
+name: Nightly Real-Backend E2E
+
+# Full-stack E2E (no API mocks): Postgres service + real backend + Vite dev proxy.
+# Runs nightly, or manually: Actions → Nightly Real-Backend E2E → Run workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 19 * * *' # 02:00 WIB (UTC+7)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-real-e2e
+  cancel-in-progress: true
+
+jobs:
+  real-e2e:
+    name: Real-Backend E2E
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: testingndrih_user
+          POSTGRES_PASSWORD: testingndrih_ci_password
+          POSTGRES_DB: testingndrih
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U testingndrih_user -d testingndrih"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      PORT: '5001'
+      DATABASE_URL: postgresql://testingndrih_user:testingndrih_ci_password@localhost:5432/testingndrih?schema=public
+      JWT_SECRET: nightly-e2e-secret-0123456789abcdef0123456789abcdef
+      JWT_EXPIRES_IN: 7d
+      ADMIN_EMAIL: admin@testingndrih.local
+      SEED_EMAIL: admin@testingndrih.local
+      SEED_PASSWORD: AdminPass123!
+      FRONTEND_URL: http://localhost:3001
+      CORS_ORIGIN: http://localhost:3001
+      E2E_EMAIL: admin@testingndrih.local
+      E2E_PASSWORD: AdminPass123!
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Prepare database
+        run: |
+          npm run prisma:generate --workspace=backend
+          npm run migrate:deploy --workspace=backend
+          npm run db:seed --workspace=backend
+      - name: Start backend
+        run: |
+          (cd backend && node src/server.js > /tmp/backend.log 2>&1 &)
+          ready=false
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5001/health >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "true" ]; then
+            echo "Backend failed to start:"
+            cat /tmp/backend.log
+            exit 1
+          fi
+          curl -fsS http://localhost:5001/health
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Run nightly real-backend E2E
+        env:
+          E2E_REAL_BACKEND: '1'
+        working-directory: frontend
+        run: npx playwright test e2e/real-backend-e2e.spec.js --project=chromium
+      - name: Upload report (failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-real-e2e-report
+          path: frontend/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload backend log (failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-backend-log
+          path: /tmp/backend.log
+          retention-days: 7
+          if-no-files-found: ignore

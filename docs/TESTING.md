@@ -47,13 +47,20 @@ cd frontend && PLAYWRIGHT_BASE_URL=https://testsambilngopi.my.id \
 | Job | Adds | Blocks merge/deploy? |
 |-----|------|----------------------|
 | Backend Tests | Jest unit suite (49 suites / 466 tests) + backend ESLint | Ya |
+| Security Tests | PostgreSQL service + backend + `npm run test:security` (149 API security tests) | **Tidak (informational)** — 36 legacy failures |
 | Frontend Lint | ESLint `src` | Ya |
 | Frontend Unit Tests | Vitest (`npm test --workspace=frontend`, 17 tests + coverage) | Ya |
 | Platform E2E | Playwright chromium (`e2e/platform-features-e2e.spec.js`, mocked API) | Ya |
 | Docker Build | Full Docker image build (same Dockerfile as deploy) | Ya |
 | Dependency Audit | `npm run audit:prod` = `npm audit --omit=dev --audit-level=critical` (blocking), high = informational | Critical: ya |
 
-Catatan: known high production dependency `react-router` (via `react-router-dom` v6; fix = major upgrade ke v7) masih informatif sampai upgrade dilakukan.
+Catatan:
+- `test:security` saat ini **informational**: 36/149 test legacy gagal (ekspektasi status code/bentuk response lama + validasi tipe input yang belum ada). Job ini menyiapkan Postgres + migrate + seed + backend otomatis; setelah suite dimodernisasi, ubah `continue-on-error` jadi blocking.
+- Known high production dependency `react-router` (via `react-router-dom` v6; fix = major upgrade ke v7) masih informatif sampai upgrade dilakukan.
+
+**Nightly Real-Backend E2E** — `.github/workflows/nightly-e2e.yml` (harian 02:00 WIB + manual):
+- Postgres service + migrate + seed (`admin@testingndrih.local`) + backend `:5001` + Vite dev proxy.
+- Menjalankan `e2e/real-backend-e2e.spec.js` (`E2E_REAL_BACKEND=1`): login, buat bug dengan case picker + screenshot, lalu verifikasi URL attachment bertanda tangan (signed 200, unsigned/tampered 403).
 
 ---
 

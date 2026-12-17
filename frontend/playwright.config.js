@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 const baseURL = (process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3001').replace(/\/$/, '')
 const useExternalBase = !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(baseURL)
+// Real-backend E2E needs the Vite dev server so /api requests are proxied to the backend.
+const useDevServer = !process.env.CI || process.env.E2E_REAL_BACKEND === '1'
 
 export default defineConfig({
   testDir: './e2e',
@@ -44,7 +46,7 @@ export default defineConfig({
   webServer: useExternalBase
     ? undefined
     : {
-        command: process.env.CI ? 'npx vite preview --port 3001' : 'npm run dev',
+        command: useDevServer ? 'npm run dev' : 'npx vite preview --port 3001',
         cwd: '.',
         url: 'http://localhost:3001',
         reuseExistingServer: true,
