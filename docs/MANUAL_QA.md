@@ -45,22 +45,27 @@ Filter **Project** di sidebar membatasi tree + daftar case ke project itu. **All
 
 ### Bulk import Excel
 
-**Scenarios → Create → Import Excel** (Ctrl+Click unduh template).
+**Cases → Create → Import Excel** (Ctrl+Click unduh template).
 
 Template columns (current):
 
 | Column | Notes |
 |--------|--------|
-| Feature Folder | 1 folder = 1 fitur; dibuat otomatis jika belum ada |
+| Folder Path | Hierarki **Project / Modul / Fitur** (dipisah `/` atau `>`); tiap level dibuat otomatis jika belum ada (maks 5 level). Kosong → folder aktif di UI (atau No folder) |
 | Case Name | 1 case = 1 flow (isi di baris pertama case) |
-| Description / Base URL / Precondition | Case meta |
+| Description / Base URL / Precondition | Case meta. **Base URL opsional** (sama seperti form New case) |
 | Case Expected Result | Expected hasil case |
-| Severity (Priority) | LOW / MEDIUM / HIGH / CRITICAL |
-| Case Type | Functional / Regression / Smoke / Sanity / Other |
-| Step # / Step Type / Step Description | Steps |
+| Priority | LOW / MEDIUM / HIGH / CRITICAL |
+| Case Type | Functional / Regression / Smoke / Other |
+| Polarity | POSITIVE (Positif / happy path) / NEGATIVE (Negatif / error path) |
+| Tags | Pisahkan dengan koma, maks 20 (otomatis lowercase) |
+| Step # / Step Type / Step Description | Steps (Step # tidak boleh dobel dalam 1 case) |
 | Step Expected Result / Selector / Value | Opsional per step |
+| Metadata (JSON) | Opsional per step, harus JSON valid |
 
-Baris berikutnya kosongkan kolom case meta; isi hanya step. Format lama (`Scenario Name` + `Type`) masih diterima.
+Baris berikutnya kosongkan kolom case meta; isi hanya step. Format lama (`Feature Folder` flat, `Severity`, `Case Type` = `Sanity` → `Other`, `Scenario Name` + `Type`) masih diterima. Header tidak peka huruf besar/kecil.
+
+Saat import: `scenarioCode` mengikuti prefix project (root folder), teks rich-text (`<b>/<i>/<u>`) disanitasi sama seperti form case, dan folder path `Project / Modul / Fitur` dibuat bertingkat di sidebar.
 
 ---
 

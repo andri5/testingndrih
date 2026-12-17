@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs'
 import { prisma } from '../lib/prisma.js'
 import { allocateScenarioCode } from '../utils/scenarioCode.js'
+import { sanitizeRichText } from '../utils/richText.js'
 
 const VALID_TYPES = [
   'NAVIGATE', 'CLICK', 'FILL', 'SCREENSHOT', 'WAIT', 'ASSERTION',
@@ -8,12 +9,15 @@ const VALID_TYPES = [
 ]
 
 const VALID_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
-const VALID_CASE_TYPES = ['Functional', 'Regression', 'Smoke', 'Sanity', 'Other']
+// Aligned with the app's case Type select (ScenarioDetailPage)
+const VALID_CASE_TYPES = ['Functional', 'Regression', 'Smoke', 'Other']
 const VALID_POLARITIES = ['POSITIVE', 'NEGATIVE']
+// Matches scenarioFolderService.MAX_FOLDER_DEPTH (Project → Modul → Fitur)
+const MAX_FOLDER_DEPTH = 5
 
-/** Accept current + legacy header names */
+/** Accept current + legacy header names (case-insensitive, trimmed) */
 const HEADER_ALIASES = {
-  featureFolder: ['Feature Folder', 'Folder', 'Fitur'],
+  featureFolder: ['Folder Path', 'Feature Folder', 'Folder', 'Fitur', 'Path'],
   caseName: ['Case Name', 'Scenario Name', 'Name'],
   description: ['Description', 'Deskripsi'],
   baseUrl: ['Base URL', 'URL'],
@@ -21,21 +25,44 @@ const HEADER_ALIASES = {
   caseExpectedResult: ['Case Expected Result', 'Expected Result', 'Expected Result (Case)'],
   priority: ['Priority', 'Severity', 'Prioritas'],
   caseType: ['Case Type', 'Type (Case)'],
-  polarity: ['Polarity', 'Scenario Type', 'Jenis Skenario', 'Tipe Skenario'],
+  polarity: ['Polarity', 'Jenis Skenario', 'Tipe Skenario', 'Scenario Type'],
+  tags: ['Tags', 'Tag', 'Label'],
   stepNum: ['Step #', 'Step Number', 'Step'],
   stepType: ['Step Type', 'Type'],
   stepDescription: ['Step Description', 'Description (Step)'],
   stepExpectedResult: ['Step Expected Result', 'Expected Result (Step)'],
   selector: ['Selector'],
   value: ['Value'],
+  metadata: ['Metadata (JSON)', 'Metadata'],
+}
+
+/** ExcelJS cell value → plain trimmed text (handles rich text / formula cells) */
+function cellToText(val) {
+  if (val === null || val === undefined || val === '') return ''
+  if (typeof val === 'object') {
+    if (Array.isArray(val.richText)) {
+      return val.richText.map((t) => t.text || '').join('').trim()
+    }
+    if (val.text) return String(val.text).trim()
+    if (val.result != null) return String(val.result).trim()
+    return ''
+  }
+  return String(val).trim()
+}
+
+function lookupHeader(headerMap, name) {
+  if (!name) return null
+  if (headerMap[name] != null) return headerMap[name]
+  return headerMap[name.toLowerCase()] ?? null
 }
 
 function resolveHeaders(headerMap) {
   const resolved = {}
   for (const [key, aliases] of Object.entries(HEADER_ALIASES)) {
     for (const alias of aliases) {
-      if (headerMap[alias] != null) {
-        resolved[key] = headerMap[alias]
+      const col = lookupHeader(headerMap, alias)
+      if (col != null) {
+        resolved[key] = col
         break
       }
     }
@@ -52,7 +79,10 @@ function normalizeCaseType(value) {
   const raw = String(value || 'Functional').trim()
   if (!raw) return 'Functional'
   const hit = VALID_CASE_TYPES.find((t) => t.toLowerCase() === raw.toLowerCase())
-  return hit || raw
+  if (hit) return hit
+  // Legacy value: "Sanity" is not an option in the app anymore → Other
+  if (raw.toLowerCase() === 'sanity') return 'Other'
+  return raw
 }
 
 function normalizePolarity(value) {
@@ -61,11 +91,44 @@ function normalizePolarity(value) {
   return 'POSITIVE'
 }
 
+/** Comma-separated tags or array → lowercase unique array (max 20), same as scenarioService */
+function normalizeTags(value) {
+  const list = Array.isArray(value) ? value : String(value || '').split(',')
+  const cleaned = list
+    .map((t) => String(t).trim().toLowerCase())
+    .filter(Boolean)
+  return [...new Set(cleaned)].slice(0, 20)
+}
+
+/** Step metadata is stored as JSON string (same as testStepService) */
+function normalizeMetadata(value) {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'object') return JSON.stringify(value)
+  const str = String(value).trim()
+  if (!str) return null
+  try {
+    return JSON.stringify(JSON.parse(str))
+  } catch {
+    return null
+  }
+}
+
 function normalizeUrl(url) {
   const trimmed = String(url || '').trim()
   if (!trimmed) return ''
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
   return `https://${trimmed}`
+}
+
+/**
+ * Folder Path → array of folder names.
+ * Supports "Project / Modul / Fitur", "Project > Modul > Fitur", "Project\Modul\Fitur".
+ */
+function splitFolderPath(folderPath) {
+  return String(folderPath || '')
+    .split(/\s*(?:\/|>|\\|→)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
 }
 
 function colLetter(colIndex1Based) {
@@ -82,12 +145,14 @@ function colLetter(colIndex1Based) {
 /**
  * Parse Excel for bulk case import (Manual QA + steps).
  *
- * New format columns:
- * Feature Folder | Case Name | Description | Base URL | Precondition |
- * Case Expected Result | Priority | Case Type |
- * Step # | Step Type | Step Description | Step Expected Result | Selector | Value
+ * Current format columns:
+ * Folder Path | Case Name | Description | Base URL | Precondition |
+ * Case Expected Result | Priority | Case Type | Polarity | Tags |
+ * Step # | Step Type | Step Description | Step Expected Result | Selector | Value | Metadata (JSON)
  *
- * Legacy columns (Scenario Name / Type / …) still accepted.
+ * - Base URL is optional (same as the app's create-case form).
+ * - Folder Path supports hierarchy "Project / Modul / Fitur".
+ * - Legacy columns (Feature Folder / Scenario Name / Type / Severity) still accepted.
  */
 export async function parseExcelFile(buffer) {
   try {
@@ -102,8 +167,11 @@ export async function parseExcelFile(buffer) {
     const headerRow = worksheet.getRow(1)
     const headerMap = {}
     headerRow.eachCell((cell, colNumber) => {
-      const val = cell.value
-      if (val) headerMap[String(val).trim()] = colNumber
+      const text = cellToText(cell.value)
+      if (text) {
+        headerMap[text] = colNumber
+        headerMap[text.toLowerCase()] = colNumber
+      }
     })
 
     const headers = resolveHeaders(headerMap)
@@ -118,8 +186,10 @@ export async function parseExcelFile(buffer) {
     // Avoid using case-level "Type" as step type when both exist under alias "Type"
     if (headers.caseType && headers.stepType && headers.caseType === headers.stepType) {
       // Prefer explicit "Step Type" if present in raw headers
-      if (headerMap['Step Type']) headers.stepType = headerMap['Step Type']
-      if (headerMap['Case Type']) headers.caseType = headerMap['Case Type']
+      const stepTypeCol = lookupHeader(headerMap, 'Step Type')
+      const caseTypeCol = lookupHeader(headerMap, 'Case Type')
+      if (stepTypeCol) headers.stepType = stepTypeCol
+      if (caseTypeCol) headers.caseType = caseTypeCol
     }
 
     const scenarios = []
@@ -131,12 +201,8 @@ export async function parseExcelFile(buffer) {
       const get = (key) => {
         const col = headers[key]
         if (!col) return null
-        const cell = row.getCell(col)
-        const val = cell.value
-        if (val === null || val === undefined || val === '') return null
-        if (typeof val === 'object' && val.text) return String(val.text).trim()
-        if (typeof val === 'object' && val.result != null) return String(val.result).trim()
-        return String(val).trim()
+        const text = cellToText(row.getCell(col).value)
+        return text || null
       }
 
       const caseName = get('caseName')
@@ -145,25 +211,30 @@ export async function parseExcelFile(buffer) {
       if (!caseName && !stepNum) return
 
       if (caseName) {
+        const folderPath = get('featureFolder')
+        if (folderPath) {
+          const parts = splitFolderPath(folderPath)
+          if (parts.length > MAX_FOLDER_DEPTH) {
+            throw new Error(
+              `Row ${rowNumber}: Folder Path terlalu dalam (${parts.length} level). Maksimal ${MAX_FOLDER_DEPTH} level.`
+            )
+          }
+        }
+
         const url = get('baseUrl')
-        if (!url) {
-          throw new Error(`Row ${rowNumber}: "Base URL" is required when starting a new case`)
-        }
-        const normalizedUrl = normalizeUrl(url)
-        if (!normalizedUrl.startsWith('http://') && !normalizedUrl.startsWith('https://')) {
-          throw new Error(`Row ${rowNumber}: Base URL must start with http:// or https://`)
-        }
 
         currentScenario = {
           name: caseName,
           description: get('description') || '',
-          url: normalizedUrl,
-          featureFolder: get('featureFolder') || null,
+          // URL optional — same as app create-case form
+          url: normalizeUrl(url),
+          featureFolder: folderPath || null,
           precondition: get('precondition') || null,
           expectedResult: get('caseExpectedResult') || null,
           priority: normalizePriority(get('priority')),
           caseType: normalizeCaseType(get('caseType')),
           polarity: normalizePolarity(get('polarity')),
+          tags: normalizeTags(get('tags')),
           steps: [],
         }
         scenarios.push(currentScenario)
@@ -186,13 +257,32 @@ export async function parseExcelFile(buffer) {
       const stepDesc = get('stepDescription')
       if (!stepDesc) throw new Error(`Row ${rowNumber}: "Step Description" is required`)
 
+      const stepNumber = parseInt(stepNum, 10)
+      if (Number.isNaN(stepNumber)) {
+        throw new Error(`Row ${rowNumber}: "Step #" must be a number`)
+      }
+      if (currentScenario.steps.some((s) => s.stepNumber === stepNumber)) {
+        throw new Error(`Row ${rowNumber}: Duplicate Step # ${stepNumber} in "${currentScenario.name}"`)
+      }
+
+      const metadataRaw = get('metadata')
+      let metadata = null
+      if (metadataRaw) {
+        try {
+          metadata = JSON.stringify(JSON.parse(metadataRaw))
+        } catch {
+          throw new Error(`Row ${rowNumber}: "Metadata" must be valid JSON`)
+        }
+      }
+
       currentScenario.steps.push({
-        stepNumber: parseInt(stepNum, 10),
+        stepNumber,
         type,
         description: stepDesc,
         expectedResult: get('stepExpectedResult') || null,
         selector: get('selector'),
         value: get('value'),
+        metadata,
       })
     })
 
@@ -213,28 +303,41 @@ export async function parseExcelFile(buffer) {
   }
 }
 
+/**
+ * Resolve a Folder Path ("Project / Modul / Fitur") to a folder id.
+ * Each level is found or created under its parent (same tree as the app's sidebar).
+ * A plain name (no separator) behaves like before: a root-level folder.
+ */
 async function resolveFolderId(tx, userId, folderName, fallbackFolderId) {
-  const name = String(folderName || '').trim()
-  if (name) {
-    const existing = await tx.scenarioFolder.findFirst({
-      where: { userId, name, parentId: null },
-    })
-    if (existing) return existing.id
+  const parts = splitFolderPath(folderName)
+  if (!parts.length) return fallbackFolderId || null
 
-    const siblings = await tx.scenarioFolder.count({
-      where: { userId, parentId: null },
+  let parentId = null
+  let folder = null
+
+  for (const part of parts) {
+    const existing = await tx.scenarioFolder.findFirst({
+      where: { userId, name: part, parentId },
     })
-    const created = await tx.scenarioFolder.create({
-      data: {
-        name,
-        userId,
-        parentId: null,
-        sortOrder: siblings,
-      },
-    })
-    return created.id
+    if (existing) {
+      folder = existing
+    } else {
+      const siblings = await tx.scenarioFolder.count({
+        where: { userId, parentId },
+      })
+      folder = await tx.scenarioFolder.create({
+        data: {
+          name: part,
+          userId,
+          parentId,
+          sortOrder: siblings,
+        },
+      })
+    }
+    parentId = folder.id
   }
-  return fallbackFolderId || null
+
+  return folder.id
 }
 
 /**
@@ -248,8 +351,11 @@ export async function createScenariosFromParsedData(userId, parsedData, options 
       const folderCache = new Map()
 
       for (const scenarioData of parsedData.scenarios) {
-        const folderKey = scenarioData.featureFolder
-          ? String(scenarioData.featureFolder).trim().toLowerCase()
+        const folderPathKey = splitFolderPath(scenarioData.featureFolder)
+          .map((p) => p.toLowerCase())
+          .join('/')
+        const folderKey = folderPathKey
+          ? folderPathKey
           : `__fallback__:${fallbackFolderId || 'none'}`
 
         let folderId
@@ -276,19 +382,26 @@ export async function createScenariosFromParsedData(userId, parsedData, options 
         const scenario = await tx.scenario.create({
           data: {
             name: scenarioData.name,
-            description: scenarioData.description || '',
-            url: scenarioData.url,
+            description: sanitizeRichText(scenarioData.description || '') || '',
+            url: normalizeUrl(scenarioData.url),
             userId,
             ownerId: userId,
             steps: 0,
             folderId: folderId || null,
             sortOrder: siblingCount,
             scenarioCode,
-            precondition: scenarioData.precondition || null,
-            expectedResult: scenarioData.expectedResult || null,
+            precondition:
+              scenarioData.precondition != null
+                ? sanitizeRichText(String(scenarioData.precondition))
+                : null,
+            expectedResult:
+              scenarioData.expectedResult != null
+                ? sanitizeRichText(String(scenarioData.expectedResult))
+                : null,
             priority: normalizePriority(scenarioData.priority),
             caseType: normalizeCaseType(scenarioData.caseType),
             polarity: normalizePolarity(scenarioData.polarity),
+            tags: normalizeTags(scenarioData.tags),
           },
         })
 
@@ -299,10 +412,14 @@ export async function createScenariosFromParsedData(userId, parsedData, options 
               scenarioId: scenario.id,
               stepNumber: stepData.stepNumber,
               type: stepData.type,
-              description: stepData.description,
-              expectedResult: stepData.expectedResult || null,
+              description: sanitizeRichText(String(stepData.description)),
+              expectedResult:
+                stepData.expectedResult != null
+                  ? sanitizeRichText(String(stepData.expectedResult))
+                  : null,
               selector: stepData.selector,
               value: stepData.value,
+              metadata: normalizeMetadata(stepData.metadata),
             },
           })
           createdSteps.push(step)
@@ -336,7 +453,9 @@ export async function createScenariosFromParsedData(userId, parsedData, options 
 }
 
 /**
- * Generate template Excel aligned with Manual QA / feature folders.
+ * Generate template Excel aligned with the current app:
+ * nested folders (Project / Modul / Fitur), case meta (Priority, Case Type,
+ * Polarity, Tags), optional Base URL, and steps incl. Metadata (JSON).
  */
 export async function generateTemplateExcel() {
   const workbook = new ExcelJS.Workbook()
@@ -346,21 +465,23 @@ export async function generateTemplateExcel() {
   const ws = workbook.addWorksheet('Template')
 
   const columns = [
-    { header: 'Feature Folder', key: 'featureFolder', width: 18 },
+    { header: 'Folder Path', key: 'featureFolder', width: 24 },
     { header: 'Case Name', key: 'caseName', width: 26 },
     { header: 'Description', key: 'description', width: 28 },
-    { header: 'Base URL', key: 'baseUrl', width: 36 },
+    { header: 'Base URL', key: 'baseUrl', width: 34 },
     { header: 'Precondition', key: 'precondition', width: 28 },
     { header: 'Case Expected Result', key: 'caseExpectedResult', width: 30 },
-    { header: 'Severity', key: 'priority', width: 12 },
+    { header: 'Priority', key: 'priority', width: 12 },
     { header: 'Case Type', key: 'caseType', width: 14 },
     { header: 'Polarity', key: 'polarity', width: 14 },
+    { header: 'Tags', key: 'tags', width: 20 },
     { header: 'Step #', key: 'stepNum', width: 9 },
     { header: 'Step Type', key: 'stepType', width: 14 },
     { header: 'Step Description', key: 'stepDesc', width: 32 },
     { header: 'Step Expected Result', key: 'stepExpectedResult', width: 28 },
     { header: 'Selector', key: 'selector', width: 26 },
     { header: 'Value', key: 'value', width: 28 },
+    { header: 'Metadata (JSON)', key: 'metadata', width: 28 },
   ]
   ws.columns = columns
 
@@ -378,7 +499,7 @@ export async function generateTemplateExcel() {
 
   const sampleData = [
     {
-      featureFolder: 'Login',
+      featureFolder: 'eRispro / Auth / Login',
       caseName: 'Login valid',
       description: 'User login dengan kredensial benar',
       baseUrl: 'https://app.example.com',
@@ -387,12 +508,14 @@ export async function generateTemplateExcel() {
       priority: 'HIGH',
       caseType: 'Functional',
       polarity: 'POSITIVE',
+      tags: 'login, auth, smoke',
       stepNum: 1,
       stepType: 'NAVIGATE',
       stepDesc: 'Buka halaman login',
       stepExpectedResult: 'Form login tampil',
       selector: '',
       value: 'https://app.example.com/login',
+      metadata: '',
       _color: TEAL,
     },
     {
@@ -444,6 +567,7 @@ export async function generateTemplateExcel() {
       stepExpectedResult: 'Redirect ke dashboard',
       selector: 'button[type=submit]',
       value: '',
+      metadata: '{"maxRetries":2}',
       _color: TEAL,
     },
     {
@@ -464,7 +588,7 @@ export async function generateTemplateExcel() {
       _color: TEAL,
     },
     {
-      featureFolder: 'Login',
+      featureFolder: 'eRispro / Auth / Login',
       caseName: 'Login invalid',
       description: 'Password salah ditolak',
       baseUrl: 'https://app.example.com',
@@ -473,12 +597,14 @@ export async function generateTemplateExcel() {
       priority: 'MEDIUM',
       caseType: 'Functional',
       polarity: 'NEGATIVE',
+      tags: 'login, auth, negative',
       stepNum: 1,
       stepType: 'NAVIGATE',
       stepDesc: 'Buka halaman login',
       stepExpectedResult: 'Form login tampil',
       selector: '',
       value: 'https://app.example.com/login',
+      metadata: '',
       _color: AMBER,
     },
     {
@@ -606,35 +732,41 @@ export async function generateTemplateExcel() {
     ['PETUNJUK IMPORT EXCEL — Test Sambil Ngopi (Manual QA)'],
     [''],
     ['STRUKTUR SAAT INI:'],
-    ['  • 1 Feature Folder = 1 fitur (contoh: Login, Checkout)'],
+    ['  • Folder Path = Project / Modul / Fitur (contoh: eRispro / Auth / Login)'],
     ['  • 1 Case Name = 1 flow (contoh: Login valid / Login invalid)'],
-    ['  • Case meta: Precondition, Case Expected Result, Priority, Case Type, Polarity'],
-    ['  • Steps: Step Type + Step Description + Step Expected Result + Selector/Value'],
+    ['  • Case meta: Priority, Case Type, Polarity (Jenis Skenario), Tags'],
+    ['  • Case detail: Precondition, Case Expected Result'],
+    ['  • Steps: Step Type + Step Description + Step Expected Result + Selector / Value / Metadata'],
     [''],
     ['CARA MENGISI:'],
-    ['  • Feature Folder     → Nama fitur. Diisi di baris PERTAMA tiap case.'],
-    ['                         Folder dibuat otomatis jika belum ada.'],
+    ['  • Folder Path        → Path folder dipisah "/" atau ">" (Project / Modul / Fitur).'],
+    ['                         Diisi di baris PERTAMA tiap case. Tiap level dibuat otomatis'],
+    ['                         jika belum ada (maks 5 level, sama seperti sidebar).'],
     ['                         Jika kosong, case masuk folder aktif di UI (atau No folder).'],
     ['  • Case Name          → Nama case (wajib di baris pertama case).'],
-    ['  • Description        → Ringkasan case (opsional).'],
-    ['  • Base URL           → URL target (wajib di baris pertama case).'],
+    ['  • Description        → Ringkasan case (opsional; mendukung <b>/<i>/<u>).'],
+    ['  • Base URL           → URL target (opsional; kosongkan jika belum ada).'],
+    ['                         Tanpa http/https otomatis diberi https://.'],
     ['  • Precondition       → Kondisi awal sebelum steps (opsional).'],
     ['  • Case Expected Result → Hasil akhir yang diharapkan untuk case (opsional).'],
-    ['  • Severity           → LOW / MEDIUM / HIGH / CRITICAL (dropdown; sama dengan Priority di detail).'],
-    ['  • Case Type          → Functional / Regression / Smoke / Sanity / Other.'],
-    ['  • Polarity           → POSITIVE (happy path) / NEGATIVE (invalid/error path; default POSITIVE).'],
-    ['  • Step #             → Nomor urut step (1, 2, 3, …).'],
+    ['  • Priority           → LOW / MEDIUM / HIGH / CRITICAL (dropdown; sama dengan Priority di detail).'],
+    ['  • Case Type          → Functional / Regression / Smoke / Other (sama dengan select Type di detail).'],
+    ['  • Polarity           → POSITIVE (Positif / happy path) / NEGATIVE (Negatif / error path; default POSITIVE).'],
+    ['  • Tags               → Pisahkan dengan koma, maks 20 (otomatis lowercase, mis. login, auth).'],
+    ['  • Step #             → Nomor urut step (1, 2, 3, …; tidak boleh dobel dalam 1 case).'],
     ['  • Step Type          → Dropdown: NAVIGATE, CLICK, FILL, …'],
     ['  • Step Description   → Aksi step (wajib).'],
     ['  • Step Expected Result → Apa yang harus terlihat setelah step (opsional).'],
     ['  • Selector / Value   → Sesuai tipe step (kosongkan jika tidak perlu).'],
+    ['  • Metadata (JSON)    → Opsional, harus JSON valid (mis. {"maxRetries":2}).'],
     [''],
     ['BARIS BERIKUTNYA:'],
-    ['  Kosongkan kolom Feature Folder … Case Type. Isi hanya Step # dst.'],
+    ['  Kosongkan kolom Folder Path … Tags. Isi hanya Step # dst.'],
     ['  Case baru dimulai lagi ketika Case Name diisi.'],
     [''],
     ['COMPATIBILITY:'],
-    ['  Format lama (Scenario Name + Type) masih bisa diimport.'],
+    ['  Format lama masih bisa diimport: Feature Folder (flat), Severity, Case Type "Sanity" (→ Other),'],
+    ['  Scenario Name, Type. Header tidak peka huruf besar/kecil.'],
     [''],
     ['STEP TYPE:'],
     ...VALID_TYPES.map((t) => [`    • ${t.padEnd(16)} — ${typeDesc(t)}`]),
@@ -642,7 +774,7 @@ export async function generateTemplateExcel() {
     ['TIPS:'],
     ['  • Warna baris berbeda = case berbeda (contoh visual)'],
     ['  • Jangan ubah nama header di baris 1'],
-    ['  • Simpan sebagai .xlsx lalu Upload di Test Repository → Import Excel'],
+    ['  • Simpan sebagai .xlsx lalu Upload di Cases → Create → Import Excel'],
   ]
 
   guideLines.forEach((line, i) => {

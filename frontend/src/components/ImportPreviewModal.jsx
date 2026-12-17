@@ -7,7 +7,12 @@ import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../utils/va
 
 export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
   const [expandedScenario, setExpandedScenario] = useState(0)
-  const [editedData, setEditedData] = useState(JSON.parse(JSON.stringify(data?.scenarios || [])))
+  const [editedData, setEditedData] = useState(
+    JSON.parse(JSON.stringify(data?.scenarios || [])).map((s) => ({
+      ...s,
+      tags: Array.isArray(s.tags) ? s.tags.join(', ') : s.tags || '',
+    }))
+  )
 
   const bgClass = 'bg-white'
   const borderClass = 'border-gray-200'
@@ -136,6 +141,17 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                           {scenario.priority}
                         </span>
                       )}
+                      {scenario.polarity && (
+                        <span
+                          className={`ml-1 text-xs px-2 py-0.5 rounded ${
+                            scenario.polarity === 'NEGATIVE'
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-emerald-50 text-emerald-700'
+                          }`}
+                        >
+                          {scenario.polarity === 'NEGATIVE' ? 'Negatif' : 'Positif'}
+                        </span>
+                      )}
                     </p>
                     <p className={`text-sm ${textSecondaryClass} truncate`}>
                       {scenario.featureFolder ? `${scenario.featureFolder} · ` : ''}
@@ -223,13 +239,51 @@ export function ImportPreviewModal({ data, isLoading, onConfirm, onCancel }) {
                         <label className={`block text-xs font-medium ${textPrimaryClass}`}>
                           Case Type
                         </label>
+                        <select
+                          value={scenario.caseType || 'Functional'}
+                          onChange={(e) =>
+                            handleEditScenario(scenarioIdx, 'caseType', e.target.value)
+                          }
+                          className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
+                        >
+                          {['Functional', 'Regression', 'Smoke', 'Other'].map((ct) => (
+                            <option key={ct} value={ct}>
+                              {ct}
+                            </option>
+                          ))}
+                          {scenario.caseType &&
+                            !['Functional', 'Regression', 'Smoke', 'Other'].includes(
+                              scenario.caseType
+                            ) && (
+                              <option value={scenario.caseType}>{scenario.caseType}</option>
+                            )}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className={`block text-xs font-medium ${textPrimaryClass}`}>
+                          Jenis Skenario
+                        </label>
+                        <select
+                          value={scenario.polarity || 'POSITIVE'}
+                          onChange={(e) =>
+                            handleEditScenario(scenarioIdx, 'polarity', e.target.value)
+                          }
+                          className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
+                        >
+                          <option value="POSITIVE">Positif — happy path</option>
+                          <option value="NEGATIVE">Negatif — error / invalid path</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <label className={`block text-xs font-medium ${textPrimaryClass}`}>
+                          Tags
+                        </label>
                         <input
                           type="text"
-                          value={scenario.caseType || 'Functional'}
-                          maxLength={FIELD_RULES.title.max}
-                          onChange={(e) =>
-                            handleEditScenario(scenarioIdx, 'caseType', sanitizeFieldInput('title', e.target.value))
-                          }
+                          value={scenario.tags || ''}
+                          maxLength={FIELD_RULES.description.max}
+                          onChange={(e) => handleEditScenario(scenarioIdx, 'tags', e.target.value)}
+                          placeholder="pisahkan dengan koma, mis. login, auth"
                           className={`w-full px-3 py-2 rounded border ${inputBorderClass} ${inputBgClass} ${textPrimaryClass} text-sm`}
                         />
                       </div>
