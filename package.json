@@ -37,7 +37,8 @@
   "overrides": {
     "exceljs": {
       "unzipper": "0.12.5"
-    }
+    },
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@commitlint/cli": "^18.0.0",

@@ -56,7 +56,7 @@ cd frontend && PLAYWRIGHT_BASE_URL=https://testsambilngopi.my.id \
 
 Catatan:
 - `test:security` **blocking** sejak Des 2026: 149/149 lulus (dari 36 gagal). Job ini menyiapkan Postgres + migrate + seed + backend otomatis. Yang dimodernisasi: respons envelope `{ scenario: {...} }` di test, validasi tipe/panjang/NUL di `scenarioService` (400), error domain dipetakan ke 404/403 (bukan 500), endpoint `/health` di root API, dan assertion XSS memakai kontrak JSON (bukan escaping server-side).
-- `react-router-dom` sudah di-upgrade ke v7 (Des 2026) — high `react-router` hilang; gate `npm audit --omit=dev` sekarang **blocking untuk high & critical**. Sisa temuan production hanya **moderate**: `exceljs` → `uuid` (fix npm = downgrade `exceljs@3.4.0`, belum diambil).
+- `react-router-dom` sudah di-upgrade ke v7 (Des 2026) — high `react-router` hilang; gate `npm audit --omit=dev` sekarang **blocking untuk high & critical**. `exceljs` → `uuid` (CVE-2026-41907) diatasi lewat `overrides.uuid = ^11.1.1` di root `package.json` (exceljs hanya memakai `v4`, kompatibel) — **`npm audit --omit=dev` = 0 vulnerabilities**; sisa temuan hanya dev-only (rantai npm CLI via semantic-release).
 - Toolchain frontend: Vite 8 (rolldown) + Vitest 5 + jsdom 31, butuh **Node ≥ 22.12** (lihat `engines` di root `package.json`; CI/Docker memakai Node 22).
 
 **Nightly Real-Backend E2E** — `.github/workflows/nightly-e2e.yml` (harian 02:00 WIB + manual):
