@@ -83,7 +83,7 @@
 
 ### Platform
 - **Environments** — variables with `{{var}}` substitution per environment
-- **Issue tracker** — auto-create issues from failed executions
+- **Issue tracker (Jira-style board)** — auto-create issues from failed executions; drag & drop across Open / In Progress / Closed columns, key `BUG-n`, assignee, labels, filters, detail drawer, plus a List view
 - **Analytics & reports** — trends, flaky steps, PDF/HTML export
 - **Notifications** — email & webhook on failure
 - **CI API** — run scenarios via API token (`/api/ci/run/:scenarioId`)

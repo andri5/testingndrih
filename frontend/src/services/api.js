@@ -433,8 +433,10 @@ export const environmentAPI = {
 export const issueAPI = {
   list: (params = {}) => apiClient.get('/issues', { params }),
   getById: (issueId) => apiClient.get(`/issues/${issueId}`),
+  assignees: () => apiClient.get('/issues/assignees'),
   create: (data) => apiClient.post('/issues', data),
   update: (issueId, data) => apiClient.patch(`/issues/${issueId}`, data),
+  move: (issueId, data) => apiClient.patch(`/issues/${issueId}/move`, data),
   uploadAttachments: (issueId, files) => {
     const form = new FormData()
     ;[...files].forEach((f) => form.append('files', f))

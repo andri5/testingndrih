@@ -1,5 +1,39 @@
 import { prisma } from '../lib/prisma.js'
-import { assertCanMutateBugs } from '../constants/roles.js'
+import { assertCanMutateBugs, QA_WRITER_ROLES } from '../constants/roles.js'
+
+const ISSUE_STATUSES = ['OPEN', 'IN_PROGRESS', 'CLOSED']
+const ISSUE_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+const MAX_TAGS = 5
+const TAG_MAX_LENGTH = 30
+/** Midpoint positions closer than this trigger a column rebalance. */
+const MIN_POSITION_GAP = 1e-6
+
+function normalizeStatus(value) {
+  const status = String(value || '').toUpperCase()
+  return ISSUE_STATUSES.includes(status) ? status : null
+}
+
+function normalizeSeverity(value) {
+  const severity = String(value || '').toUpperCase()
+  return ISSUE_SEVERITIES.includes(severity) ? severity : null
+}
+
+/** Trim, drop blanks/dupes (case-insensitive), cap length + count (Jira-style labels). */
+function normalizeTags(tags) {
+  const raw = Array.isArray(tags) ? tags : String(tags ?? '').split(',')
+  const seen = new Set()
+  const out = []
+  for (const item of raw) {
+    const tag = String(item ?? '').trim().slice(0, TAG_MAX_LENGTH)
+    const key = tag.toLowerCase()
+    if (tag && !seen.has(key)) {
+      seen.add(key)
+      out.push(tag)
+    }
+    if (out.length >= MAX_TAGS) break
+  }
+  return out
+}
 
 async function assertUserCanMutateBugs(userId) {
   const user = await prisma.user.findUnique({
@@ -7,6 +41,39 @@ async function assertUserCanMutateBugs(userId) {
     select: { role: true },
   })
   assertCanMutateBugs(user?.role)
+}
+
+async function assertAssignableUser(assigneeId) {
+  const assignee = await prisma.user.findUnique({
+    where: { id: assigneeId },
+    select: { id: true, isActive: true, role: true },
+  })
+  if (!assignee || !assignee.isActive || !QA_WRITER_ROLES.includes(assignee.role)) {
+    throw Object.assign(new Error('Assignee must be an active QA user'), { status: 400 })
+  }
+  return assignee
+}
+
+/** Board rank: lower position = higher on the board, new cards go on top. */
+async function nextTopPosition(status) {
+  const row = await prisma.issue.aggregate({
+    where: { status },
+    _min: { position: true },
+  })
+  const min = row?._min?.position
+  return typeof min === 'number' ? min - 1 : 0
+}
+
+/** Position between two neighbours (before = card above, after = card below). */
+function computePositionBetween(before, after) {
+  const beforePos = before?.position
+  const afterPos = after?.position
+  if (typeof beforePos === 'number' && typeof afterPos === 'number') {
+    return (beforePos + afterPos) / 2
+  }
+  if (typeof beforePos === 'number') return beforePos + 1
+  if (typeof afterPos === 'number') return afterPos - 1
+  return 0
 }
 
 function issueInclude() {
@@ -20,6 +87,7 @@ function issueInclude() {
       },
     },
     scenario: { select: { id: true, name: true, url: true } },
+    assignee: { select: { id: true, name: true, email: true } },
     attachments: {
       orderBy: { createdAt: 'asc' },
       select: {
@@ -35,31 +103,71 @@ function issueInclude() {
   }
 }
 
-export async function listIssues(userId, { status, source, limit = 50, offset = 0 } = {}) {
-  const where = {
-    AND: [
-      {
-        OR: [
-          { userId },
-          { execution: { userId } },
-          { scenario: { userId } },
-        ],
-      },
-      ...(status ? [{ status }] : []),
-      ...(source ? [{ source }] : []),
+export async function listIssues(
+  userId,
+  { status, source, severity, assigneeId, q, tag, sort, limit = 50, offset = 0 } = {}
+) {
+  const scopeWhere = {
+    OR: [
+      { userId },
+      { execution: { userId } },
+      { scenario: { userId } },
     ],
   }
-  const [issues, total] = await Promise.all([
+  const normalizedStatus = normalizeStatus(status)
+  const normalizedSeverity = normalizeSeverity(severity)
+  const search = typeof q === 'string' ? q.trim() : ''
+  const label = typeof tag === 'string' ? tag.trim() : ''
+
+  // Filters shared by the result list and the per-column counters (no status filter).
+  const commonFilters = [
+    ...(source ? [{ source }] : []),
+    ...(normalizedSeverity ? [{ severity: normalizedSeverity }] : []),
+    ...(assigneeId ? [{ assigneeId }] : []),
+    ...(label ? [{ tags: { has: label } }] : []),
+    ...(search
+      ? [
+          {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { description: { contains: search, mode: 'insensitive' } },
+            ],
+          },
+        ]
+      : []),
+  ]
+
+  const where = {
+    AND: [scopeWhere, ...(normalizedStatus ? [{ status: normalizedStatus }] : []), ...commonFilters],
+  }
+  const countsWhere = { AND: [scopeWhere, ...commonFilters] }
+
+  const orderBy = sort === 'board'
+    ? [{ position: 'asc' }, { createdAt: 'desc' }]
+    : { createdAt: 'desc' }
+
+  const [issues, total, grouped] = await Promise.all([
     prisma.issue.findMany({
       where,
       include: issueInclude(),
-      orderBy: { createdAt: 'desc' },
+      orderBy,
       take: limit,
       skip: offset,
     }),
     prisma.issue.count({ where }),
+    prisma.issue.groupBy({
+      by: ['status'],
+      where: countsWhere,
+      _count: { _all: true },
+    }),
   ])
-  return { issues, total, limit, offset }
+
+  const counts = Object.fromEntries(ISSUE_STATUSES.map((s) => [s, 0]))
+  for (const row of grouped || []) {
+    if (row?.status && row.status in counts) counts[row.status] = row._count?._all ?? 0
+  }
+
+  return { issues, total, limit, offset, counts }
 }
 
 export async function getIssueById(userId, issueId) {
@@ -82,6 +190,7 @@ export async function getIssueById(userId, issueId) {
       },
       scenario: { select: { id: true, name: true, url: true, userId: true } },
       user: { select: { id: true, name: true, email: true } },
+      assignee: { select: { id: true, name: true, email: true } },
       attachments: {
         orderBy: { createdAt: 'asc' },
         select: {
@@ -107,17 +216,41 @@ export async function getIssueById(userId, issueId) {
   return issue
 }
 
-export async function updateIssue(userId, issueId, data) {
+export async function updateIssue(userId, issueId, data = {}) {
   await assertUserCanMutateBugs(userId)
   await getIssueById(userId, issueId)
+
+  const payload = {}
+  if (data.status !== undefined) {
+    const status = normalizeStatus(data.status)
+    if (!status) throw Object.assign(new Error('Invalid issue status'), { status: 400 })
+    payload.status = status
+  }
+  if (data.severity !== undefined) {
+    const severity = normalizeSeverity(data.severity)
+    if (!severity) throw Object.assign(new Error('Invalid issue severity'), { status: 400 })
+    payload.severity = severity
+  }
+  if (data.title !== undefined) payload.title = data.title
+  if (data.description !== undefined) payload.description = data.description
+  if (data.position !== undefined) {
+    const position = Number(data.position)
+    if (Number.isNaN(position)) throw Object.assign(new Error('Invalid position'), { status: 400 })
+    payload.position = position
+  }
+  if (data.assigneeId !== undefined) {
+    if (data.assigneeId === null || data.assigneeId === '') {
+      payload.assigneeId = null
+    } else {
+      const assignee = await assertAssignableUser(data.assigneeId)
+      payload.assigneeId = assignee.id
+    }
+  }
+  if (data.tags !== undefined) payload.tags = normalizeTags(data.tags)
+
   return prisma.issue.update({
     where: { id: issueId },
-    data: {
-      ...(data.status !== undefined && { status: data.status }),
-      ...(data.severity !== undefined && { severity: data.severity }),
-      ...(data.title !== undefined && { title: data.title }),
-      ...(data.description !== undefined && { description: data.description }),
-    },
+    data: payload,
     include: issueInclude(),
   })
 }
@@ -157,26 +290,36 @@ export async function createManualIssue(userId, payload = {}) {
     }
   }
 
-  const severity = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(payload.severity)
-    ? payload.severity
-    : 'MEDIUM'
+  const severity = normalizeSeverity(payload.severity) || 'MEDIUM'
+  const status = normalizeStatus(payload.status) || 'OPEN'
+
+  let assigneeId = null
+  if (payload.assigneeId) {
+    const assignee = await assertAssignableUser(payload.assigneeId)
+    assigneeId = assignee.id
+  }
 
   const stepNumber =
     payload.stepNumber != null && !Number.isNaN(Number(payload.stepNumber))
       ? Number(payload.stepNumber)
       : null
 
+  const position = await nextTopPosition(status)
+
   return prisma.issue.create({
     data: {
       title,
       description: payload.description ? String(payload.description) : null,
-      status: 'OPEN',
+      status,
       severity,
+      position,
       stepNumber,
+      tags: normalizeTags(payload.tags),
       source: payload.source === 'AUTO' ? 'AUTO' : 'MANUAL',
       userId,
       scenarioId,
       executionId,
+      assigneeId,
     },
     include: issueInclude(),
   })
@@ -223,11 +366,84 @@ export async function createIssueFromExecution(executionId) {
       description: description || 'Execution failed',
       status: 'OPEN',
       severity: 'HIGH',
+      position: await nextTopPosition('OPEN'),
       stepNumber: failedStep ?? null,
       source: 'AUTO',
       executionId,
       scenarioId: execution.scenarioId,
       userId: execution.userId,
     },
+  })
+}
+
+/** Evenly re-space a column so midpoint math keeps working after heavy reordering. */
+async function rebalanceColumn(status) {
+  const items = await prisma.issue.findMany({
+    where: { status },
+    select: { id: true, position: true },
+    orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
+  })
+  for (let index = 0; index < items.length; index += 1) {
+    await prisma.issue.update({ where: { id: items[index].id }, data: { position: index } })
+  }
+}
+
+/**
+ * Move a bug between/inside board columns (drag & drop).
+ * `beforeId` = card directly above the drop slot, `afterId` = card directly below it.
+ */
+export async function moveIssue(userId, issueId, { status, beforeId, afterId } = {}) {
+  await assertUserCanMutateBugs(userId)
+  const issue = await getIssueById(userId, issueId)
+
+  const targetStatus = normalizeStatus(status ?? issue.status)
+  if (!targetStatus) throw Object.assign(new Error('Invalid issue status'), { status: 400 })
+
+  const neighborIds = [beforeId, afterId].filter((id) => id && id !== issueId)
+  const neighbors = neighborIds.length
+    ? await prisma.issue.findMany({
+        where: { id: { in: neighborIds }, status: targetStatus },
+        select: { id: true, position: true },
+      })
+    : []
+  const byId = new Map((neighbors || []).map((n) => [n.id, n]))
+  let before = byId.get(beforeId) || null
+  let after = byId.get(afterId) || null
+
+  // Both anchors vanished (e.g. stale board) → append to the end of the column.
+  if (beforeId && afterId && !before && !after) {
+    before = null
+    after = null
+  }
+
+  let position = computePositionBetween(before, after)
+
+  if (
+    before &&
+    after &&
+    Math.abs(before.position - after.position) < MIN_POSITION_GAP
+  ) {
+    await rebalanceColumn(targetStatus)
+    const refreshed = await prisma.issue.findMany({
+      where: { id: { in: [before.id, after.id] } },
+      select: { id: true, position: true },
+    })
+    const refreshedById = new Map((refreshed || []).map((n) => [n.id, n]))
+    position = computePositionBetween(refreshedById.get(before.id), refreshedById.get(after.id))
+  }
+
+  return prisma.issue.update({
+    where: { id: issueId },
+    data: { status: targetStatus, position },
+    include: issueInclude(),
+  })
+}
+
+/** QA writers that can be picked as bug assignee (ADMIN / LEAD / USER, active only). */
+export async function listAssignees() {
+  return prisma.user.findMany({
+    where: { isActive: true, role: { in: QA_WRITER_ROLES } },
+    select: { id: true, name: true, email: true, role: true },
+    orderBy: { name: 'asc' },
   })
 }

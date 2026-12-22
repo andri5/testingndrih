@@ -3,14 +3,42 @@ import * as issueAttachmentService from '../services/issueAttachmentService.js'
 
 export async function listHandler(req, res, next) {
   try {
-    const { status, source, limit = 50, offset = 0 } = req.query
+    const { status, source, severity, assigneeId, q, tag, sort, limit = 50, offset = 0 } = req.query
     const data = await issueService.listIssues(req.user.id, {
       status,
       source,
+      severity,
+      assigneeId,
+      q,
+      tag,
+      sort,
       limit: parseInt(limit),
       offset: parseInt(offset),
     })
     res.json({ success: true, ...data })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function assigneesHandler(req, res, next) {
+  try {
+    const assignees = await issueService.listAssignees()
+    res.json({ success: true, assignees })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function moveHandler(req, res, next) {
+  try {
+    const { status, beforeId, afterId } = req.body || {}
+    const issue = await issueService.moveIssue(req.user.id, req.params.issueId, {
+      status,
+      beforeId,
+      afterId,
+    })
+    res.json({ success: true, issue })
   } catch (error) {
     next(error)
   }

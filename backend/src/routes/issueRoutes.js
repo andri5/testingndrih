@@ -8,6 +8,8 @@ import {
   getHandler,
   createHandler,
   updateHandler,
+  moveHandler,
+  assigneesHandler,
   uploadAttachmentsHandler,
   deleteAttachmentHandler,
 } from '../controllers/issueController.js'
@@ -23,13 +25,15 @@ const upload = multer({
 /** VIEWER can list/get; create/update/attach/share require a QA writer. */
 router.use(authenticateToken)
 
-router.get('/', listHandler)
+router.get('/', rejectSqlInjection({ query: ['q'] }), listHandler)
 router.post(
   '/',
   requireQaWriter,
   rejectSqlInjection({ body: ['title', 'description'] }),
   createHandler
 )
+/** Board helpers — must stay above `/:issueId`. */
+router.get('/assignees', assigneesHandler)
 router.get('/:issueId', getHandler)
 router.patch(
   '/:issueId',
@@ -37,6 +41,7 @@ router.patch(
   rejectSqlInjection({ body: ['title', 'description'] }),
   updateHandler
 )
+router.patch('/:issueId/move', requireQaWriter, moveHandler)
 
 router.post(
   '/:issueId/attachments',
