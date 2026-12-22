@@ -138,7 +138,7 @@ Setelah CI `main` sukses, workflow **Release**:
 
 Release tidak push commit ke `main` (branch dilindungi: wajib PR + status checks), jadi `CHANGELOG.md` dan `version` di root `package.json` tidak di-update otomatis.
 
-Job Release memakai Node 22 karena semantic-release 25 mensyaratkan Node `^22.14` atau `>=24.10`. Sejak upgrade toolchain frontend (Vite 8 / Vitest 5, Des 2026) seluruh CI dan image aplikasi juga memakai **Node 22** (`engines.node >= 22.12.0`).
+Job Release memakai **Node 26** karena semantic-release 26 + `@semantic-release/*` 13–15 mensyaratkan Node `>= 26.13`. CI lain dan image aplikasi memakai **Node 22** (`engines.node >= 22.12.0`, syarat Vite 8 / Vitest 5).
 
 ---
 
