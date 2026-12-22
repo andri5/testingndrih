@@ -225,6 +225,7 @@ Setelah deploy UI: hard refresh (`Ctrl+Shift+R`).
 Workflow **Backup Production** (`.github/workflows/backup-production.yml`) berjalan harian **01:00 WIB** di self-hosted runner VPS:
 
 - backup lokal ke `${PROD_APP_PATH}/backups` (retensi 14 hari, `BACKUP_KEEP_DAYS=14`);
+- job wajib memakai `environment: production` (sama seperti Deploy Production) karena `PROD_APP_PATH` adalah **environment secret** — tanpa itu nilainya kosong, `BACKUP_DIR` jadi `/backups`, dan job gagal `EACCES: permission denied, mkdir '/backups/...'` (sudah ada step *Validate backup paths* untuk gagal cepat dengan pesan jelas);
 - folder backup diunggah sebagai artifact GitHub `prod-backup-<timestamp>` (retensi 14 hari) → cadangan **offsite**;
 - run manual: Actions → **Backup Production** → Run workflow.
 

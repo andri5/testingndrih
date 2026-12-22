@@ -20,6 +20,12 @@ jobs:
   backup:
     name: Backup database and uploads
     runs-on: [self-hosted, production]
+    # PROD_APP_PATH is an environment secret of `production` (same one Deploy Production uses).
+    # Without this block the secret resolves to empty, BACKUP_DIR becomes "/backups" and the job
+    # fails with EACCES: permission denied, mkdir '/backups/...'.
+    environment:
+      name: production
+      url: https://testsambilngopi.my.id
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,6 +34,20 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
+
+      - name: Validate backup paths
+        env:
+          PROD_APP_PATH: ${{ secrets.PROD_APP_PATH }}
+        run: |
+          if [ -z "${PROD_APP_PATH}" ]; then
+            echo "::error::Missing secret PROD_APP_PATH (expected in environment 'production')"
+            exit 1
+          fi
+          if [ ! -d "${PROD_APP_PATH}" ]; then
+            echo "::error::PROD_APP_PATH does not exist on this runner: ${PROD_APP_PATH}"
+            exit 1
+          fi
+          echo "Backup root OK: ${PROD_APP_PATH}"
 
       - name: Run backup
         id: backup
