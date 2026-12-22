@@ -26,7 +26,8 @@ export default defineConfig({
   },
   appType: 'spa',
   build: {
-    target: 'ES2020',
+    // Vite 8 (LightningCSS/rolldown) expects lowercase esbuild targets.
+    target: 'es2020',
     outDir: 'dist',
     sourcemap: false,
   }

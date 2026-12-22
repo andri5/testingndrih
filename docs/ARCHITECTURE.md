@@ -2,7 +2,7 @@
 
 **Test Sambil Ngopi** is an automated testing platform that records browser interactions with Playwright and replays them as reusable test scenarios.
 
-- **Tech stack:** React 18 + Vite + TailwindCSS | Node.js 20 + Express | PostgreSQL 16 + Prisma 7 | Playwright 1.58
+- **Tech stack:** React 18 + Vite 8 (rolldown) + TailwindCSS | Node.js 22 + Express | PostgreSQL 16 + Prisma 7 | Playwright 1.58
 - **Architecture:** npm workspaces monorepo (`backend/` + `frontend/`) with optional Docker Compose
 - **Production:** [testsambilngopi.my.id](https://testsambilngopi.my.id)
 - **Status:** Production ready (v1.9.x)

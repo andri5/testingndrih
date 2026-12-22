@@ -40,7 +40,7 @@
 | **Styling** | TailwindCSS 3.4 | Light theme, responsive layout |
 | **Charts** | Recharts | Analytics dashboard |
 | **HTTP** | Axios | API client with auth interceptors |
-| **Backend** | Node.js 20 + Express 4 | ESM modules, REST API |
+| **Backend** | Node.js 22 + Express 4 | ESM modules, REST API |
 | **Database** | PostgreSQL 16 | Relational storage |
 | **ORM** | Prisma 7 | Migrations, type-safe queries |
 | **Automation** | Playwright 1.58 | Recording, execution, E2E |

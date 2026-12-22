@@ -24,7 +24,7 @@ $EnvFile = Join-Path $AgentDir 'agent.env'
 $Runner = Join-Path $AgentDir 'run-windows.cmd'
 $NodeCmd = Get-Command node -ErrorAction SilentlyContinue
 if (-not $NodeCmd) {
-  Write-Error "Node.js not found in PATH. Install Node 20+ then retry."
+  Write-Error "Node.js not found in PATH. Install Node 22+ then retry."
 }
 
 if (-not (Test-Path $EnvFile)) {

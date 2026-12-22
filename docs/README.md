@@ -63,8 +63,8 @@ Welcome to **Test Sambil Ngopi** documentation — guides for setup, development
 
 | Layer | Stack |
 |-------|-------|
-| Frontend | React 18, Vite 5, TailwindCSS, Zustand, Axios |
-| Backend | Node.js 20, Express 4, Prisma 7, Playwright 1.58 |
+| Frontend | React 18, Vite 8 (rolldown), TailwindCSS, Zustand, Axios |
+| Backend | Node.js 22, Express 4, Prisma 7, Playwright 1.58 |
 | Database | PostgreSQL 16 |
 | Auth | JWT, bcrypt, Cloudflare Turnstile |
 | Infra | Docker Compose, GitHub Actions, self-hosted runner |

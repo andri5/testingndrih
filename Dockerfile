@@ -6,7 +6,7 @@
 # ==============================================================================
 # Stage 1 — Build React frontend
 # ==============================================================================
-FROM node:20-alpine AS frontend-builder
+FROM node:22-alpine AS frontend-builder
 WORKDIR /build
 ENV HUSKY=0
 
@@ -17,17 +17,9 @@ COPY package.json package-lock.json ./
 COPY frontend/package.json ./frontend/
 COPY backend/package.json ./backend/
 # Root "prepare" runs husky, which is a root devDependency and not installed here.
+# Vite 8 bundles with rolldown; the lockfile already ships every @rolldown/binding-*
+# platform package (including linux-x64-musl), so no manual native-binding step is needed.
 RUN npm pkg delete scripts.prepare && npm ci --workspace=frontend
-
-# package-lock is generated on Windows and omits Linux Rollup binaries (npm/cli#4828)
-RUN set -e; \
-    ROLLUP_PKG_JSON=$(node -p "require.resolve('rollup/package.json', { paths: ['./frontend'] })"); \
-    ROLLUP_VERSION=$(node -p "require('$ROLLUP_PKG_JSON').version"); \
-    NATIVE_PKG="@rollup/rollup-linux-$(node -p process.arch)-musl"; \
-    npm install --no-save --no-package-lock --prefix /tmp/rollup-native "$NATIVE_PKG@$ROLLUP_VERSION"; \
-    MODULES_DIR=$(dirname "$(dirname "$ROLLUP_PKG_JSON")"); \
-    mkdir -p "$MODULES_DIR/@rollup"; \
-    cp -r /tmp/rollup-native/node_modules/@rollup/. "$MODULES_DIR/@rollup/"
 
 COPY frontend/ ./frontend/
 RUN npm run build --workspace=frontend
@@ -37,7 +29,7 @@ RUN npm run build --workspace=frontend
 # Stage 2 — Backend + bundled frontend (single container, single port)
 # The Express server serves both the REST API (/api/*) and the built React app.
 # ==============================================================================
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 WORKDIR /app
 ENV HUSKY=0
 
