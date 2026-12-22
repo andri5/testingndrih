@@ -299,11 +299,13 @@ export async function forgotPassword(req, res, next) {
       message: 'If an account exists with this email, you will receive a password reset link'
     }
 
-    // Dev: respond immediately (SMTP often blocked on office networks); log link for testing
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`[DEV] Password reset link for ${normalizedEmail}:\n${resetUrl}`)
+    // Dev/test: respond immediately because SMTP is blocked or not configured (local network / CI).
+    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[DEV] Password reset link for ${normalizedEmail}:\n${resetUrl}`)
+      }
       void sendPasswordResetEmail(normalizedEmail, resetToken, resetUrl).catch((emailError) => {
-        console.warn('[DEV] Background email send failed:', emailError.message)
+        console.warn('Background email send failed:', emailError.message)
       })
       return res.json(successPayload)
     }
