@@ -42,12 +42,10 @@ jobs:
       - run: npm run lint
 
   security:
-    name: Security Tests (informational)
+    name: Security Tests
     runs-on: ubuntu-latest
-    # Known legacy failures (36/149): outdated status/response-shape expectations and
-    # missing type validation in some endpoints. Runs for visibility; flip to blocking
-    # once the suite is modernized.
-    continue-on-error: true
+    # OWASP API security suite (149 tests). Blocking since the legacy expectations were
+    # modernized and the type/length validation gaps were closed (Dec 2026).
     defaults:
       run:
         working-directory: backend

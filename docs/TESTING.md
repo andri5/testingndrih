@@ -47,7 +47,7 @@ cd frontend && PLAYWRIGHT_BASE_URL=https://testsambilngopi.my.id \
 | Job | Adds | Blocks merge/deploy? |
 |-----|------|----------------------|
 | Backend Tests | Jest unit suite (49 suites / 466 tests) + backend ESLint | Ya |
-| Security Tests | PostgreSQL service + backend + `npm run test:security` (149 API security tests) | **Tidak (informational)** — 36 legacy failures |
+| Security Tests | PostgreSQL service + backend + `npm run test:security` (149 API security tests, OWASP) | Ya (blocking) |
 | Frontend Lint | ESLint `src` | Ya |
 | Frontend Unit Tests | Vitest (`npm test --workspace=frontend`, 17 tests + coverage) | Ya |
 | Platform E2E | Playwright chromium (`e2e/platform-features-e2e.spec.js`, mocked API) | Ya |
@@ -55,7 +55,7 @@ cd frontend && PLAYWRIGHT_BASE_URL=https://testsambilngopi.my.id \
 | Dependency Audit | `npm run audit:prod` = `npm audit --omit=dev --audit-level=critical` (blocking), high = informational | Critical: ya |
 
 Catatan:
-- `test:security` saat ini **informational**: 36/149 test legacy gagal (ekspektasi status code/bentuk response lama + validasi tipe input yang belum ada). Job ini menyiapkan Postgres + migrate + seed + backend otomatis; setelah suite dimodernisasi, ubah `continue-on-error` jadi blocking.
+- `test:security` **blocking** sejak Des 2026: 149/149 lulus (dari 36 gagal). Job ini menyiapkan Postgres + migrate + seed + backend otomatis. Yang dimodernisasi: respons envelope `{ scenario: {...} }` di test, validasi tipe/panjang/NUL di `scenarioService` (400), error domain dipetakan ke 404/403 (bukan 500), endpoint `/health` di root API, dan assertion XSS memakai kontrak JSON (bukan escaping server-side).
 - Known high production dependency `react-router` (via `react-router-dom` v6; fix = major upgrade ke v7) masih informatif sampai upgrade dilakukan.
 
 **Nightly Real-Backend E2E** — `.github/workflows/nightly-e2e.yml` (harian 02:00 WIB + manual):

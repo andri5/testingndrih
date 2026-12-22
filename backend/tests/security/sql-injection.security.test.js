@@ -176,7 +176,7 @@ describe('SQL Injection Security Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Try to update with SQL injection
       const updateRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {

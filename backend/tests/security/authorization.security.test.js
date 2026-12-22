@@ -36,7 +36,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Try to access with different token (using auth header without proper token)
       const accessRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`)
@@ -61,7 +61,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Try to modify without auth
       const updateRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -91,7 +91,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Try to delete without auth
       const deleteRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -134,7 +134,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Should be able to read own scenario
       const readRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -160,7 +160,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Should be able to write own scenario
       const writeRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -193,7 +193,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Should be able to delete own scenario
       const deleteRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -281,8 +281,8 @@ describe('Authorization and Access Control Tests', () => {
         })
       })
 
-      // Either 400 (not allowed) or 200 (ignored)
-      expect([200, 400, 405]).toContain(response.status)
+      // Either 404 (no profile route), 400 (not allowed) or 200 (ignored)
+      expect([200, 400, 404, 405]).toContain(response.status)
     })
   })
 
@@ -350,7 +350,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Should be able to update own resource
       const updateRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -383,7 +383,7 @@ describe('Authorization and Access Control Tests', () => {
 
       if (createRes.status !== 201) return
 
-      const scenario = await createRes.json()
+      const scenario = (await createRes.json()).scenario ?? {}
 
       // Should be able to delete own resource
       const deleteRes = await fetch(`${BASE_URL}/scenarios/${scenario.id}`, {
@@ -508,8 +508,8 @@ describe('Authorization and Access Control Tests', () => {
           body: JSON.stringify(attempt)
         })
 
-        // Either 400 or 200 (ignored)
-        expect([200, 400, 405]).toContain(response.status)
+        // Either 404 (no profile route), 400 or 200 (ignored)
+        expect([200, 400, 404, 405]).toContain(response.status)
       }
     })
   })

@@ -364,7 +364,7 @@ describe('Input Validation and Data Handling Security Tests', () => {
       })
 
       if (response.status === 201) {
-        const data = await response.json()
+        const data = (await response.json()).scenario ?? {}
         // Should be trimmed or accepted as-is
         expect(data.name).toBeDefined()
       }
@@ -463,7 +463,8 @@ describe('Input Validation and Data Handling Security Tests', () => {
       if (response.status === 201) {
         const data = await response.json()
         expect(data._internal).toBeUndefined()
-        expect(data.__proto__).toBeUndefined()
+        expect(Object.prototype.hasOwnProperty.call(data, '__proto__')).toBe(false)
+        expect(data.admin).toBeUndefined()
       }
     })
 

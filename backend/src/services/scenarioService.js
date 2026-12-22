@@ -39,6 +39,40 @@ function normalizePolarity(value) {
   return POLARITIES.has(p) ? p : 'POSITIVE'
 }
 
+const NAME_MAX_LENGTH = 200
+const DESCRIPTION_MAX_LENGTH = 20000
+
+function httpError(status, message) {
+  return Object.assign(new Error(message), { status })
+}
+
+/**
+ * Validate text fields shared by create/update (security: reject wrong types and oversized input).
+ */
+function assertScenarioTextFields({ name, description, url }) {
+  if (name !== undefined && typeof name !== 'string') {
+    throw httpError(400, 'Name must be a string')
+  }
+  if (typeof name === 'string' && name.trim().length > NAME_MAX_LENGTH) {
+    throw httpError(400, `Name must be at most ${NAME_MAX_LENGTH} characters`)
+  }
+  if (description !== undefined && description !== null && typeof description !== 'string') {
+    throw httpError(400, 'Description must be a string')
+  }
+  if (typeof description === 'string' && description.length > DESCRIPTION_MAX_LENGTH) {
+    throw httpError(400, `Description must be at most ${DESCRIPTION_MAX_LENGTH} characters`)
+  }
+  if (url !== undefined && url !== null && typeof url !== 'string') {
+    throw httpError(400, 'URL must be a string')
+  }
+  // PostgreSQL text columns cannot store NUL bytes -> reject early with 400 instead of a 500.
+  for (const [field, value] of Object.entries({ name, description, url })) {
+    if (typeof value === 'string' && value.includes('\u0000')) {
+      throw httpError(400, `${field} contains invalid characters`)
+    }
+  }
+}
+
 export async function createScenario(userId, data) {
   const {
     name,
@@ -54,8 +88,10 @@ export async function createScenario(userId, data) {
     ownerId,
   } = data
 
+  assertScenarioTextFields({ name, description, url })
+
   if (!name?.trim()) {
-    throw new Error('Name is required')
+    throw httpError(400, 'Name is required')
   }
 
   const normalizedUrl = normalizeScenarioUrl(url)
@@ -70,7 +106,7 @@ export async function createScenario(userId, data) {
       where: { id: resolvedOwnerId },
       select: { id: true },
     })
-    if (!owner) throw new Error('Owner (PIC) not found')
+    if (!owner) throw httpError(404, 'Owner (PIC) not found')
   }
 
   try {
@@ -104,7 +140,8 @@ export async function createScenario(userId, data) {
 
     return scenario
   } catch (error) {
-    throw new Error(`Failed to create scenario: ${error.message}`)
+    if (error.status) throw error
+    throw httpError(500, `Failed to create scenario: ${error.message}`)
   }
 }
 
@@ -334,6 +371,8 @@ export async function updateScenario(scenarioId, userId, data) {
     ownerId,
   } = data
 
+  assertScenarioTextFields({ name, description, url })
+
   try {
     // Verify ownership first
     const scenario = await prisma.scenario.findUnique({
@@ -341,11 +380,11 @@ export async function updateScenario(scenarioId, userId, data) {
     })
 
     if (!scenario) {
-      throw new Error('Scenario not found')
+      throw httpError(404, 'Scenario not found')
     }
 
     if (scenario.userId !== userId) {
-      throw new Error('Unauthorized: Cannot update this scenario')
+      throw httpError(403, 'Unauthorized: Cannot update this scenario')
     }
 
     if (folderId !== undefined && folderId !== null) {
@@ -357,7 +396,7 @@ export async function updateScenario(scenarioId, userId, data) {
         where: { id: ownerId },
         select: { id: true },
       })
-      if (!owner) throw new Error('Owner (PIC) not found')
+      if (!owner) throw httpError(404, 'Owner (PIC) not found')
     }
 
     const nextData = {
@@ -426,7 +465,8 @@ export async function updateScenario(scenarioId, userId, data) {
 
     return updated
   } catch (error) {
-    throw new Error(`Failed to update scenario: ${error.message}`)
+    if (error.status) throw error
+    throw httpError(500, `Failed to update scenario: ${error.message}`)
   }
 }
 
@@ -479,8 +519,8 @@ function normalizeTags(tags) {
 
 export async function toggleScenarioFavorite(scenarioId, userId) {
   const scenario = await prisma.scenario.findUnique({ where: { id: scenarioId } })
-  if (!scenario) throw new Error('Scenario not found')
-  if (scenario.userId !== userId) throw new Error('Unauthorized: Cannot update this scenario')
+  if (!scenario) throw httpError(404, 'Scenario not found')
+  if (scenario.userId !== userId) throw httpError(403, 'Unauthorized: Cannot update this scenario')
 
   return prisma.scenario.update({
     where: { id: scenarioId },
@@ -490,8 +530,8 @@ export async function toggleScenarioFavorite(scenarioId, userId) {
 
 export async function updateScenarioTags(scenarioId, userId, tags) {
   const scenario = await prisma.scenario.findUnique({ where: { id: scenarioId } })
-  if (!scenario) throw new Error('Scenario not found')
-  if (scenario.userId !== userId) throw new Error('Unauthorized: Cannot update this scenario')
+  if (!scenario) throw httpError(404, 'Scenario not found')
+  if (scenario.userId !== userId) throw httpError(403, 'Unauthorized: Cannot update this scenario')
 
   return prisma.scenario.update({
     where: { id: scenarioId },
@@ -522,11 +562,11 @@ export async function deleteScenario(scenarioId, userId) {
     })
 
     if (!scenario) {
-      throw new Error('Scenario not found')
+      throw httpError(404, 'Scenario not found')
     }
 
     if (scenario.userId !== userId) {
-      throw new Error('Unauthorized: Cannot delete this scenario')
+      throw httpError(403, 'Unauthorized: Cannot delete this scenario')
     }
 
     // Delete all related test steps first
@@ -541,7 +581,8 @@ export async function deleteScenario(scenarioId, userId) {
 
     return { message: 'Scenario deleted successfully' }
   } catch (error) {
-    throw new Error(`Failed to delete scenario: ${error.message}`)
+    if (error.status) throw error
+    throw httpError(500, `Failed to delete scenario: ${error.message}`)
   }
 }
 
