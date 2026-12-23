@@ -60,7 +60,7 @@
 
 ### Core testing
 - **Feature folders** — organize Test Repository as **1 folder = 1 fitur**, **1 case = 1 flow**
-- **Scenario / test case management** — create, edit, duplicate, search; Details (precondition, priority/type with colors, PIC, steps)
+- **Scenario / test case management** — create, edit, duplicate, search; Details (precondition, priority/type with colors, PIC, steps); **Cases board** (Table | Board toggle, group by **Priority / Type / Folder** — drag & drop a card to change it)
 - **Expected result** — case-level text + screenshot attachments; shown during Manual Run
 - **Manual Run** — checklist Pass/Fail/Blocked/Skipped with notes & optional bug create (default mode)
 - **Test Runs** — multi-case cycles **grouped by feature**; filter / Select fitur; per-case result; auto-advance; Close/Seal; **Share** report link + **PDF/Excel** download (while OPEN or after CLOSED); progress as colored Passed / Failed / Blocked / Skipped

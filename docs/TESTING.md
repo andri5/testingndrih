@@ -49,7 +49,7 @@ cd frontend && PLAYWRIGHT_BASE_URL=https://testsambilngopi.my.id \
 | Backend Tests | Jest unit suite (49 suites / 466 tests) + backend ESLint | Ya |
 | Security Tests | PostgreSQL service + backend + `npm run test:security` (149 API security tests, OWASP) | Ya (blocking) |
 | Frontend Lint | ESLint `src` | Ya |
-| Frontend Unit Tests | Vitest (`npm test --workspace=frontend`, 31 tests + coverage — termasuk `issueBoard.test.js` & `IssueBoard.test.jsx`) | Ya |
+| Frontend Unit Tests | Vitest (`npm test --workspace=frontend`, 51 tests + coverage — termasuk `issueBoard.test.js`, `IssueBoard.test.jsx`, `caseBoard.test.js`, `ScenarioBoard.test.jsx`) | Ya |
 | Platform E2E | Playwright chromium (`e2e/platform-features-e2e.spec.js`, mocked API) | Ya |
 | Docker Build | Full Docker image build (same Dockerfile as deploy) | Ya |
 | Dependency Audit | `npm run audit:prod` = `npm audit --omit=dev --audit-level=high` | Ya (high & critical) |

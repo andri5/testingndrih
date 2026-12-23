@@ -207,6 +207,7 @@ export async function getUserScenarios(userId, options = {}) {
         folderId: true,
         sortOrder: true,
         ownerId: true,
+        userId: true,
         createdAt: true,
         updatedAt: true,
         folder: { select: { id: true, name: true } },

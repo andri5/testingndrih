@@ -60,6 +60,47 @@ describe('SearchService', () => {
       expect(result.hasMore).toBe(true)
     })
 
+    it('returns board fields and the latest execution as lastResult', async () => {
+      const latest = {
+        id: 'exec-1',
+        status: 'FAILED',
+        totalSteps: 3,
+        passedSteps: 2,
+        failedSteps: 1,
+      }
+      prisma.scenario.findMany.mockResolvedValue([
+        {
+          id: '1',
+          scenarioCode: 'DEMO-00001',
+          name: 'Login Test',
+          priority: 'HIGH',
+          caseType: 'Regression',
+          polarity: 'POSITIVE',
+          userId: 'user-1',
+          ownerId: 'user-1',
+          executions: [latest],
+          _count: { executions: 4, testSteps: 5 },
+        },
+      ])
+      prisma.scenario.count.mockResolvedValue(1)
+
+      const result = await searchScenarios(userId, { query: 'login' })
+
+      const [item] = result.scenarios
+      expect(item.priority).toBe('HIGH')
+      expect(item.caseType).toBe('Regression')
+      expect(item.scenarioCode).toBe('DEMO-00001')
+      expect(item.lastResult).toEqual(latest)
+      expect(item.steps).toBe(5)
+      expect(item.executionCount).toBe(4)
+
+      const select = prisma.scenario.findMany.mock.calls[0][0].select
+      expect(select.priority).toBe(true)
+      expect(select.caseType).toBe(true)
+      expect(select.scenarioCode).toBe(true)
+      expect(select.userId).toBe(true)
+    })
+
     it('should throw error on failure', async () => {
       prisma.scenario.findMany.mockRejectedValue(new Error('DB error'))
 

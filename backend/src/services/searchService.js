@@ -85,19 +85,42 @@ export async function searchScenarios(userId, options = {}) {
       ],
       select: {
         id: true,
+        scenarioCode: true,
         name: true,
         description: true,
+        priority: true,
+        caseType: true,
+        polarity: true,
         url: true,
         steps: true,
         isFavorite: true,
         tags: true,
         folderId: true,
         sortOrder: true,
+        ownerId: true,
+        userId: true,
         createdAt: true,
         updatedAt: true,
         folder: { select: { id: true, name: true } },
+        owner: { select: { id: true, name: true, email: true } },
         _count: {
           select: { executions: true, testSteps: true },
+        },
+        // Latest execution → board card "last result" badge (same shape as GET /api/scenarios)
+        executions: {
+          orderBy: { startTime: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            testType: true,
+            totalSteps: true,
+            passedSteps: true,
+            failedSteps: true,
+            startTime: true,
+            createdAt: true,
+            updatedAt: true,
+          },
         },
       },
     })
@@ -107,8 +130,11 @@ export async function searchScenarios(userId, options = {}) {
     return {
       scenarios: scenarios.map((s) => {
         const mapped = withLiveStepCount(s)
+        const last = s.executions?.[0] || null
+        const { executions, ...rest } = mapped
         return {
-          ...mapped,
+          ...rest,
+          lastResult: last,
           executionCount: s._count.executions,
         }
       }),

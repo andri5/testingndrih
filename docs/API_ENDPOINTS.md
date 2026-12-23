@@ -25,10 +25,10 @@
 
 | Method | Path | Deskripsi |
 |--------|------|-----------|
-| GET | `/` | List skenario user (includes `lastResult`) |
+| GET | `/` | List skenario user (`lastResult`, `userId`, `priority`, `caseType`, `polarity`, `owner` — dipakai board) |
 | POST | `/` | Buat skenario (opsional precondition/`expectedResult`/priority/caseType/ownerId/folderId) |
 | GET | `/:id` | Detail + steps + attachments (`kind`: `GENERAL` \| `EXPECTED_RESULT`) |
-| PUT | `/:id` | Update skenario (+ audit History; supports `expectedResult`) |
+| PUT | `/:id` | Update skenario (+ audit History; supports `expectedResult`). Partial OK — mis. `{ priority }` / `{ caseType }` untuk drag & drop board |
 | DELETE | `/:id` | Hapus skenario |
 | GET | `/:id/runs` | Riwayat execution case + % complete |
 | GET | `/:id/history` | Audit log field changes |
@@ -299,7 +299,7 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 
 | Method | Path | Deskripsi |
 |--------|------|-----------|
-| GET | `/` | Cari skenario |
+| GET | `/` | Cari skenario (mengembalikan field yang sama dengan `GET /api/scenarios`: priority/caseType/polarity/userId/`lastResult`) |
 | GET | `/by-date` | Filter by date |
 | GET | `/recent` | Skenario terbaru |
 | GET | `/most-executed` | Paling sering dijalankan |
