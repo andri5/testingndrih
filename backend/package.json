@@ -56,7 +56,7 @@
     "jsonwebtoken": "9.0.0",
     "multer": "2.5.0",
     "node-cron": "^4.2.1",
-    "node-fetch": "^2.7.0",
+    "node-fetch": "^3.3.2",
     "nodemailer": "^10.6.4",
     "pixelmatch": "^7.2.0",
     "playwright": "^1.58.2",
