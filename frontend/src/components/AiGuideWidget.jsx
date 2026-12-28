@@ -156,16 +156,130 @@ function clampPanelOffset(panel, dx, dy) {
   return { dx: left - baseLeft, dy: top - baseTop }
 }
 
-/** Renders **bold** segments from the AI reply as real bold text (no HTML injection). */
-function renderMessageContent(text) {
+const BULLET_RE = /^[-*•]\s+(.*)$/
+const NUMBERED_RE = /^\d+[.)]\s+(.*)$/
+
+/** Groups raw AI text into paragraph / bullet / numbered blocks (no HTML injection). */
+function parseMessageBlocks(text) {
+  const lines = String(text)
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+  const blocks = []
+  let current = null
+  const flush = () => {
+    if (current && current.items.length) blocks.push(current)
+    current = null
+  }
+
+  for (const raw of lines) {
+    const indented = /^[ \t]+\S/.test(raw)
+    const line = raw.trim()
+    if (!line) {
+      flush()
+      continue
+    }
+    if (indented && current) {
+      // Continuation of the previous paragraph / list item.
+      const lastIndex = current.items.length - 1
+      current.items[lastIndex] = `${current.items[lastIndex]}\n${line}`
+      continue
+    }
+    const bullet = line.match(BULLET_RE)
+    if (bullet) {
+      if (!current || current.type !== 'ul') {
+        flush()
+        current = { type: 'ul', items: [] }
+      }
+      current.items.push(bullet[1].trim())
+      continue
+    }
+    const numbered = line.match(NUMBERED_RE)
+    if (numbered) {
+      if (!current || current.type !== 'ol') {
+        flush()
+        current = { type: 'ol', items: [] }
+      }
+      current.items.push(numbered[1].trim())
+      continue
+    }
+    if (current && current.type === 'p') {
+      current.items.push(line)
+    } else {
+      flush()
+      current = { type: 'p', items: [line] }
+    }
+  }
+  flush()
+  return blocks
+}
+
+/** Renders **bold** and `code` spans from the AI reply (no HTML injection). */
+function renderInline(text, keyPrefix) {
   return String(text)
-    .split(/(\*\*[^*]+\*\*)/g)
+    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
     .map((part, idx) => {
+      const key = `${keyPrefix}-${idx}`
       if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-        return <strong key={idx}>{part.slice(2, -2)}</strong>
+        return (
+          <strong key={key} className="font-semibold">
+            {part.slice(2, -2)}
+          </strong>
+        )
+      }
+      if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+        return (
+          <code
+            key={key}
+            className="rounded border border-surface-border bg-surface-muted px-1 py-0.5 font-mono text-[0.92em]"
+          >
+            {part.slice(1, -1)}
+          </code>
+        )
       }
       return part
     })
+}
+
+/** Renders an AI reply with tidy paragraphs and bullet / numbered lists. */
+function MessageContent({ text }) {
+  return (
+    <div className="space-y-1.5">
+      {parseMessageBlocks(text).map((block, blockIdx) => {
+        const key = `block-${blockIdx}`
+        if (block.type === 'ul') {
+          return (
+            <ul key={key} className="list-disc space-y-1 pl-4 marker:text-brand/60">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="whitespace-pre-line break-words pl-0.5">
+                  {renderInline(item, `${key}-${itemIdx}`)}
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        if (block.type === 'ol') {
+          return (
+            <ol key={key} className="list-decimal space-y-1 pl-4 marker:text-brand/60">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="whitespace-pre-line break-words pl-0.5">
+                  {renderInline(item, `${key}-${itemIdx}`)}
+                </li>
+              ))}
+            </ol>
+          )
+        }
+        const paragraph = block.items.join('\n')
+        const isLead =
+          block.items.length === 1 && paragraph.length <= 90 && paragraph.endsWith(':')
+        const leadClass = isLead ? ' font-semibold' : ''
+        return (
+          <p key={key} className={`whitespace-pre-line break-words${leadClass}`}>
+            {renderInline(paragraph, key)}
+          </p>
+        )
+      })}
+    </div>
+  )
 }
 
 function AssistantAvatar() {
@@ -414,23 +528,23 @@ export default function AiGuideWidget() {
           >
             <div className="flex gap-2">
               <AssistantAvatar />
-              <p className="max-w-[85%] rounded-xl rounded-bl-sm bg-white border border-surface-border text-ink px-3 py-2 font-sans text-[0.8125rem] sm:text-sm leading-relaxed whitespace-pre-wrap break-words">
-                {copy.greeting}
-              </p>
+              <div className="min-w-0 max-w-[calc(100%-2rem)] rounded-xl rounded-bl-sm border border-surface-border bg-white px-3 py-2 font-sans text-[13px] leading-[1.6] text-ink">
+                <MessageContent text={copy.greeting} />
+              </div>
             </div>
 
             {messages.map((m, idx) => (
               <div key={`${m.role}-${idx}`} className={m.role === 'user' ? 'flex justify-end' : 'flex gap-2'}>
                 {m.role === 'assistant' && <AssistantAvatar />}
-                <p
-                  className={
-                    m.role === 'user'
-                      ? 'max-w-[85%] rounded-xl rounded-br-sm bg-brand text-white px-3 py-2 font-sans text-[0.8125rem] sm:text-sm leading-relaxed whitespace-pre-wrap break-words'
-                      : 'max-w-[85%] rounded-xl rounded-bl-sm bg-white border border-surface-border text-ink px-3 py-2 font-sans text-[0.8125rem] sm:text-sm leading-relaxed whitespace-pre-wrap break-words'
-                  }
-                >
-                  {renderMessageContent(m.content)}
-                </p>
+                {m.role === 'user' ? (
+                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl rounded-br-sm bg-brand px-3 py-2 font-sans text-[13px] leading-[1.6] text-white">
+                    {m.content}
+                  </p>
+                ) : (
+                  <div className="min-w-0 max-w-[calc(100%-2rem)] break-words rounded-xl rounded-bl-sm border border-surface-border bg-white px-3 py-2 font-sans text-[13px] leading-[1.6] text-ink">
+                    <MessageContent text={m.content} />
+                  </div>
+                )}
               </div>
             ))}
 
@@ -442,7 +556,7 @@ export default function AiGuideWidget() {
                     type="button"
                     disabled={inputDisabled}
                     onClick={() => sendMessage(question)}
-                    className="w-full text-left font-sans text-[0.8125rem] leading-snug px-3 py-2.5 rounded-lg border border-surface-border bg-white text-ink hover:border-brand hover:text-brand-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full text-left font-sans text-[13px] leading-snug px-3 py-2.5 rounded-lg border border-surface-border bg-white text-ink hover:border-brand hover:text-brand-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {question}
                   </button>
@@ -486,7 +600,7 @@ export default function AiGuideWidget() {
               disabled={inputDisabled}
               maxLength={MAX_MESSAGE_LENGTH}
               aria-label={copy.placeholder}
-              className="flex-1 resize-none max-h-24 min-h-[2.5rem] px-3 py-2 font-sans text-sm leading-relaxed bg-white border border-surface-border rounded-lg focus:ring-1 focus:ring-brand focus:border-brand outline-none text-ink placeholder-ink-subtle disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 resize-none max-h-24 min-h-[2.5rem] px-3 py-2 font-sans text-[13px] leading-[1.5] bg-white border border-surface-border rounded-lg focus:ring-1 focus:ring-brand focus:border-brand outline-none text-ink placeholder-ink-subtle disabled:opacity-50 disabled:cursor-not-allowed"
             />
             <button
               type="submit"
@@ -500,7 +614,7 @@ export default function AiGuideWidget() {
           </form>
 
           {quota && status?.enabled && typeof quota.remaining === 'number' && (
-            <p className="px-3.5 pb-2.5 font-sans text-[0.6875rem] sm:text-xs leading-none text-ink-subtle bg-white shrink-0">
+            <p className="px-3.5 pb-2.5 font-sans text-[11px] leading-none text-ink-subtle bg-white shrink-0">
               {copy.quotaLeft(quota.remaining, quota.dailyLimit)}
             </p>
           )}
