@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import AiGuideWidget from '../AiGuideWidget.jsx'
 import { aiAPI } from '../../services/api'
@@ -101,6 +101,50 @@ describe('AiGuideWidget', () => {
     const strong = await screen.findByText('Test Runs')
     expect(strong.tagName).toBe('STRONG')
     expect(strong.closest('p')).toHaveTextContent('Open Test Runs -> Create Run.')
+  })
+
+  it('renders "-" bullets as a tidy unordered list after the lead-in paragraph', async () => {
+    aiAPI.status.mockResolvedValue(readyStatus)
+    aiAPI.chat.mockResolvedValue({
+      data: {
+        success: true,
+        reply: 'Cara buat skenario test:\n- Buka Cases -> New case\n- Isi Details\n- Simpan',
+      },
+    })
+    renderWidget()
+    await openPanel()
+
+    fireEvent.click(await screen.findByRole('button', { name: TEMPLATES[0] }))
+
+    const list = await screen.findByRole('list')
+    expect(list.tagName).toBe('UL')
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('Buka Cases -> New case')
+    expect(items[1]).toHaveTextContent('Isi Details')
+    expect(items[2]).toHaveTextContent('Simpan')
+    expect(list.previousElementSibling).toHaveTextContent('Cara buat skenario test:')
+    expect(list.previousElementSibling).toHaveClass('font-semibold')
+  })
+
+  it('renders numbered lines as an ordered list and `code` spans as code', async () => {
+    aiAPI.status.mockResolvedValue(readyStatus)
+    aiAPI.chat.mockResolvedValue({
+      data: {
+        success: true,
+        reply: '1. Buka `Cases`\n2. Klik New case\n3. Simpan',
+      },
+    })
+    renderWidget()
+    await openPanel()
+
+    fireEvent.click(await screen.findByRole('button', { name: TEMPLATES[0] }))
+
+    const list = await screen.findByRole('list')
+    expect(list.tagName).toBe('OL')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    const code = await screen.findByText('Cases')
+    expect(code.tagName).toBe('CODE')
   })
 
   it('sends a typed question on Enter and keeps it in history on the next turn', async () => {
