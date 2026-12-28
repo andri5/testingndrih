@@ -208,5 +208,31 @@ describe('aiService', () => {
         code: 'AI_PROVIDER_RATE_LIMIT',
       })
     })
+
+    it('switches to the advanced owner prompt, more history and a bigger token budget in power mode', async () => {
+      enableAi()
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: 'Deep owner answer' } }] }),
+      })
+      global.fetch = fetchMock
+
+      const history = Array.from({ length: 20 }, (_, i) => ({
+        role: i % 2 === 0 ? 'user' : 'assistant',
+        content: `turn ${i}`,
+      }))
+
+      const result = await chatGuide({ message: 'Deep dive', history, lang: 'id', power: true })
+      expect(result.reply).toBe('Deep owner answer')
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.messages[0].content).toContain('owner/advanced mode')
+      expect(body.messages[0].content).toContain('unlimited AI access')
+      expect(body.messages[0].content).toContain('The chat widget renders')
+      expect(body.messages[0].content).not.toContain('Be concise')
+      expect(body.messages).toHaveLength(1 + 16 + 1)
+      expect(body.messages[1].content).toBe('turn 4')
+      expect(body.max_tokens).toBeGreaterThan(700)
+    })
   })
 })

@@ -289,4 +289,28 @@ describe('AiGuideWidget', () => {
     expect(await screen.findByRole('button', { name: TEMPLATES[0] })).toBeInTheDocument()
     expect(sessionStorage.getItem('tsn.aiChat.v1')).toBeNull()
   })
+
+  it('shows the unlimited advanced-mode label and a longer input cap for power users', async () => {
+    aiAPI.status.mockResolvedValue({
+      data: {
+        success: true,
+        enabled: true,
+        model: 'deepseek-chat',
+        quota: {
+          unlimited: true,
+          canUse: true,
+          blockedReason: null,
+          remaining: null,
+          dailyLimit: null,
+          dailyUsed: 3,
+        },
+      },
+    })
+    renderWidget()
+    await openPanel()
+
+    expect(await screen.findByText('Unlimited AI · advanced mode')).toBeInTheDocument()
+    expect(screen.queryByText(/AI questions left today/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ask about this app…')).toHaveAttribute('maxlength', '6000')
+  })
 })
