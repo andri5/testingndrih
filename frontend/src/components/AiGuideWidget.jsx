@@ -14,6 +14,9 @@ const POS_KEY = 'tsn.aiChatPos'
 const MAX_STORED_MESSAGES = 30
 const HISTORY_TURNS = 10
 const MAX_MESSAGE_LENGTH = 2000
+// Power-user accounts (unlimited AI) get a longer input and more chat history.
+const HISTORY_TURNS_POWER = 16
+const MAX_MESSAGE_LENGTH_POWER = 6000
 const DRAG_MARGIN = 8
 
 const COPY = {
@@ -37,6 +40,7 @@ const COPY = {
     errorTimeout: 'The AI took too long to answer. Please try again.',
     quotaLeft: (n, total) =>
       total ? `${n} of ${total} AI questions left today` : `${n} AI question(s) left today`,
+    quotaUnlimited: 'Unlimited AI · advanced mode',
     dragHint: 'Drag to move · double-click to reset position',
     blockedTitle: 'AI is unavailable right now',
     blocked: {
@@ -70,6 +74,7 @@ const COPY = {
     errorTimeout: 'AI terlalu lama menjawab. Coba lagi.',
     quotaLeft: (n, total) =>
       total ? `Sisa ${n} dari ${total} pertanyaan AI hari ini` : `Sisa ${n} pertanyaan AI hari ini`,
+    quotaUnlimited: 'AI tanpa batas · mode lanjutan',
     dragHint: 'Geser untuk pindah · double-click untuk reset posisi',
     blockedTitle: 'AI sedang tidak tersedia',
     blocked: {
@@ -358,6 +363,9 @@ export default function AiGuideWidget() {
   }, [messages, open, sending])
 
   const quota = status?.quota
+  const unlimited = Boolean(quota?.unlimited)
+  const maxMessageLength = unlimited ? MAX_MESSAGE_LENGTH_POWER : MAX_MESSAGE_LENGTH
+  const historyTurns = unlimited ? HISTORY_TURNS_POWER : HISTORY_TURNS
   const blockedReason = !status
     ? null
     : !status.enabled
@@ -375,7 +383,7 @@ export default function AiGuideWidget() {
     setError(null)
     setInput('')
 
-    const userMessage = { role: 'user', content: content.slice(0, MAX_MESSAGE_LENGTH) }
+    const userMessage = { role: 'user', content: content.slice(0, maxMessageLength) }
     const nextMessages = [...messages, userMessage]
     setMessages(nextMessages)
     storeMessages(nextMessages)
@@ -384,7 +392,7 @@ export default function AiGuideWidget() {
     try {
       const res = await aiAPI.chat({
         message: userMessage.content,
-        history: messages.slice(-HISTORY_TURNS),
+        history: messages.slice(-historyTurns),
         lang,
         page: location.pathname,
       })
@@ -598,7 +606,7 @@ export default function AiGuideWidget() {
               onKeyDown={handleKeyDown}
               placeholder={blockedMessage ? copy.blockedTitle : copy.placeholder}
               disabled={inputDisabled}
-              maxLength={MAX_MESSAGE_LENGTH}
+              maxLength={maxMessageLength}
               aria-label={copy.placeholder}
               className="flex-1 resize-none max-h-24 min-h-[2.5rem] px-3 py-2 font-sans text-[13px] leading-[1.5] bg-white border border-surface-border rounded-lg focus:ring-1 focus:ring-brand focus:border-brand outline-none text-ink placeholder-ink-subtle disabled:opacity-50 disabled:cursor-not-allowed"
             />
@@ -613,9 +621,9 @@ export default function AiGuideWidget() {
             </button>
           </form>
 
-          {quota && status?.enabled && typeof quota.remaining === 'number' && (
+          {quota && status?.enabled && (unlimited || typeof quota.remaining === 'number') && (
             <p className="px-3.5 pb-2.5 font-sans text-[11px] leading-none text-ink-subtle bg-white shrink-0">
-              {copy.quotaLeft(quota.remaining, quota.dailyLimit)}
+              {unlimited ? copy.quotaUnlimited : copy.quotaLeft(quota.remaining, quota.dailyLimit)}
             </p>
           )}
         </div>

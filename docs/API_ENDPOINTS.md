@@ -362,6 +362,18 @@ Error umum: `401` API key salah, `402` saldo provider habis, `429` quota/limit h
 `AI_HOURLY_LIMIT_PER_USER` (default 8/jam), `AI_GLOBAL_DAILY_LIMIT` (default 80/hari server).
 `GET /status` mengembalikan `quota.dailyLimit`, `quota.dailyUsed`, `quota.remaining`, `quota.resetsAt`.
 
+**Power user / owner (`services/aiAccess.js`)** — akun di allowlist `AI_POWER_USER_EMAILS` (comma separated,
+case-insensitive; default bila env tidak di-set: `faizalandri04@gmail.com`; isi kosong `AI_POWER_USER_EMAILS=`
+untuk menonaktifkan semua) mendapat:
+- Bebas kuota harian, per jam, dan kuota global server; request-nya juga **tidak** mengurangi `globalRemaining`
+  user lain (tetap dihitung di `dailyUsed`/`hourlyUsed` miliknya sendiri untuk statistik).
+- Bebas rate limit per jam (`AI_RATE_LIMIT_PER_HOUR`).
+- Prompt "owner/advanced mode": jawaban lebih dalam/teknis (boleh Playwright code, selector, CLI, checklist),
+  `max_tokens` default 1800 (`AI_POWER_MAX_REPLY_TOKENS`), riwayat 16 pesan, `message` maks 6000 karakter.
+- Guardrail `aiSafety.js` (dewasa/SARA, anti-exfiltration) tetap berlaku untuk semua akun.
+- `GET /status` mengembalikan `quota.unlimited: true`, `quota.remaining: null`, `quota.dailyLimit: null`,
+  `quota.hourlyLimit: null` (widget menampilkan label "AI tanpa batas · mode lanjutan").
+
 ---
 
 ## Health
@@ -388,6 +400,8 @@ Error umum: `401` API key salah, `402` saldo provider habis, `429` quota/limit h
 | `OPENAI_MODEL` | Model (default `deepseek-chat`) |
 | `AI_RATE_LIMIT_PER_HOUR` | Rate limit request AI per user per jam |
 | `AI_DAILY_LIMIT_PER_USER` / `AI_HOURLY_LIMIT_PER_USER` / `AI_GLOBAL_DAILY_LIMIT` | Quota pemakaian AI |
+| `AI_POWER_USER_EMAILS` | Allowlist email power user (unlimited AI + advanced prompt), dipisah koma. Default bila tidak di-set: `faizalandri04@gmail.com`; kosong = nonaktif |
+| `AI_POWER_MAX_REPLY_TOKENS` | Batas `max_tokens` balasan mode advanced (default 1800) |
 | `AI_TIMEOUT_MS` | Timeout request ke provider AI (default 45000) |
 
 Lihat `.env.example` untuk daftar lengkap.
