@@ -319,6 +319,51 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 
 ---
 
+## AI Assistant — `/api/ai`
+
+Semua endpoint butuh JWT login (`Authorization: Bearer <token>`) dan dibatasi quota per user
+(`AI_HOURLY_LIMIT_PER_USER`, `AI_DAILY_LIMIT_PER_USER`, `AI_GLOBAL_DAILY_LIMIT`) + rate limit per jam
+(`AI_RATE_LIMIT_PER_HOUR`). Provider OpenAI-compatible (default DeepSeek: `OPENAI_BASE_URL=https://api.deepseek.com/v1`,
+`OPENAI_MODEL=deepseek-chat`). `GET /status` tidak memakan rate limit.
+
+| Method | Path | Deskripsi |
+|--------|------|-----------|
+| GET | `/status` | Status AI (`enabled`, `model`) + quota user (`quota.canUse`, `quota.blockedReason`, `quota.remaining`) |
+| POST | `/chat` | AI guide chat. Body: `{ message, history?, lang?, page? }` → `{ success, reply, quota }` |
+| POST | `/explain-failure` | Analisa step gagal. Body: `{ errorDetail }` → `{ success, insight, quota }` |
+| POST | `/suggest-locator` | Saran selector Playwright. Body: `{ step, page?, failedSelector?, locatorSuggestions?, message? }` |
+
+Contoh `POST /api/ai/chat`:
+
+```json
+{
+  "message": "Bagaimana cara membuat Test Run?",
+  "history": [
+    { "role": "user", "content": "Halo" },
+    { "role": "assistant", "content": "Halo! Ada yang bisa saya bantu?" }
+  ],
+  "lang": "id",
+  "page": "/dashboard"
+}
+```
+
+`message` maks 2000 karakter, `history` maks 10 pesan terakhir (role `user` | `assistant`).
+Error umum: `401` API key salah, `402` saldo provider habis, `429` quota/limit habis atau provider rate limit,
+`502`/`504` provider tidak bisa dihubungi/timeout.
+
+**Guardrails (`services/aiSafety.js`)** — dicek sebelum panggil provider, jadi tidak memotong kuota:
+- Konten dewasa/sexual dan konten SARA (menghina/mendiskriminasi suku, agama, ras, golongan) → ditolak.
+- Upaya mengambil prompt sistem, konfigurasi server, kredensial, atau data pengguna lain (termasuk prompt injection) → ditolak.
+- Respons ditolak tetap `200` dengan `{ success: true, blocked: true, reply: "<pesan penolakan>", quota }`.
+- System prompt AI juga memuat aturan keras yang sama (anti-leak, tanpa akses DB/rahasia), dan setiap balasan
+  di-sanitize (`redactSensitiveText` + masking token `sk-...`/`gsk_...`) sebelum dikirim ke browser.
+
+**Kuota harian** (per user, in-memory, reset tengah malam UTC): `AI_DAILY_LIMIT_PER_USER` (default 15/hari),
+`AI_HOURLY_LIMIT_PER_USER` (default 8/jam), `AI_GLOBAL_DAILY_LIMIT` (default 80/hari server).
+`GET /status` mengembalikan `quota.dailyLimit`, `quota.dailyUsed`, `quota.remaining`, `quota.resetsAt`.
+
+---
+
 ## Health
 
 | Method | Path | Deskripsi |
@@ -337,5 +382,12 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 | `SMTP_*` | Email (reset password, notifikasi) |
 | `CORS_ORIGIN` | Origin frontend |
 | `BROWSER_HEADLESS` | Mode Playwright |
+| `AI_ENABLED` | Aktifkan fitur AI (`true`/`false`) |
+| `OPENAI_API_KEY` | API key provider AI (DeepSeek/Groq/OpenAI) — server-side saja |
+| `OPENAI_BASE_URL` | Base URL provider (default `https://api.deepseek.com/v1`) |
+| `OPENAI_MODEL` | Model (default `deepseek-chat`) |
+| `AI_RATE_LIMIT_PER_HOUR` | Rate limit request AI per user per jam |
+| `AI_DAILY_LIMIT_PER_USER` / `AI_HOURLY_LIMIT_PER_USER` / `AI_GLOBAL_DAILY_LIMIT` | Quota pemakaian AI |
+| `AI_TIMEOUT_MS` | Timeout request ke provider AI (default 45000) |
 
 Lihat `.env.example` untuk daftar lengkap.

@@ -516,6 +516,17 @@ export const agentAPI = {
   stats: () => apiClient.get('/agent/stats'),
 }
 
+export const aiAPI = {
+  status: () => apiClient.get('/ai/status', { skipGlobalErrorRedirect: true }),
+
+  chat: ({ message, history = [], lang = 'en', page = '' }) =>
+    apiClient.post(
+      '/ai/chat',
+      { message, history, lang, page },
+      { timeout: 60000, skipGlobalErrorRedirect: true }
+    ),
+}
+
 export const siteAPI = {
   track: (path, lang) =>
     axios.post(`${API_BASE}/site/track`, { path, lang }, { withCredentials: true }),

@@ -31,8 +31,19 @@ const dictionaries = {
   },
 }
 
+function detectDefaultLang() {
+  try {
+    const saved = localStorage.getItem('appLang')
+    if (saved === 'id' || saved === 'en') return saved
+  } catch {
+    /* storage unavailable */
+  }
+  const nav = typeof navigator !== 'undefined' ? navigator.language || '' : ''
+  return nav.toLowerCase().startsWith('id') ? 'id' : 'en'
+}
+
 export const useAppI18nStore = create((set, get) => ({
-  lang: localStorage.getItem('appLang') || 'en',
+  lang: detectDefaultLang(),
   setLang: (lang) => {
     const next = lang === 'id' ? 'id' : 'en'
     localStorage.setItem('appLang', next)

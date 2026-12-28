@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit'
 import { authenticateToken } from '../middleware/auth.js'
 import {
   aiStatusHandler,
+  chatHandler,
   explainFailureHandler,
   suggestLocatorHandler,
 } from '../controllers/aiController.js'
@@ -23,9 +24,13 @@ const aiLimiter = rateLimit({
 })
 
 router.use(authenticateToken)
+
+// Status check must not consume the hourly AI rate limit — the guide widget calls it on open.
+router.get('/status', aiStatusHandler)
+
 router.use(aiLimiter)
 
-router.get('/status', aiStatusHandler)
+router.post('/chat', chatHandler)
 router.post('/explain-failure', explainFailureHandler)
 router.post('/suggest-locator', suggestLocatorHandler)
 
