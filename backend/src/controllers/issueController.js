@@ -3,7 +3,7 @@ import * as issueAttachmentService from '../services/issueAttachmentService.js'
 
 export async function listHandler(req, res, next) {
   try {
-    const { status, source, severity, assigneeId, q, tag, sort, limit = 50, offset = 0 } = req.query
+    const { status, source, severity, assigneeId, q, tag, sort, archived, limit = 50, offset = 0 } = req.query
     const data = await issueService.listIssues(req.user.id, {
       status,
       source,
@@ -12,9 +12,19 @@ export async function listHandler(req, res, next) {
       q,
       tag,
       sort,
+      archived,
       limit: parseInt(limit),
       offset: parseInt(offset),
     })
+    res.json({ success: true, ...data })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function archiveClosedHandler(req, res, next) {
+  try {
+    const data = await issueService.archiveClosedIssues(req.user.id)
     res.json({ success: true, ...data })
   } catch (error) {
     next(error)

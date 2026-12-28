@@ -10,6 +10,7 @@ import {
   updateHandler,
   moveHandler,
   assigneesHandler,
+  archiveClosedHandler,
   uploadAttachmentsHandler,
   deleteAttachmentHandler,
 } from '../controllers/issueController.js'
@@ -34,6 +35,7 @@ router.post(
 )
 /** Board helpers — must stay above `/:issueId`. */
 router.get('/assignees', assigneesHandler)
+router.post('/archive-closed', requireQaWriter, archiveClosedHandler)
 router.get('/:issueId', getHandler)
 router.patch(
   '/:issueId',

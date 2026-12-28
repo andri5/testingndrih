@@ -103,21 +103,40 @@ function issueInclude() {
   }
 }
 
-export async function listIssues(
-  userId,
-  { status, source, severity, assigneeId, q, tag, sort, limit = 50, offset = 0 } = {}
-) {
-  const scopeWhere = {
+/** Bugs a user may see: created by them, or linked to their executions / cases. */
+function ownedScopeWhere(userId) {
+  return {
     OR: [
       { userId },
       { execution: { userId } },
       { scenario: { userId } },
     ],
   }
+}
+
+/**
+ * `active` (default) hides archived bugs, `archived` shows only the archive,
+ * `all` shows both. Booleans are accepted for convenience (`archived=true`).
+ */
+function normalizeArchivedFilter(value) {
+  if (value === true) return 'archived'
+  if (value === false || value == null || value === '') return 'active'
+  const raw = String(value).toLowerCase()
+  if (raw === 'true' || raw === '1' || raw === 'archived') return 'archived'
+  if (raw === 'all') return 'all'
+  return 'active'
+}
+
+export async function listIssues(
+  userId,
+  { status, source, severity, assigneeId, q, tag, sort, archived, limit = 50, offset = 0 } = {}
+) {
+  const scopeWhere = ownedScopeWhere(userId)
   const normalizedStatus = normalizeStatus(status)
   const normalizedSeverity = normalizeSeverity(severity)
   const search = typeof q === 'string' ? q.trim() : ''
   const label = typeof tag === 'string' ? tag.trim() : ''
+  const archivedFilter = normalizeArchivedFilter(archived)
 
   // Filters shared by the result list and the per-column counters (no status filter).
   const commonFilters = [
@@ -136,17 +155,28 @@ export async function listIssues(
         ]
       : []),
   ]
+  const archivedFilters =
+    archivedFilter === 'all'
+      ? []
+      : [archivedFilter === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null }]
 
   const where = {
-    AND: [scopeWhere, ...(normalizedStatus ? [{ status: normalizedStatus }] : []), ...commonFilters],
+    AND: [
+      scopeWhere,
+      ...(normalizedStatus ? [{ status: normalizedStatus }] : []),
+      ...commonFilters,
+      ...archivedFilters,
+    ],
   }
-  const countsWhere = { AND: [scopeWhere, ...commonFilters] }
+  const countsWhere = { AND: [scopeWhere, ...commonFilters, ...archivedFilters] }
+  // Archive badge counter ignores the archived filter so the UI can always show "Arsip (N)".
+  const archivedCountWhere = { AND: [scopeWhere, ...commonFilters, { archivedAt: { not: null } }] }
 
   const orderBy = sort === 'board'
     ? [{ position: 'asc' }, { createdAt: 'desc' }]
     : { createdAt: 'desc' }
 
-  const [issues, total, grouped] = await Promise.all([
+  const [issues, total, grouped, archivedCount] = await Promise.all([
     prisma.issue.findMany({
       where,
       include: issueInclude(),
@@ -160,6 +190,7 @@ export async function listIssues(
       where: countsWhere,
       _count: { _all: true },
     }),
+    prisma.issue.count({ where: archivedCountWhere }),
   ])
 
   const counts = Object.fromEntries(ISSUE_STATUSES.map((s) => [s, 0]))
@@ -167,7 +198,7 @@ export async function listIssues(
     if (row?.status && row.status in counts) counts[row.status] = row._count?._all ?? 0
   }
 
-  return { issues, total, limit, offset, counts }
+  return { issues, total, limit, offset, counts, archivedCount }
 }
 
 export async function getIssueById(userId, issueId) {
@@ -218,7 +249,7 @@ export async function getIssueById(userId, issueId) {
 
 export async function updateIssue(userId, issueId, data = {}) {
   await assertUserCanMutateBugs(userId)
-  await getIssueById(userId, issueId)
+  const existing = await getIssueById(userId, issueId)
 
   const payload = {}
   if (data.status !== undefined) {
@@ -247,6 +278,28 @@ export async function updateIssue(userId, issueId, data = {}) {
     }
   }
   if (data.tags !== undefined) payload.tags = normalizeTags(data.tags)
+  if (data.archived !== undefined) {
+    if (data.archived === true) {
+      const resolvedStatus = payload.status ?? existing.status
+      if (resolvedStatus !== 'CLOSED') {
+        throw Object.assign(new Error('Only closed bugs can be archived'), { status: 400 })
+      }
+      payload.archivedAt = existing.archivedAt ?? new Date()
+    } else if (data.archived === false) {
+      payload.archivedAt = null
+    } else {
+      throw Object.assign(new Error('Invalid archived flag'), { status: 400 })
+    }
+  }
+  // Reopening an archived bug puts it back on the active board automatically.
+  if (
+    payload.status &&
+    payload.status !== 'CLOSED' &&
+    payload.archivedAt === undefined &&
+    existing.archivedAt
+  ) {
+    payload.archivedAt = null
+  }
 
   return prisma.issue.update({
     where: { id: issueId },
@@ -432,11 +485,28 @@ export async function moveIssue(userId, issueId, { status, beforeId, afterId } =
     position = computePositionBetween(refreshedById.get(before.id), refreshedById.get(after.id))
   }
 
+  const updateData = { status: targetStatus, position }
+  // Dragging an archived bug out of Closed puts it back on the active board.
+  if (targetStatus !== 'CLOSED' && issue.archivedAt) updateData.archivedAt = null
+
   return prisma.issue.update({
     where: { id: issueId },
-    data: { status: targetStatus, position },
+    data: updateData,
     include: issueInclude(),
   })
+}
+
+/**
+ * Bulk archive every CLOSED bug still sitting on the board (Jira-style "archive done").
+ * Archived bugs stay readable via `listIssues({ archived: 'archived' | 'all' })`.
+ */
+export async function archiveClosedIssues(userId) {
+  await assertUserCanMutateBugs(userId)
+  const result = await prisma.issue.updateMany({
+    where: { AND: [ownedScopeWhere(userId), { status: 'CLOSED', archivedAt: null }] },
+    data: { archivedAt: new Date() },
+  })
+  return { archived: result?.count ?? 0 }
 }
 
 /** QA writers that can be picked as bug assignee (ADMIN / LEAD / USER, active only). */

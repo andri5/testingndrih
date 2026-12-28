@@ -437,6 +437,7 @@ export const issueAPI = {
   create: (data) => apiClient.post('/issues', data),
   update: (issueId, data) => apiClient.patch(`/issues/${issueId}`, data),
   move: (issueId, data) => apiClient.patch(`/issues/${issueId}/move`, data),
+  archiveClosed: () => apiClient.post('/issues/archive-closed'),
   uploadAttachments: (issueId, files) => {
     const form = new FormData()
     ;[...files].forEach((f) => form.append('files', f))

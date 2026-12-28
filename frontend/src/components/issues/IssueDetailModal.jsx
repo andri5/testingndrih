@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { X, Link2, Paperclip } from 'lucide-react'
+import { Archive, X, Link2, Paperclip } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { issueAPI } from '../../services/api'
 import IssueAttachmentThumbs from './IssueAttachmentThumbs'
@@ -153,6 +153,11 @@ export default function IssueDetailModal({
                 {issue.source === 'MANUAL' ? 'Manual' : 'Auto'}
               </span>
             ) : null}
+            {issue?.archivedAt ? (
+              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-surface-border bg-surface-muted text-ink-muted">
+                Arsip
+              </span>
+            ) : null}
           </div>
           <button
             type="button"
@@ -180,6 +185,9 @@ export default function IssueDetailModal({
                 Dibuat {new Date(issue.createdAt).toLocaleString()}
                 {issue.updatedAt
                   ? ` · Diperbarui ${new Date(issue.updatedAt).toLocaleString()}`
+                  : ''}
+                {issue.archivedAt
+                  ? ` · Diarsipkan ${new Date(issue.archivedAt).toLocaleString()}`
                   : ''}
               </p>
             </div>
@@ -277,6 +285,26 @@ export default function IssueDetailModal({
                   className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded-lg border border-brand/25 bg-brand-soft text-brand-ink hover:bg-brand/15"
                 >
                   <Link2 size={14} /> Share
+                </button>
+              ) : null}
+              {canWrite && issue.archivedAt ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => patch({ archived: false }, 'Arsip dibatalkan')}
+                  className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded-lg border border-surface-border bg-surface text-ink hover:bg-surface-muted disabled:opacity-60"
+                >
+                  <Archive size={14} /> Batalkan arsip
+                </button>
+              ) : null}
+              {canWrite && !issue.archivedAt && issue.status === 'CLOSED' ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => patch({ archived: true }, 'Bug diarsipkan')}
+                  className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded-lg border border-surface-border bg-surface text-ink hover:bg-surface-muted disabled:opacity-60"
+                >
+                  <Archive size={14} /> Arsipkan
                 </button>
               ) : null}
               {canWrite ? (

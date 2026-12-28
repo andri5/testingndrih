@@ -4,7 +4,8 @@ import {
   createIssueFromExecution,
   createManualIssue,
   moveIssue,
-  listAssignees
+  listAssignees,
+  archiveClosedIssues,
 } from '../issueService.js'
 import { prisma } from '../../lib/prisma.js'
 
@@ -110,10 +111,55 @@ describe('issueService', () => {
                 ],
               },
               { status: 'OPEN' },
+              // Archived bugs stay hidden unless the caller opts in.
+              { archivedAt: null },
             ],
           },
         })
       )
+    })
+
+    it('hides archived bugs by default and reports the archive counter', async () => {
+      prisma.issue.findMany.mockResolvedValue([])
+      prisma.issue.count.mockResolvedValueOnce(0).mockResolvedValueOnce(7)
+
+      const result = await listIssues('user-1', {})
+
+      expect(result.issues).toEqual([])
+      expect(result.total).toBe(0)
+      expect(result.archivedCount).toBe(7)
+      const args = prisma.issue.findMany.mock.calls[0][0]
+      expect(args.where.AND).toContainEqual({ archivedAt: null })
+      // The archive counter ignores the archived filter so "Arsip (N)" stays accurate.
+      expect(prisma.issue.count.mock.calls[1][0].where.AND).toContainEqual({
+        archivedAt: { not: null },
+      })
+    })
+
+    it('lists only archived bugs when archived=archived', async () => {
+      prisma.issue.findMany.mockResolvedValue([{ id: 'issue-archived' }])
+      prisma.issue.count.mockResolvedValue(1)
+
+      const result = await listIssues('user-1', { archived: 'archived' })
+
+      expect(result.issues).toHaveLength(1)
+      const args = prisma.issue.findMany.mock.calls[0][0]
+      expect(args.where.AND).toContainEqual({ archivedAt: { not: null } })
+      expect(args.where.AND).not.toContainEqual({ archivedAt: null })
+      expect(prisma.issue.groupBy.mock.calls[0][0].where.AND).toContainEqual({
+        archivedAt: { not: null },
+      })
+    })
+
+    it('includes active + archived bugs when archived=all', async () => {
+      prisma.issue.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
+      prisma.issue.count.mockResolvedValue(2)
+
+      await listIssues('user-1', { archived: 'all' })
+
+      const args = prisma.issue.findMany.mock.calls[0][0]
+      expect(args.where.AND).not.toContainEqual({ archivedAt: null })
+      expect(args.where.AND).not.toContainEqual({ archivedAt: { not: null } })
     })
   })
 
@@ -225,6 +271,142 @@ describe('issueService', () => {
       expect(prisma.issue.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: { assigneeId: null } })
       )
+    })
+
+    it('archives a closed bug by stamping archivedAt', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'CLOSED',
+        archivedAt: null,
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', archivedAt: new Date() })
+
+      await updateIssue('user-1', 'issue-1', { archived: true })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ archivedAt: expect.any(Date) }),
+        })
+      )
+    })
+
+    it('keeps the original archivedAt when archiving twice', async () => {
+      const archivedAt = new Date('2026-12-01T00:00:00Z')
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'CLOSED',
+        archivedAt,
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', archivedAt })
+
+      await updateIssue('user-1', 'issue-1', { archived: true })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { archivedAt } })
+      )
+    })
+
+    it('rejects archiving a bug that is not closed yet', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'OPEN',
+        archivedAt: null,
+      })
+
+      await expect(
+        updateIssue('user-1', 'issue-1', { archived: true })
+      ).rejects.toMatchObject({ status: 400 })
+      expect(prisma.issue.update).not.toHaveBeenCalled()
+    })
+
+    it('allows closing and archiving in the same request', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'IN_PROGRESS',
+        archivedAt: null,
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', status: 'CLOSED' })
+
+      await updateIssue('user-1', 'issue-1', { status: 'CLOSED', archived: true })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'CLOSED',
+            archivedAt: expect.any(Date),
+          }),
+        })
+      )
+    })
+
+    it('unarchives with archived=false', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'CLOSED',
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', archivedAt: null })
+
+      await updateIssue('user-1', 'issue-1', { archived: false })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { archivedAt: null } })
+      )
+    })
+
+    it('reopening an archived bug clears archivedAt automatically', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'CLOSED',
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', status: 'OPEN' })
+
+      await updateIssue('user-1', 'issue-1', { status: 'OPEN' })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: 'OPEN', archivedAt: null },
+        })
+      )
+    })
+  })
+
+  describe('archiveClosedIssues', () => {
+    it('bulk archives every closed bug in the user scope', async () => {
+      prisma.issue.updateMany.mockResolvedValue({ count: 3 })
+
+      const result = await archiveClosedIssues('user-1')
+
+      expect(result).toEqual({ archived: 3 })
+      expect(prisma.issue.updateMany).toHaveBeenCalledWith({
+        where: {
+          AND: [
+            {
+              OR: [
+                { userId: 'user-1' },
+                { execution: { userId: 'user-1' } },
+                { scenario: { userId: 'user-1' } },
+              ],
+            },
+            { status: 'CLOSED', archivedAt: null },
+          ],
+        },
+        data: { archivedAt: expect.any(Date) },
+      })
+    })
+
+    it('is forbidden for VIEWER', async () => {
+      prisma.user.findUnique.mockResolvedValue({ role: 'VIEWER' })
+
+      await expect(archiveClosedIssues('viewer-1')).rejects.toMatchObject({ status: 403 })
+      expect(prisma.issue.updateMany).not.toHaveBeenCalled()
     })
   })
 
@@ -376,6 +558,36 @@ describe('issueService', () => {
         status: 400,
       })
       expect(prisma.issue.update).not.toHaveBeenCalled()
+    })
+
+    it('unarchives a bug dragged out of Closed', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        ...ownedIssue,
+        status: 'CLOSED',
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+
+      const result = await moveIssue('user-1', 'issue-1', { status: 'OPEN' })
+
+      expect(result.status).toBe('OPEN')
+      expect(result.archivedAt).toBeNull()
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: 'OPEN', position: 0, archivedAt: null },
+        })
+      )
+    })
+
+    it('keeps an archived bug archived while it stays in Closed', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        ...ownedIssue,
+        status: 'CLOSED',
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+
+      const result = await moveIssue('user-1', 'issue-1', { status: 'CLOSED' })
+
+      expect(result.archivedAt).toBeUndefined()
     })
 
     it('is forbidden for VIEWER', async () => {
