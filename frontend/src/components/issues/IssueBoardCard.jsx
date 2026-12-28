@@ -74,6 +74,14 @@ export default function IssueBoardCard({ issue, index, canWrite, onOpen }) {
             >
               {issue.source === 'MANUAL' ? 'Manual' : 'Auto'}
             </span>
+            {issue.archivedAt ? (
+              <span
+                className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-surface-border bg-surface-muted text-ink-muted"
+                title={`Diarsipkan ${new Date(issue.archivedAt).toLocaleString()}`}
+              >
+                Arsip
+              </span>
+            ) : null}
             {tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}

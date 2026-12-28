@@ -1,4 +1,4 @@
-import { Link2, Paperclip } from 'lucide-react'
+import { Archive, Link2, Paperclip } from 'lucide-react'
 import SeverityBadge from '../SeverityBadge'
 import IssueAttachmentThumbs from './IssueAttachmentThumbs'
 import ActionTip from '../ActionTip'
@@ -13,6 +13,7 @@ export default function IssueListItem({
   onStatusChange,
   onShare,
   onUploadClick,
+  onArchive,
   onDeleteAttachment,
   onPreview,
   onOpenScenario,
@@ -46,6 +47,14 @@ export default function IssueListItem({
             >
               {issue.source === 'MANUAL' ? 'Manual' : 'Auto'}
             </span>
+            {issue.archivedAt ? (
+              <span
+                className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-surface-border bg-surface-muted text-ink-muted"
+                title={`Diarsipkan ${new Date(issue.archivedAt).toLocaleString()}`}
+              >
+                Arsip
+              </span>
+            ) : null}
             <SeverityBadge severity={issue.severity} />
             {tags.map((tag) => (
               <span
@@ -108,6 +117,17 @@ export default function IssueListItem({
                   <Link2 size={14} /> Share
                 </button>
               </ActionTip>
+              {issue.archivedAt || issue.status === 'CLOSED' ? (
+                <button
+                  type="button"
+                  onClick={() => onArchive?.(issue)}
+                  className="inline-flex items-center justify-center min-h-10 min-w-10 text-xs font-semibold rounded border border-surface-border bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  title={issue.archivedAt ? 'Batalkan arsip' : 'Arsipkan bug'}
+                  aria-label={issue.archivedAt ? 'Batalkan arsip' : 'Arsipkan bug'}
+                >
+                  <Archive size={14} />
+                </button>
+              ) : null}
               <select
                 value={issue.status}
                 onChange={(e) => onStatusChange?.(issue.id, e.target.value)}

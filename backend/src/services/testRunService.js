@@ -189,6 +189,8 @@ export async function listRelatedIssuesForRun(userId, run) {
     where: {
       userId: ownerId,
       OR: or,
+      // Archived (closed & shelved) bugs stay out of run reports and share links.
+      archivedAt: null,
     },
     include: {
       scenario: { select: { id: true, name: true, scenarioCode: true } },

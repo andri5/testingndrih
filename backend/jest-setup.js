@@ -120,6 +120,7 @@ jest.mock('./src/lib/prisma.js', () => {
         findUnique: findUniqueMock,
         findFirst: findFirstMock,
         update: updateMock,
+        updateMany: updateManyMock,
         count: countMock,
         groupBy: jest.fn(() => Promise.resolve([])),
         aggregate: jest.fn(() => Promise.resolve({ _min: { position: null } }))

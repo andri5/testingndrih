@@ -133,15 +133,19 @@ SPA page: `/share/test-runs/:token`.
 
 | Method | Path | Deskripsi |
 |--------|------|-----------|
-| GET | `/` | List issues — filter `?status=OPEN&severity=HIGH&source=MANUAL&assigneeId=…&tag=…&q=…&sort=board\|recent&limit=&offset=`; response menyertakan `counts` per status |
+| GET | `/` | List issues — filter `?status=OPEN&severity=HIGH&source=MANUAL&assigneeId=…&tag=…&q=…&sort=board\|recent&archived=active\|archived\|all&limit=&offset=`; response menyertakan `counts` per status + `archivedCount` |
 | GET | `/assignees` | User aktif (ADMIN/LEAD/USER) yang bisa di-assign ke bug |
-| GET | `/:issueId` | Detail issue (termasuk `assignee`, `attachments`, `number`, `position`, `tags`) |
+| GET | `/:issueId` | Detail issue (termasuk `assignee`, `attachments`, `number`, `position`, `tags`, `archivedAt`) |
 | POST | `/` | Catat bug manual (`title`, `description`, `severity`, `status`, `assigneeId`, `tags`, `scenarioId`, `stepNumber`) |
-| PATCH | `/:issueId` | Update `status` / `severity` / `assigneeId` / `tags` / `title` / `description` / `position` |
+| POST | `/archive-closed` | Arsipkan sekaligus semua bug `CLOSED` milik user (response `{ archived: <jumlah> }`) |
+| PATCH | `/:issueId` | Update `status` / `severity` / `assigneeId` / `tags` / `title` / `description` / `position` / `archived` (`true` hanya untuk bug `CLOSED`; `false` = batalkan arsip) |
 | PATCH | `/:issueId/move` | Geser kartu board: `{ status, beforeId, afterId }` (drag & drop; server hitung `position` di antara tetangga) |
 
 > Issue dibuat otomatis saat eksekusi gagal. Bug manual punya key tampilan `BUG-<number>` (auto increment).
 > Query `q` difilter di `title`/`description` (case-insensitive); `tag` mencocokkan label (exact).
+> **Arsip:** `archived` default `active` (bug ber-`archivedAt` disembunyikan dari papan/list & laporan run).
+> Bug yang di-`CLOSED` bisa diarsipkan satu per satu (`PATCH { archived: true }`) atau sekaligus (`POST /archive-closed`);
+> membuka kembali bug arsip (`status` ≠ `CLOSED`) otomatis menghapus `archivedAt`.
 
 ---
 

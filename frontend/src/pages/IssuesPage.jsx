@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { issueAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
-import { Bug, Plus, RefreshCw, Search, SquareKanban, List, X } from 'lucide-react'
+import { Archive, Bug, Plus, RefreshCw, Search, SquareKanban, List, X } from 'lucide-react'
 import ShareBugModal from '../components/ShareBugModal'
 import IssueBoard from '../components/issues/IssueBoard'
 import IssueDetailModal from '../components/issues/IssueDetailModal'
@@ -45,6 +45,7 @@ export default function IssuesPage() {
   const [view, setView] = useState(readStoredView)
   const [issues, setIssues] = useState([])
   const [counts, setCounts] = useState(DEFAULT_COUNTS)
+  const [archivedCount, setArchivedCount] = useState(0)
   const [assignees, setAssignees] = useState([])
   const [scenarios, setScenarios] = useState([])
   const [loading, setLoading] = useState(true)
@@ -58,6 +59,7 @@ export default function IssuesPage() {
     source: 'ALL',
     assigneeId: 'ALL',
     status: 'ALL',
+    archived: 'active',
   })
 
   const [detailIssueId, setDetailIssueId] = useState(null)
@@ -97,9 +99,11 @@ export default function IssuesPage() {
       if (filters.source !== 'ALL') params.source = filters.source
       if (filters.assigneeId !== 'ALL') params.assigneeId = filters.assigneeId
       if (view === 'list' && filters.status !== 'ALL') params.status = filters.status
+      if (filters.archived !== 'active') params.archived = filters.archived
       const res = await issueAPI.list(params)
       setIssues(res.data.issues || [])
       setCounts({ ...DEFAULT_COUNTS, ...(res.data.counts || {}) })
+      setArchivedCount(res.data.archivedCount ?? 0)
     } catch {
       toast.error('Gagal memuat issues')
     } finally {
@@ -152,12 +156,54 @@ export default function IssuesPage() {
     filters.severity !== 'ALL' ||
     filters.source !== 'ALL' ||
     filters.assigneeId !== 'ALL' ||
+    filters.archived !== 'active' ||
     (view === 'list' && filters.status !== 'ALL')
 
   const clearFilters = () => {
     setSearchText('')
     setTagText('')
-    setFilters({ q: '', tag: '', severity: 'ALL', source: 'ALL', assigneeId: 'ALL', status: 'ALL' })
+    setFilters({
+      q: '',
+      tag: '',
+      severity: 'ALL',
+      source: 'ALL',
+      assigneeId: 'ALL',
+      status: 'ALL',
+      archived: 'active',
+    })
+  }
+
+  /** Hide a closed bug from the board/list; reopening it unarchives automatically. */
+  const handleArchive = async (issue) => {
+    const next = !issue.archivedAt
+    try {
+      await issueAPI.update(issue.id, { archived: next })
+      toast.success(next ? 'Bug diarsipkan' : 'Arsip dibatalkan')
+      await load()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal mengarsipkan bug')
+    }
+  }
+
+  /** Bulk archive every Closed bug so the board does not pile up. */
+  const handleArchiveClosed = async () => {
+    const closedCount = counts.CLOSED ?? 0
+    if (!closedCount || !canWriteBugs) return
+    if (
+      !window.confirm(
+        `Arsipkan ${closedCount} bug berstatus Closed? Bug arsip tidak tampil di papan sampai filter "Arsip" dipilih.`
+      )
+    ) {
+      return
+    }
+    try {
+      const res = await issueAPI.archiveClosed()
+      const archived = res.data?.archived ?? closedCount
+      toast.success(`${archived} bug diarsipkan`)
+      await load()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal mengarsipkan bug')
+    }
   }
 
   const handleMove = async (payload) => {
@@ -187,6 +233,8 @@ export default function IssuesPage() {
       if (updated) {
         setIssues((prev) => prev.map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
       }
+      // Dragging an archived bug out of Closed unarchives it server-side.
+      if (updated && filters.archived !== 'active' && fromStatus !== payload.status) load()
     } catch (err) {
       setIssues(prevIssues)
       setCounts(prevCounts)
@@ -360,6 +408,16 @@ export default function IssuesPage() {
               <option key={u.id} value={u.id}>{u.name || u.email}</option>
             ))}
           </select>
+          <select
+            value={filters.archived}
+            onChange={(e) => setFilters((f) => ({ ...f, archived: e.target.value }))}
+            className={SELECT_CLASS}
+            aria-label="Filter arsip"
+          >
+            <option value="active">Bug aktif</option>
+            <option value="archived">Arsip ({archivedCount})</option>
+            <option value="all">Aktif + arsip</option>
+          </select>
           {view === 'list' ? (
             <select
               value={filters.status}
@@ -380,6 +438,16 @@ export default function IssuesPage() {
             className="min-h-10 w-32 rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-xs text-ink focus:ring-1 focus:ring-brand focus:border-brand outline-none"
             aria-label="Filter label"
           />
+          {canWriteBugs && filters.archived === 'active' && (counts.CLOSED ?? 0) > 0 ? (
+            <button
+              type="button"
+              onClick={handleArchiveClosed}
+              className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg text-xs font-semibold border border-surface-border bg-surface text-ink hover:bg-surface-muted"
+              title="Sembunyikan semua bug Closed ke arsip"
+            >
+              <Archive size={13} /> Arsipkan {counts.CLOSED} Closed
+            </button>
+          ) : null}
           {filtersActive ? (
             <button
               type="button"
@@ -423,6 +491,7 @@ export default function IssuesPage() {
                     onStatusChange={handleStatusChange}
                     onShare={(id) => setShareIssueId(id)}
                     onUploadClick={handleUploadClick}
+                    onArchive={handleArchive}
                     onDeleteAttachment={handleDeleteAttachment}
                     onPreview={setPreviewUrl}
                     onOpenScenario={(scenarioId) => navigate(`/scenarios/${scenarioId}`)}

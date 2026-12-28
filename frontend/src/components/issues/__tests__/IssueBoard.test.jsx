@@ -65,6 +65,37 @@ describe('IssueBoard', () => {
     expect(screen.getAllByText('Belum ada bug')).toHaveLength(1)
   })
 
+  it('marks archived bugs with an Arsip badge', () => {
+    const archived = [
+      {
+        id: 'c1',
+        number: 3,
+        title: 'Bug lama sudah ditutup',
+        status: 'CLOSED',
+        severity: 'LOW',
+        position: 0,
+        source: 'MANUAL',
+        tags: [],
+        archivedAt: '2026-12-20T00:00:00Z',
+        createdAt: '2026-12-01T00:00:00Z',
+        attachments: [],
+      },
+    ]
+    render(
+      <IssueBoard
+        columns={groupIssuesByStatus(archived)}
+        counts={{ OPEN: 0, IN_PROGRESS: 0, CLOSED: 1 }}
+        canWrite
+        onMove={vi.fn()}
+        onOpenIssue={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Arsip')).toBeInTheDocument()
+    expect(screen.getByText('BUG-3')).toBeInTheDocument()
+    expect(screen.getByText('Bug lama sudah ditutup')).toBeInTheDocument()
+  })
+
   it('offers quick-add only to writers', () => {
     const { rerender } = render(
       <IssueBoard columns={columns} counts={counts} canWrite onMove={vi.fn()} />

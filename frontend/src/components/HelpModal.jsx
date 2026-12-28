@@ -122,7 +122,7 @@ const content = {
           {
             num: 2,
             title: 'Share & track',
-            desc: 'Share → public link for developers (no login). Status: Open / In progress / Closed.',
+            desc: 'Share → public link for developers (no login). Status: Open / In progress / Closed. Closed bugs can be archived so the board stays clean — pick the Arsip filter to see them again.',
           },
         ],
       },
