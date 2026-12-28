@@ -1,7 +1,10 @@
 import {
   isAiEnabled,
+  getAiModelName,
   explainFailure,
   suggestLocator,
+  chatGuide,
+  CHAT_MAX_MESSAGE,
 } from '../services/aiService.js'
 import {
   assertAiQuota,
@@ -9,6 +12,7 @@ import {
   getAiQuotaStatus,
   markProviderCooldown,
 } from '../services/aiUsageService.js'
+import { checkChatPolicy, policyRefusalMessage } from '../services/aiSafety.js'
 
 async function withAiQuota(userId, fn) {
   assertAiQuota(userId)
@@ -29,9 +33,46 @@ export async function aiStatusHandler(req, res) {
   res.json({
     success: true,
     enabled: isAiEnabled(),
-    model: isAiEnabled() ? (process.env.OPENAI_MODEL || 'gpt-4o-mini') : null,
+    model: getAiModelName(),
     quota,
   })
+}
+
+export async function chatHandler(req, res, next) {
+  try {
+    const { message, history, lang, page } = req.body || {}
+    const text = typeof message === 'string' ? message.trim() : ''
+    if (!text) {
+      return res.status(400).json({
+        success: false,
+        message: 'message is required',
+      })
+    }
+    if (text.length > CHAT_MAX_MESSAGE) {
+      return res.status(400).json({
+        success: false,
+        message: `message must be at most ${CHAT_MAX_MESSAGE} characters`,
+      })
+    }
+
+    // Guardrail: adult/SARA content and attempts to extract confidential data never reach the provider.
+    const policy = checkChatPolicy(text)
+    if (!policy.allowed) {
+      return res.json({
+        success: true,
+        blocked: true,
+        reply: policyRefusalMessage(policy.category, lang),
+        quota: getAiQuotaStatus(req.user.id),
+      })
+    }
+
+    const result = await withAiQuota(req.user.id, () =>
+      chatGuide({ message: text, history, lang, page })
+    )
+    res.json({ success: true, reply: result.reply, quota: getAiQuotaStatus(req.user.id) })
+  } catch (error) {
+    next(error)
+  }
 }
 
 export async function explainFailureHandler(req, res, next) {

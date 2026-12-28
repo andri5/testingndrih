@@ -12,6 +12,7 @@ import {
   toolsGroupForKey,
 } from '../constants/menuPermissions'
 import HelpModal from './HelpModal'
+import AiGuideWidget from './AiGuideWidget'
 import BrandLogo from './BrandLogo'
 import ScenarioFolderTree from './ScenarioFolderTree'
 import toast from 'react-hot-toast'
@@ -894,6 +895,8 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
       </div>
 
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
+
+      <AiGuideWidget />
     </div>
   )
 }
