@@ -3,8 +3,6 @@
  * Tests full authentication workflows with real API calls
  */
 
-import fetch from 'node-fetch'
-
 const API_URL = 'http://localhost:5001/api'
 const TEST_USER = {
   email: `test-${Date.now()}@testingndrih.local`,

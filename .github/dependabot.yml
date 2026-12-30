@@ -11,8 +11,26 @@ updates:
     commit-message:
       prefix: 'chore'
       include: 'scope'
+    # Majors for these need a coordinated migration PR, not an auto-bump:
+    # - react / react-dom must move together (React 19 breaks a lone react bump)
+    # - tailwindcss v4 is CSS-first and moves the PostCSS plugin out of the core package
+    ignore:
+      - dependency-name: react
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: react-dom
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: tailwindcss
+        update-types:
+          - 'version-update:semver-major'
     # Avoid mega-PRs that mix unrelated major bumps.
     groups:
+      react-runtime:
+        # Keep react and react-dom in lockstep for minor/patch updates.
+        patterns:
+          - 'react'
+          - 'react-dom'
       development-deps:
         dependency-type: development
         update-types:
