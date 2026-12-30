@@ -123,12 +123,14 @@ function statusLabel(status) {
   }
 }
 
-function issueStatusLabel(status) {
+export function issueStatusLabel(status) {
   switch (String(status || '').toUpperCase()) {
     case 'OPEN':
       return 'Open'
     case 'IN_PROGRESS':
       return 'In progress'
+    case 'RESOLVED':
+      return 'Resolved'
     case 'CLOSED':
       return 'Closed'
     default:

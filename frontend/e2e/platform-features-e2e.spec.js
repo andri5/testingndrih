@@ -69,6 +69,23 @@ function mockPlatformApis(page) {
       createdAt: new Date().toISOString(),
       attachments: [],
     },
+    {
+      id: 'issue-2',
+      number: 2,
+      title: 'Login button unresponsive',
+      description: 'Sudah diperbaiki oleh developer',
+      status: 'RESOLVED',
+      severity: 'MEDIUM',
+      source: 'MANUAL',
+      scenarioId: 'scenario-1',
+      scenario: { name: 'Demo Scenario' },
+      stepNumber: null,
+      resolvedByName: 'Dev E2E',
+      resolvedNote: 'Fixed di build 1.2.0',
+      resolvedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      attachments: [],
+    },
   ]
   return page.route('**/api/**', async (route) => {
     const url = route.request().url()
@@ -236,7 +253,7 @@ function mockPlatformApis(page) {
 
       const counts = issues.reduce(
         (acc, item) => ({ ...acc, [item.status]: (acc[item.status] || 0) + 1 }),
-        { OPEN: 0, IN_PROGRESS: 0, CLOSED: 0 }
+        { OPEN: 0, IN_PROGRESS: 0, RESOLVED: 0, CLOSED: 0 }
       )
       return route.fulfill({
         status: 200,
@@ -314,8 +331,12 @@ test.describe('Platform Features E2E', () => {
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 })
     await expect(page.getByRole('heading', { name: 'Open' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'In Progress' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Resolved' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Closed' })).toBeVisible()
     await expect(page.getByText('Step failed: click button')).toBeVisible()
+    // A bug a developer marked Resolved shows up in the Resolved column with the Solved indicator
+    await expect(page.getByText('Login button unresponsive')).toBeVisible()
+    await expect(page.getByText('✓ Solved').first()).toBeVisible()
   })
 
   test('Bug form Case dropdown searches, groups and links a case', async ({ page }) => {
