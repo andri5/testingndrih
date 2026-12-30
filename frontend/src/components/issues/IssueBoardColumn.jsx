@@ -10,6 +10,7 @@ export default function IssueBoardColumn({
   canWrite,
   onOpenIssue,
   onAdd,
+  highlightIds,
 }) {
   const total = typeof count === 'number' ? count : issues.length
   return (
@@ -60,6 +61,7 @@ export default function IssueBoardColumn({
                 index={index}
                 canWrite={canWrite}
                 onOpen={onOpenIssue}
+                highlight={Boolean(highlightIds?.has?.(issue.id))}
               />
             ))}
             {provided.placeholder}

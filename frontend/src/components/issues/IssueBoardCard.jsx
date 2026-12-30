@@ -20,12 +20,16 @@ function shortDate(value) {
 }
 
 /** One bug card on the board (Jira-style): key, severity, title, labels, assignee. */
-export default function IssueBoardCard({ issue, index, canWrite, onOpen }) {
+export default function IssueBoardCard({ issue, index, canWrite, onOpen, highlight }) {
   const key = issueKey(issue)
   const scenarioName = issue.scenario?.name || issue.execution?.scenario?.name || null
   const attachmentCount = issue.attachments?.length || 0
   const assigneeName = issue.assignee?.name || issue.assignee?.email || null
   const tags = Array.isArray(issue.tags) ? issue.tags : []
+  const solvedBy = issue.resolvedByName || null
+  const solvedTitle = solvedBy
+    ? `Diselesaikan oleh ${solvedBy}${issue.resolvedAt ? ` · ${new Date(issue.resolvedAt).toLocaleString('id-ID')}` : ''}`
+    : 'Ditandai selesai oleh developer — menunggu verifikasi QA'
 
   return (
     <Draggable draggableId={issue.id} index={index} isDragDisabled={!canWrite}>
@@ -44,7 +48,9 @@ export default function IssueBoardCard({ issue, index, canWrite, onOpen }) {
           className={`rounded-lg border bg-surface p-2.5 select-none transition-shadow cursor-pointer ${
             snapshot.isDragging
               ? 'border-brand/50 shadow-lg ring-1 ring-brand/30'
-              : 'border-surface-border hover:border-brand/40 hover:shadow-sm'
+              : highlight
+                ? 'border-[#10B981]/60 ring-2 ring-[#10B981]/50 shadow-sm'
+                : 'border-surface-border hover:border-brand/40 hover:shadow-sm'
           }`}
         >
           <div className="flex items-start justify-between gap-2">
@@ -74,6 +80,14 @@ export default function IssueBoardCard({ issue, index, canWrite, onOpen }) {
             >
               {issue.source === 'MANUAL' ? 'Manual' : 'Auto'}
             </span>
+            {issue.status === 'RESOLVED' ? (
+              <span
+                className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-[#10B981]/45 bg-[#ECFDF5] text-[#065F46]"
+                title={solvedTitle}
+              >
+                ✓ Solved
+              </span>
+            ) : null}
             {issue.archivedAt ? (
               <span
                 className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-surface-border bg-surface-muted text-ink-muted"

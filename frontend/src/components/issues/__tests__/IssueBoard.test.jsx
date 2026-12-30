@@ -32,7 +32,7 @@ const issues = [
 ]
 
 const columns = groupIssuesByStatus(issues)
-const counts = { OPEN: 1, IN_PROGRESS: 1, CLOSED: 0 }
+const counts = { OPEN: 1, IN_PROGRESS: 1, RESOLVED: 0, CLOSED: 0 }
 
 describe('IssueBoard', () => {
   it('renders one column per status with its cards, key and labels', () => {
@@ -49,6 +49,7 @@ describe('IssueBoard', () => {
 
     expect(screen.getByRole('heading', { name: 'Open' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'In Progress' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Resolved' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Closed' })).toBeInTheDocument()
 
     expect(screen.getByText('BUG-1')).toBeInTheDocument()
@@ -60,9 +61,43 @@ describe('IssueBoard', () => {
 
     // Column counters come from the server counts (title="<n> bug")
     expect(screen.getAllByTitle('1 bug')).toHaveLength(2)
-    expect(screen.getByTitle('0 bug')).toHaveTextContent('0')
-    // Only the empty Closed column shows the empty state
-    expect(screen.getAllByText('Belum ada bug')).toHaveLength(1)
+    expect(screen.getAllByTitle('0 bug')).toHaveLength(2)
+    // Only the empty Resolved + Closed columns show the empty state
+    expect(screen.getAllByText('Belum ada bug')).toHaveLength(2)
+  })
+
+  it('flags a bug resolved by a developer with a Solved badge', () => {
+    const resolved = [
+      {
+        id: 'r1',
+        number: 4,
+        title: 'Checkout timeout',
+        status: 'RESOLVED',
+        severity: 'HIGH',
+        position: 0,
+        source: 'MANUAL',
+        tags: [],
+        createdAt: '2026-12-05T00:00:00Z',
+        attachments: [],
+        resolvedByName: 'Budi Santoso',
+        resolvedNote: 'Fixed in fix/checkout-timeout',
+        resolvedAt: '2026-12-06T00:00:00Z',
+      },
+    ]
+    render(
+      <IssueBoard
+        columns={groupIssuesByStatus(resolved)}
+        counts={{ OPEN: 0, IN_PROGRESS: 0, RESOLVED: 1, CLOSED: 0 }}
+        canWrite
+        onMove={vi.fn()}
+        onOpenIssue={vi.fn()}
+      />
+    )
+
+    const badge = screen.getByText('✓ Solved')
+    expect(badge).toBeInTheDocument()
+    expect(badge).toHaveAttribute('title', expect.stringContaining('Budi Santoso'))
+    expect(screen.getByText('BUG-4')).toBeInTheDocument()
   })
 
   it('marks archived bugs with an Arsip badge', () => {

@@ -1,16 +1,54 @@
 import { prisma } from '../lib/prisma.js'
 import { assertCanMutateBugs, QA_WRITER_ROLES } from '../constants/roles.js'
 
-const ISSUE_STATUSES = ['OPEN', 'IN_PROGRESS', 'CLOSED']
+const ISSUE_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
+/**
+ * Bugs still in the QA/dev loop (not yet closed). Auto-bug dedup uses this so a bug that a
+ * developer marked Resolved never gets duplicated before QA verifies and closes it.
+ */
+export const ACTIVE_ISSUE_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED']
 const ISSUE_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
 const MAX_TAGS = 5
 const TAG_MAX_LENGTH = 30
+const TITLE_MAX_LENGTH = 200
+const DESCRIPTION_MAX_LENGTH = 5000
 /** Midpoint positions closer than this trigger a column rebalance. */
 const MIN_POSITION_GAP = 1e-6
 
 function normalizeStatus(value) {
   const status = String(value || '').toUpperCase()
   return ISSUE_STATUSES.includes(status) ? status : null
+}
+
+/** Bug title: trimmed, required and length-capped (inline edit + create share this). */
+function normalizeTitle(value) {
+  const title = String(value ?? '').trim().replace(/\s+/g, ' ')
+  if (!title) throw Object.assign(new Error('Title is required'), { status: 400 })
+  if (title.length > TITLE_MAX_LENGTH) {
+    throw Object.assign(new Error(`Title must be ${TITLE_MAX_LENGTH} characters or less`), {
+      status: 400,
+    })
+  }
+  return title
+}
+
+/** Bug description: trimmed, length-capped, blank becomes null. */
+function normalizeDescription(value) {
+  if (value === null || value === undefined) return null
+  const description = String(value).trim()
+  if (!description) return null
+  if (description.length > DESCRIPTION_MAX_LENGTH) {
+    throw Object.assign(
+      new Error(`Description must be ${DESCRIPTION_MAX_LENGTH} characters or less`),
+      { status: 400 }
+    )
+  }
+  return description
+}
+
+/** Developer resolution metadata only makes sense while the bug is Resolved. */
+function clearsResolution(status) {
+  return status === 'OPEN' || status === 'IN_PROGRESS'
 }
 
 function normalizeSeverity(value) {
@@ -55,7 +93,7 @@ async function assertAssignableUser(assigneeId) {
 }
 
 /** Board rank: lower position = higher on the board, new cards go on top. */
-async function nextTopPosition(status) {
+export async function nextTopPosition(status) {
   const row = await prisma.issue.aggregate({
     where: { status },
     _min: { position: true },
@@ -266,8 +304,8 @@ export async function updateIssue(userId, issueId, data = {}) {
     if (!severity) throw Object.assign(new Error('Invalid issue severity'), { status: 400 })
     payload.severity = severity
   }
-  if (data.title !== undefined) payload.title = data.title
-  if (data.description !== undefined) payload.description = data.description
+  if (data.title !== undefined) payload.title = normalizeTitle(data.title)
+  if (data.description !== undefined) payload.description = normalizeDescription(data.description)
   if (data.position !== undefined) {
     const position = Number(data.position)
     if (Number.isNaN(position)) throw Object.assign(new Error('Invalid position'), { status: 400 })
@@ -304,6 +342,16 @@ export async function updateIssue(userId, issueId, data = {}) {
   ) {
     payload.archivedAt = null
   }
+  // Reopening a Resolved bug (Open / In Progress) drops the developer's fix report.
+  if (
+    payload.status &&
+    clearsResolution(payload.status) &&
+    (existing.resolvedAt || existing.resolvedByName)
+  ) {
+    payload.resolvedByName = null
+    payload.resolvedNote = null
+    payload.resolvedAt = null
+  }
 
   return prisma.issue.update({
     where: { id: issueId },
@@ -317,10 +365,8 @@ export async function updateIssue(userId, issueId, data = {}) {
  */
 export async function createManualIssue(userId, payload = {}) {
   await assertUserCanMutateBugs(userId)
-  const title = String(payload.title || '').trim()
-  if (!title) {
-    throw Object.assign(new Error('Title is required'), { status: 400 })
-  }
+  const title = normalizeTitle(payload.title)
+  const description = normalizeDescription(payload.description)
 
   let scenarioId = payload.scenarioId || null
   let executionId = payload.executionId || null
@@ -366,7 +412,7 @@ export async function createManualIssue(userId, payload = {}) {
   return prisma.issue.create({
     data: {
       title,
-      description: payload.description ? String(payload.description) : null,
+      description,
       status,
       severity,
       position,
@@ -404,7 +450,7 @@ export async function createIssueFromExecution(executionId) {
   }
 
   const existing = await prisma.issue.findFirst({
-    where: { executionId, status: { in: ['OPEN', 'IN_PROGRESS'] } },
+    where: { executionId, status: { in: ACTIVE_ISSUE_STATUSES } },
   })
   if (existing) return existing
 
@@ -492,6 +538,12 @@ export async function moveIssue(userId, issueId, { status, beforeId, afterId } =
   const updateData = { status: targetStatus, position }
   // Dragging an archived bug out of Closed puts it back on the active board.
   if (targetStatus !== 'CLOSED' && issue.archivedAt) updateData.archivedAt = null
+  // Dragging a Resolved bug back to Open / In Progress reopens it → clear the dev fix report.
+  if (clearsResolution(targetStatus) && (issue.resolvedAt || issue.resolvedByName)) {
+    updateData.resolvedByName = null
+    updateData.resolvedNote = null
+    updateData.resolvedAt = null
+  }
 
   return prisma.issue.update({
     where: { id: issueId },

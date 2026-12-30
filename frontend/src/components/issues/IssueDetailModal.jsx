@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Archive, X, Link2, Paperclip } from 'lucide-react'
+import { Archive, X, Link2, Paperclip, Pencil, Check, CheckCircle2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { issueAPI } from '../../services/api'
 import IssueAttachmentThumbs from './IssueAttachmentThumbs'
 import { ISSUE_STATUSES } from '../../constants/issueStatus'
 import { SEVERITY_LEVELS, severitySelectClass } from '../../constants/severity'
 import { issueKey } from '../../utils/issueBoard'
+
+/** Keep in sync with backend issueService limits. */
+const TITLE_MAX_LENGTH = 200
+const DESCRIPTION_MAX_LENGTH = 5000
 
 /**
  * Bug detail drawer (Jira-style): edit status/severity/assignee/labels,
@@ -27,12 +31,18 @@ export default function IssueDetailModal({
   const [saving, setSaving] = useState(false)
   const [tagsText, setTagsText] = useState('')
   const [previewUrl, setPreviewUrl] = useState(null)
+  const [editingDetails, setEditingDetails] = useState(false)
+  const [titleText, setTitleText] = useState('')
+  const [descriptionText, setDescriptionText] = useState('')
 
   useEffect(() => {
     if (!open || !issueId) {
       setIssue(null)
       setTagsText('')
       setPreviewUrl(null)
+      setEditingDetails(false)
+      setTitleText('')
+      setDescriptionText('')
       return
     }
     let cancelled = false
@@ -44,6 +54,9 @@ export default function IssueDetailModal({
         const data = res.data.issue
         setIssue(data)
         setTagsText((data?.tags || []).join(', '))
+        setTitleText(data?.title || '')
+        setDescriptionText(data?.description || '')
+        setEditingDetails(false)
       } catch (err) {
         if (!cancelled) toast.error(err.response?.data?.message || 'Gagal memuat detail bug')
       } finally {
@@ -61,14 +74,20 @@ export default function IssueDetailModal({
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       if (previewUrl) setPreviewUrl(null)
-      else onClose?.()
+      else if (editingDetails) {
+        // Esc backs out of the inline edit first instead of closing the whole drawer.
+        setTitleText(issue?.title || '')
+        setDescriptionText(issue?.description || '')
+        setEditingDetails(false)
+      } else onClose?.()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose, previewUrl])
+  }, [open, onClose, previewUrl, editingDetails, issue])
 
+  /** Returns true when the PATCH succeeded (callers keep their edit form open on failure). */
   const patch = async (data, message) => {
-    if (!issue) return
+    if (!issue) return false
     try {
       setSaving(true)
       const res = await issueAPI.update(issue.id, data)
@@ -76,8 +95,10 @@ export default function IssueDetailModal({
       if (updated) setIssue(updated)
       toast.success(message || 'Bug diperbarui')
       onChanged?.(updated)
+      return true
     } catch (err) {
       toast.error(err.response?.data?.message || 'Gagal memperbarui bug')
+      return false
     } finally {
       setSaving(false)
     }
@@ -86,6 +107,34 @@ export default function IssueDetailModal({
   const handleTagsSubmit = async (e) => {
     e.preventDefault()
     await patch({ tags: tagsText }, 'Label diperbarui')
+  }
+
+  const startEditDetails = () => {
+    if (!issue) return
+    setTitleText(issue.title || '')
+    setDescriptionText(issue.description || '')
+    setEditingDetails(true)
+  }
+
+  const cancelEditDetails = () => {
+    setTitleText(issue?.title || '')
+    setDescriptionText(issue?.description || '')
+    setEditingDetails(false)
+  }
+
+  /** CR1: QA can fix a typo / clarify a bug title & description without leaving the drawer. */
+  const handleDetailsSubmit = async (e) => {
+    e.preventDefault()
+    const title = titleText.trim()
+    if (!title) {
+      toast.error('Judul bug tidak boleh kosong')
+      return
+    }
+    const ok = await patch(
+      { title, description: descriptionText.trim() },
+      'Judul & deskripsi diperbarui'
+    )
+    if (ok) setEditingDetails(false)
   }
 
   const handleUpload = async (e) => {
@@ -158,6 +207,18 @@ export default function IssueDetailModal({
                 Arsip
               </span>
             ) : null}
+            {issue?.status === 'RESOLVED' ? (
+              <span
+                className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-[#10B981]/45 bg-[#ECFDF5] text-[#065F46]"
+                title={
+                  issue.resolvedByName
+                    ? `Ditandai Solved oleh ${issue.resolvedByName}`
+                    : 'Ditandai Solved oleh developer'
+                }
+              >
+                Solved
+              </span>
+            ) : null}
           </div>
           <button
             type="button"
@@ -176,8 +237,87 @@ export default function IssueDetailModal({
         ) : (
           <div className="p-4 space-y-4">
             <div>
-              <h2 className="text-lg font-bold text-ink leading-snug break-words">{issue.title}</h2>
-              <p className="mt-1 text-xs text-ink-subtle">
+              {editingDetails ? (
+                <form onSubmit={handleDetailsSubmit} className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="bug-edit-title"
+                      className="block text-xs font-semibold text-ink-muted uppercase tracking-wide"
+                    >
+                      Judul bug
+                    </label>
+                    <input
+                      id="bug-edit-title"
+                      value={titleText}
+                      maxLength={TITLE_MAX_LENGTH}
+                      disabled={disabled}
+                      onChange={(e) => setTitleText(e.target.value)}
+                      placeholder="Ringkasan singkat masalahnya"
+                      className="mt-1 w-full min-h-10 rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-sm font-semibold text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:opacity-60"
+                    />
+                    <p className="mt-1 text-[11px] text-ink-subtle">
+                      {titleText.trim().length}/{TITLE_MAX_LENGTH} karakter · wajib diisi
+                    </p>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="bug-edit-description"
+                      className="block text-xs font-semibold text-ink-muted uppercase tracking-wide"
+                    >
+                      Deskripsi
+                    </label>
+                    <textarea
+                      id="bug-edit-description"
+                      value={descriptionText}
+                      maxLength={DESCRIPTION_MAX_LENGTH}
+                      rows={6}
+                      disabled={disabled}
+                      onChange={(e) => setDescriptionText(e.target.value)}
+                      placeholder="Langkah reproduksi, hasil yang diharapkan vs aktual…"
+                      className="mt-1 w-full rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:opacity-60"
+                    />
+                    <p className="mt-1 text-[11px] text-ink-subtle">
+                      {descriptionText.trim().length}/{DESCRIPTION_MAX_LENGTH} karakter
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={disabled}
+                      className="inline-flex items-center gap-1.5 min-h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold px-3.5 py-2 disabled:opacity-60 transition-colors"
+                    >
+                      <Check size={14} /> Simpan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelEditDetails}
+                      disabled={saving}
+                      className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg text-xs font-semibold border border-surface-border bg-surface text-ink hover:bg-surface-muted disabled:opacity-60"
+                    >
+                      <X size={14} /> Batal
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="text-lg font-bold text-ink leading-snug break-words">
+                      {issue.title}
+                    </h2>
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        onClick={startEditDetails}
+                        disabled={disabled}
+                        aria-label="Edit judul dan deskripsi bug"
+                        title="Edit judul & deskripsi"
+                        className="inline-flex items-center gap-1.5 shrink-0 min-h-8 px-2.5 rounded-lg text-xs font-semibold border border-surface-border bg-surface text-ink hover:bg-surface-muted disabled:opacity-60"
+                      >
+                        <Pencil size={13} /> Edit
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-xs text-ink-subtle">
                 {scenario?.name || 'Tanpa skenario'}
                 {issue.stepNumber != null ? ` · Step ${issue.stepNumber}` : ''}
               </p>
@@ -189,7 +329,9 @@ export default function IssueDetailModal({
                 {issue.archivedAt
                   ? ` · Diarsipkan ${new Date(issue.archivedAt).toLocaleString()}`
                   : ''}
-              </p>
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -256,14 +398,41 @@ export default function IssueDetailModal({
               </form>
             </div>
 
-            <div>
-              <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide">
-                Deskripsi
-              </h3>
-              <p className="mt-1.5 text-sm text-ink whitespace-pre-wrap break-words">
-                {issue.description || '—'}
-              </p>
-            </div>
+            {issue.resolvedByName || issue.resolvedAt || issue.resolvedNote ? (
+              <div className="rounded-lg border border-[#10B981]/45 bg-[#ECFDF5] p-3">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
+                  <CheckCircle2 size={14} /> Ditandai Solved oleh developer
+                </p>
+                <p className="mt-1 text-sm font-medium text-[#065F46]">
+                  {issue.resolvedByName || 'Tanpa nama'}
+                  {issue.resolvedAt
+                    ? ` · ${new Date(issue.resolvedAt).toLocaleString('id-ID')}`
+                    : ''}
+                </p>
+                {issue.resolvedNote ? (
+                  <p className="mt-1.5 text-sm text-ink whitespace-pre-wrap break-words">
+                    {issue.resolvedNote}
+                  </p>
+                ) : null}
+                {canWrite ? (
+                  <p className="mt-2 text-[11px] text-[#065F46]/90">
+                    Verifikasi perbaikannya, lalu ubah status ke Closed bila sudah beres — atau
+                    kembalikan ke Open / In Progress bila bug masih muncul.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {!editingDetails ? (
+              <div>
+                <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide">
+                  Deskripsi
+                </h3>
+                <p className="mt-1.5 text-sm text-ink whitespace-pre-wrap break-words">
+                  {issue.description || '—'}
+                </p>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
               {scenario?.id ? (

@@ -265,6 +265,26 @@ jest.mock('./src/lib/prisma.js', () => {
         findUnique: jest.fn(() => Promise.resolve(null)),
         update: jest.fn((args) => Promise.resolve({ id: args.where.id, ...args.data })),
       },
+      issueShareLink: {
+        create: jest.fn((args) =>
+          Promise.resolve({
+            id: 'bug-share-1',
+            tokenHash: 'hash',
+            prefix: 'tsnbug_abc…',
+            expiresAt: new Date(Date.now() + 30 * 86400000),
+            revokedAt: null,
+            lastAccessedAt: null,
+            createdAt: new Date(),
+            issueId: 'issue-1',
+            createdByUserId: 'user-1',
+            ...args?.data,
+          })
+        ),
+        findMany: jest.fn(() => Promise.resolve([])),
+        findFirst: jest.fn(() => Promise.resolve(null)),
+        findUnique: jest.fn(() => Promise.resolve(null)),
+        update: jest.fn((args) => Promise.resolve({ id: args.where.id, ...args.data })),
+      },
       $transaction: jest.fn(async (arg) => {
         if (typeof arg === 'function') return arg({
           stepResult: { create: jest.fn(() => Promise.resolve({ id: 'sr-1' })) },

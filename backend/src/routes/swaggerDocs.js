@@ -35,7 +35,7 @@ export const platformPaths = {
       summary: 'List test issues (board or list)',
       security: [{ bearerAuth: [] }],
       parameters: [
-        { name: 'status', in: 'query', schema: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'CLOSED'] } },
+        { name: 'status', in: 'query', schema: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] } },
         { name: 'source', in: 'query', schema: { type: 'string', enum: ['AUTO', 'MANUAL'] } },
         { name: 'severity', in: 'query', schema: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] } },
         { name: 'assigneeId', in: 'query', schema: { type: 'string' } },
@@ -84,7 +84,7 @@ export const platformPaths = {
             schema: {
               type: 'object',
               properties: {
-                status: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'CLOSED'] },
+                status: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] },
                 beforeId: { type: 'string', nullable: true },
                 afterId: { type: 'string', nullable: true }
               }

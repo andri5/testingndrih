@@ -2357,6 +2357,17 @@ export default function ScenarioDetailPage() {
               STEP_TYPES={displayStepTypes}
               isDeletingBulk={isDeletingBulk}
             />
+
+            {/* CR3: quick "add step" right under the list so long step lists do not need a scroll back up */}
+            {!showStepForm && (
+              <button
+                type="button"
+                onClick={openAddForm}
+                className="mt-3 w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand/40 bg-brand-soft/40 px-4 py-3 text-sm font-semibold text-brand hover:border-brand/70 hover:bg-brand-soft transition-colors"
+              >
+                <Plus size={16} /> {t.addStep}
+              </button>
+            )}
           </div>
           </>
           )}
@@ -2835,6 +2846,19 @@ export default function ScenarioDetailPage() {
           open={Boolean(shareExecutionId)}
           onClose={() => setShareExecutionId(null)}
         />
+
+        {/* CR3: floating add-step button for long step lists on small screens */}
+        {!showStepForm && (
+          <button
+            type="button"
+            onClick={openAddForm}
+            aria-label={t.addStep}
+            title={t.addStep}
+            className="sm:hidden fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 min-h-12 pl-4 pr-5 rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-semibold shadow-lg shadow-brand/30 mb-[env(safe-area-inset-bottom)]"
+          >
+            <Plus size={18} /> {t.addStep}
+          </button>
+        )}
       </div>
     </Layout>
   )

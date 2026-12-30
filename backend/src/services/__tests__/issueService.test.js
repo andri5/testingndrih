@@ -74,6 +74,25 @@ describe('issueService', () => {
       expect(prisma.issue.create).not.toHaveBeenCalled()
     })
 
+    it('treats a Resolved bug as still active so the execution is not duplicated', async () => {
+      prisma.execution.findUnique.mockResolvedValue({
+        id: 'exec-1',
+        userId: 'user-1',
+        status: 'FAILED',
+        scenario: { name: 'Login Test' },
+        stepResults: []
+      })
+      prisma.issue.findFirst.mockResolvedValue({ id: 'resolved-issue', status: 'RESOLVED' })
+
+      const result = await createIssueFromExecution('exec-1')
+
+      expect(result.id).toBe('resolved-issue')
+      expect(prisma.issue.findFirst).toHaveBeenCalledWith({
+        where: { executionId: 'exec-1', status: { in: ['OPEN', 'IN_PROGRESS', 'RESOLVED'] } },
+      })
+      expect(prisma.issue.create).not.toHaveBeenCalled()
+    })
+
     it('skips auto bug for VIEWER owner', async () => {
       prisma.execution.findUnique.mockResolvedValue({
         id: 'exec-1',
@@ -170,6 +189,7 @@ describe('issueService', () => {
       prisma.issue.groupBy.mockResolvedValue([
         { status: 'OPEN', _count: { _all: 4 } },
         { status: 'IN_PROGRESS', _count: { _all: 2 } },
+        { status: 'RESOLVED', _count: { _all: 1 } },
       ])
 
       const result = await listIssues('user-1', {
@@ -180,7 +200,7 @@ describe('issueService', () => {
         sort: 'board',
       })
 
-      expect(result.counts).toEqual({ OPEN: 4, IN_PROGRESS: 2, CLOSED: 0 })
+      expect(result.counts).toEqual({ OPEN: 4, IN_PROGRESS: 2, RESOLVED: 1, CLOSED: 0 })
       const args = prisma.issue.findMany.mock.calls[0][0]
       expect(args.orderBy).toEqual([{ position: 'asc' }, { createdAt: 'desc' }])
       expect(args.where.AND).toEqual(
@@ -221,6 +241,60 @@ describe('issueService', () => {
       await expect(updateIssue('user-1', 'issue-1', { status: 'DONE' })).rejects.toMatchObject({
         status: 400,
       })
+      expect(prisma.issue.update).not.toHaveBeenCalled()
+    })
+
+    it('trims the inline-edited title and collapses inner whitespace', async () => {
+      prisma.issue.findUnique.mockResolvedValue({ id: 'issue-1', userId: 'user-1' })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1' })
+
+      await updateIssue('user-1', 'issue-1', {
+        title: '  Tombol   bayar\nmati  ',
+        description: '  Gagal setelah klik Bayar  ',
+      })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { title: 'Tombol bayar mati', description: 'Gagal setelah klik Bayar' },
+        })
+      )
+    })
+
+    it('stores a blank description as null', async () => {
+      prisma.issue.findUnique.mockResolvedValue({ id: 'issue-1', userId: 'user-1' })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1' })
+
+      await updateIssue('user-1', 'issue-1', { description: '   ' })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { description: null } })
+      )
+    })
+
+    it('rejects an empty or whitespace-only title', async () => {
+      prisma.issue.findUnique.mockResolvedValue({ id: 'issue-1', userId: 'user-1' })
+
+      await expect(updateIssue('user-1', 'issue-1', { title: '   ' })).rejects.toMatchObject({
+        status: 400,
+      })
+      expect(prisma.issue.update).not.toHaveBeenCalled()
+    })
+
+    it('rejects a title longer than 200 characters', async () => {
+      prisma.issue.findUnique.mockResolvedValue({ id: 'issue-1', userId: 'user-1' })
+
+      await expect(
+        updateIssue('user-1', 'issue-1', { title: 'a'.repeat(201) })
+      ).rejects.toMatchObject({ status: 400 })
+      expect(prisma.issue.update).not.toHaveBeenCalled()
+    })
+
+    it('rejects a description longer than 5000 characters', async () => {
+      prisma.issue.findUnique.mockResolvedValue({ id: 'issue-1', userId: 'user-1' })
+
+      await expect(
+        updateIssue('user-1', 'issue-1', { description: 'a'.repeat(5001) })
+      ).rejects.toMatchObject({ status: 400 })
       expect(prisma.issue.update).not.toHaveBeenCalled()
     })
 
@@ -375,6 +449,50 @@ describe('issueService', () => {
           data: { status: 'OPEN', archivedAt: null },
         })
       )
+    })
+
+    it('reopening a Resolved bug drops the developer fix report', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'RESOLVED',
+        archivedAt: null,
+        resolvedByName: 'Budi Santoso',
+        resolvedNote: 'Fixed in fix/checkout-timeout',
+        resolvedAt: new Date('2026-12-06T00:00:00Z'),
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', status: 'IN_PROGRESS' })
+
+      await updateIssue('user-1', 'issue-1', { status: 'IN_PROGRESS' })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            status: 'IN_PROGRESS',
+            resolvedByName: null,
+            resolvedNote: null,
+            resolvedAt: null,
+          },
+        })
+      )
+    })
+
+    it('keeps the fix report while the bug stays Resolved or is closed', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        id: 'issue-1',
+        userId: 'user-1',
+        status: 'RESOLVED',
+        archivedAt: null,
+        resolvedByName: 'Budi Santoso',
+        resolvedNote: 'Fixed',
+        resolvedAt: new Date('2026-12-06T00:00:00Z'),
+      })
+      prisma.issue.update.mockResolvedValue({ id: 'issue-1', status: 'CLOSED' })
+
+      await updateIssue('user-1', 'issue-1', { status: 'CLOSED' })
+
+      const data = prisma.issue.update.mock.calls[0][0].data
+      expect(data).toEqual({ status: 'CLOSED' })
     })
   })
 
@@ -588,6 +706,47 @@ describe('issueService', () => {
       const result = await moveIssue('user-1', 'issue-1', { status: 'CLOSED' })
 
       expect(result.archivedAt).toBeUndefined()
+    })
+
+    it('clears the developer fix report when a Resolved bug is dragged back', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        ...ownedIssue,
+        status: 'RESOLVED',
+        resolvedByName: 'Budi Santoso',
+        resolvedNote: 'Fixed in fix/checkout-timeout',
+        resolvedAt: new Date('2026-12-06T00:00:00Z'),
+      })
+
+      const result = await moveIssue('user-1', 'issue-1', { status: 'OPEN' })
+
+      expect(result.status).toBe('OPEN')
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            status: 'OPEN',
+            position: 0,
+            resolvedByName: null,
+            resolvedNote: null,
+            resolvedAt: null,
+          },
+        })
+      )
+    })
+
+    it('keeps the developer fix report when a Resolved bug is dragged to Closed', async () => {
+      prisma.issue.findUnique.mockResolvedValue({
+        ...ownedIssue,
+        status: 'RESOLVED',
+        resolvedByName: 'Budi Santoso',
+        resolvedNote: 'Fixed',
+        resolvedAt: new Date('2026-12-06T00:00:00Z'),
+      })
+
+      await moveIssue('user-1', 'issue-1', { status: 'CLOSED' })
+
+      expect(prisma.issue.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'CLOSED', position: 0 } })
+      )
     })
 
     it('is forbidden for VIEWER', async () => {

@@ -1,7 +1,7 @@
 import { prisma } from '../lib/prisma.js'
 import { canReadTeamQa } from '../constants/roles.js'
 import { startManualExecution } from './manualExecutionService.js'
-import { createManualIssue } from './issueService.js'
+import { ACTIVE_ISSUE_STATUSES, createManualIssue } from './issueService.js'
 
 const ITEM_STATUSES = new Set(['NOT_RUN', 'PASSED', 'FAILED', 'BLOCKED', 'SKIPPED'])
 const NOTES_REQUIRED = new Set(['FAILED', 'BLOCKED'])
@@ -333,7 +333,7 @@ export async function updateTestRunItem(userId, runId, itemId, payload = {}) {
         where: {
           userId,
           scenarioId: item.scenarioId,
-          status: { in: ['OPEN', 'IN_PROGRESS'] },
+          status: { in: ACTIVE_ISSUE_STATUSES },
           OR: dedupOr,
         },
         select: { id: true },

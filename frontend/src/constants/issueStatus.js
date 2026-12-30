@@ -18,6 +18,14 @@ export const ISSUE_STATUSES = [
     badgeClass: 'border-[#F59E0B]/45 bg-[#FFFBEB] text-[#92400E]',
   },
   {
+    value: 'RESOLVED',
+    label: 'Resolved',
+    dotClass: 'bg-[#059669]',
+    columnClass: 'border-[#10B981]/45',
+    headerClass: 'text-[#065F46]',
+    badgeClass: 'border-[#10B981]/45 bg-[#ECFDF5] text-[#065F46]',
+  },
+  {
     value: 'CLOSED',
     label: 'Closed',
     dotClass: 'bg-accent',

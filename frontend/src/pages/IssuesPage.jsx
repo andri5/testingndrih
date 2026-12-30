@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { issueAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
-import { Archive, Bug, Plus, RefreshCw, Search, SquareKanban, List, X } from 'lucide-react'
+import { Archive, Bug, Plus, RefreshCw, Search, SquareKanban, List, X, CheckCircle2 } from 'lucide-react'
 import ShareBugModal from '../components/ShareBugModal'
 import IssueBoard from '../components/issues/IssueBoard'
 import IssueDetailModal from '../components/issues/IssueDetailModal'
@@ -12,15 +12,19 @@ import IssueListItem from '../components/issues/IssueListItem'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
 import { SEVERITY_LEVELS } from '../constants/severity'
 import { ISSUE_STATUSES } from '../constants/issueStatus'
-import { groupIssuesByStatus, moveIssueLocally } from '../utils/issueBoard'
+import { groupIssuesByStatus, issueKey, moveIssueLocally } from '../utils/issueBoard'
 import { useAuthStore } from '../store/authStore'
 import ActionTip from '../components/ActionTip'
 import { canMutateBugs } from '../constants/roles'
 import PageSubtitle from '../components/PageSubtitle'
 
 const SEVERITY_OPTIONS = SEVERITY_LEVELS
-const DEFAULT_COUNTS = { OPEN: 0, IN_PROGRESS: 0, CLOSED: 0 }
+const DEFAULT_COUNTS = { OPEN: 0, IN_PROGRESS: 0, RESOLVED: 0, CLOSED: 0 }
 const VIEW_STORAGE_KEY = 'bugs.view'
+/** Realtime-ish refresh: developers resolve shared bugs from their own page, so poll quietly. */
+const POLL_INTERVAL_MS = 15000
+/** How long a freshly resolved card stays highlighted on the board. */
+const HIGHLIGHT_MS = 8000
 const SELECT_CLASS =
   'min-h-10 rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-xs text-ink'
 
@@ -68,6 +72,10 @@ export default function IssuesPage() {
   const [shareIssueId, setShareIssueId] = useState(null)
   const [uploadForIssueId, setUploadForIssueId] = useState(null)
   const [previewUrl, setPreviewUrl] = useState(null)
+  /** Bugs that just flipped to Resolved while we were polling — flashed on the board. */
+  const [solvedHighlightIds, setSolvedHighlightIds] = useState(() => new Set())
+  /** Last seen status per issue id, used to detect "developer just resolved this". */
+  const prevStatusRef = useRef(new Map())
 
   useEffect(() => {
     try {
@@ -102,31 +110,84 @@ export default function IssuesPage() {
     return () => clearTimeout(timer)
   }, [searchText, tagText])
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true)
-      const params = { limit: 500, sort: view === 'board' ? 'board' : 'recent' }
-      if (filters.q) params.q = filters.q
-      if (filters.tag) params.tag = filters.tag
-      if (filters.severity !== 'ALL') params.severity = filters.severity
-      if (filters.source !== 'ALL') params.source = filters.source
-      if (filters.assigneeId !== 'ALL') params.assigneeId = filters.assigneeId
-      if (view === 'list' && filters.status !== 'ALL') params.status = filters.status
-      if (filters.archived !== 'active') params.archived = filters.archived
-      const res = await issueAPI.list(params)
-      setIssues(res.data.issues || [])
-      setCounts({ ...DEFAULT_COUNTS, ...(res.data.counts || {}) })
-      setArchivedCount(res.data.archivedCount ?? 0)
-    } catch {
-      toast.error('Gagal memuat issues')
-    } finally {
-      setLoading(false)
-    }
-  }, [filters, view])
+  const load = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        if (!silent) setLoading(true)
+        const params = { limit: 500, sort: view === 'board' ? 'board' : 'recent' }
+        if (filters.q) params.q = filters.q
+        if (filters.tag) params.tag = filters.tag
+        if (filters.severity !== 'ALL') params.severity = filters.severity
+        if (filters.source !== 'ALL') params.source = filters.source
+        if (filters.assigneeId !== 'ALL') params.assigneeId = filters.assigneeId
+        if (view === 'list' && filters.status !== 'ALL') params.status = filters.status
+        if (filters.archived !== 'active') params.archived = filters.archived
+        const res = await issueAPI.list(params)
+        const nextIssues = res.data.issues || []
+
+        // Silent poll only: a developer resolved a shared bug → toast + flash the card.
+        const prevStatuses = prevStatusRef.current
+        const newlySolved = nextIssues.filter(
+          (issue) =>
+            issue.status === 'RESOLVED' &&
+            prevStatuses.has(issue.id) &&
+            prevStatuses.get(issue.id) !== 'RESOLVED'
+        )
+        if (newlySolved.length > 0) {
+          for (const issue of newlySolved) {
+            const key = issueKey(issue)
+            const who = issue.resolvedByName ? ` oleh ${issue.resolvedByName}` : ''
+            toast.success(`${key ? `${key} · ` : ''}${issue.title} sudah Solved${who}`, {
+              icon: '✅',
+            })
+          }
+          setSolvedHighlightIds((curr) => {
+            const next = new Set(curr)
+            newlySolved.forEach((issue) => next.add(issue.id))
+            return next
+          })
+        }
+        prevStatusRef.current = new Map(nextIssues.map((issue) => [issue.id, issue.status]))
+
+        setIssues(nextIssues)
+        setCounts({ ...DEFAULT_COUNTS, ...(res.data.counts || {}) })
+        setArchivedCount(res.data.archivedCount ?? 0)
+      } catch {
+        if (!silent) toast.error('Gagal memuat issues')
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [filters, view]
+  )
 
   useEffect(() => {
     load()
   }, [load])
+
+  // Poll quietly while the tab is visible so bugs resolved from the public share link land on
+  // the board by themselves (paused while a modal is open so we never fight the user's edits).
+  const pollPaused = Boolean(detailIssueId || createStatus !== null || shareIssueId || previewUrl)
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return
+      if (pollPaused) return
+      load({ silent: true })
+    }
+    const timer = setInterval(tick, POLL_INTERVAL_MS)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [load, pollPaused])
+
+  // Clear the "just solved" flash a few seconds after the latest transition.
+  useEffect(() => {
+    if (solvedHighlightIds.size === 0) return undefined
+    const timer = setTimeout(() => setSolvedHighlightIds(new Set()), HIGHLIGHT_MS)
+    return () => clearTimeout(timer)
+  }, [solvedHighlightIds])
 
   useEffect(() => {
     let cancelled = false
@@ -359,8 +420,9 @@ export default function IssuesPage() {
             </div>
             <button
               type="button"
-              onClick={load}
+              onClick={() => load()}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-surface-border bg-surface hover:bg-surface-muted text-ink"
+              title="Muat ulang (papan juga refresh otomatis tiap 15 detik)"
             >
               <RefreshCw size={14} /> Refresh
             </button>
@@ -451,6 +513,19 @@ export default function IssuesPage() {
             className="min-h-10 w-32 rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-xs text-ink focus:ring-1 focus:ring-brand focus:border-brand outline-none"
             aria-label="Filter label"
           />
+          {(counts.RESOLVED ?? 0) > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setView('list')
+                setFilters((f) => ({ ...f, status: 'RESOLVED' }))
+              }}
+              className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg text-xs font-semibold border border-[#10B981]/45 bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]"
+              title="Developer menandai bug ini sudah diperbaiki — buka daftar untuk verifikasi QA"
+            >
+              <CheckCircle2 size={13} /> {counts.RESOLVED} Solved · perlu verifikasi
+            </button>
+          ) : null}
           {canWriteBugs && filters.archived === 'active' && (counts.CLOSED ?? 0) > 0 ? (
             <button
               type="button"
@@ -484,6 +559,7 @@ export default function IssuesPage() {
                 onMove={handleMove}
                 onOpenIssue={(issue) => setDetailIssueId(issue.id)}
                 onAddToColumn={(status) => setCreateStatus(status)}
+                highlightIds={solvedHighlightIds}
               />
             )}
           </div>

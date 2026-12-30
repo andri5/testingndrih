@@ -6,7 +6,7 @@ import crypto from 'crypto'
 import { prisma } from '../lib/prisma.js'
 import { assertCanMutateBugs } from '../constants/roles.js'
 import { redactObjectSecrets } from '../utils/secretRedaction.js'
-import { getIssueById } from './issueService.js'
+import { getIssueById, nextTopPosition } from './issueService.js'
 
 async function assertUserCanMutateBugs(userId) {
   const user = await prisma.user.findUnique({
@@ -19,6 +19,8 @@ async function assertUserCanMutateBugs(userId) {
 const TOKEN_PREFIX = 'tsnbug_'
 const DEFAULT_EXPIRES_DAYS = 30
 const MAX_EXPIRES_DAYS = 90
+const DEVELOPER_NAME_MAX_LENGTH = 80
+const RESOLUTION_NOTE_MAX_LENGTH = 1000
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex')
@@ -71,6 +73,9 @@ function toPublicIssueDto(issue, failedSteps = []) {
     stepNumber: issue.stepNumber,
     source: issue.source || 'AUTO',
     createdAt: issue.createdAt,
+    resolvedByName: issue.resolvedByName || null,
+    resolvedNote: issue.resolvedNote || null,
+    resolvedAt: issue.resolvedAt,
     scenario: issue.scenario
       ? { name: issue.scenario.name, url: issue.scenario.url || null }
       : issue.execution?.scenario
@@ -164,7 +169,8 @@ export async function revokeIssueShare(userId, issueId, shareId) {
   return serializeShareMeta(updated)
 }
 
-export async function resolvePublicIssueShare(rawToken) {
+/** Validate the raw token and return the active share row (404 revoked/unknown, 410 expired). */
+async function findActiveShare(rawToken) {
   if (!rawToken || !String(rawToken).startsWith(TOKEN_PREFIX)) {
     const err = new Error('Invalid or expired share link')
     err.status = 404
@@ -186,6 +192,11 @@ export async function resolvePublicIssueShare(rawToken) {
     err.status = 410
     throw err
   }
+  return share
+}
+
+export async function getPublicSharedIssue(rawToken) {
+  const share = await findActiveShare(rawToken)
 
   const issue = await prisma.issue.findUnique({
     where: { id: share.issueId },
@@ -276,5 +287,103 @@ export async function resolvePublicIssueShare(rawToken) {
       expiresAt: share.expiresAt?.toISOString?.() || share.expiresAt || null,
     },
     issue: toPublicIssueDto(issue, failedSteps),
+  }
+}
+
+function normalizeDeveloperName(value) {
+  const name = String(value ?? '').trim().replace(/\s+/g, ' ')
+  if (name.length < 2) {
+    const err = new Error('Nama developer wajib diisi (minimal 2 karakter)')
+    err.status = 400
+    throw err
+  }
+  if (name.length > DEVELOPER_NAME_MAX_LENGTH) {
+    const err = new Error(`Nama developer maksimal ${DEVELOPER_NAME_MAX_LENGTH} karakter`)
+    err.status = 400
+    throw err
+  }
+  return name
+}
+
+function normalizeResolutionNote(value) {
+  const note = String(value ?? '').trim()
+  if (note.length > RESOLUTION_NOTE_MAX_LENGTH) {
+    const err = new Error(`Catatan perbaikan maksimal ${RESOLUTION_NOTE_MAX_LENGTH} karakter`)
+    err.status = 400
+    throw err
+  }
+  return note || null
+}
+
+/**
+ * POST /api/public/shared-bugs/:token/resolve
+ *
+ * Developer action from the public share page: report the fix and move the bug to the
+ * RESOLVED column on the QA board. The body is whitelisted — only `developerName` and
+ * `resolutionNote` are read, so title/description (and every other QA field) can never be
+ * changed through a share link. QA still reviews the fix and closes the bug afterwards.
+ */
+export async function markPublicIssueResolved(rawToken, payload = {}) {
+  const share = await findActiveShare(rawToken)
+  const developerName = normalizeDeveloperName(payload?.developerName)
+  const resolutionNote = normalizeResolutionNote(payload?.resolutionNote)
+
+  const issue = await prisma.issue.findUnique({
+    where: { id: share.issueId },
+    select: {
+      id: true,
+      status: true,
+      resolvedAt: true,
+      resolvedByName: true,
+      resolvedNote: true,
+    },
+  })
+  if (!issue) {
+    const err = new Error('Issue not found')
+    err.status = 404
+    throw err
+  }
+  if (issue.status === 'CLOSED') {
+    const err = new Error('Bug ini sudah ditutup oleh QA')
+    err.status = 409
+    throw err
+  }
+
+  // Re-submitting the form on an already Resolved bug refreshes the note but keeps the
+  // original resolvedAt timestamp and board position (idempotent, no duplicate cards).
+  const data = {
+    status: 'RESOLVED',
+    resolvedByName: developerName,
+    resolvedNote: resolutionNote,
+    resolvedAt: issue.resolvedAt || new Date(),
+  }
+  if (issue.status !== 'RESOLVED') {
+    data.position = await nextTopPosition('RESOLVED')
+  }
+
+  const updated = await prisma.issue.update({
+    where: { id: issue.id },
+    data,
+  })
+
+  await prisma.issueShareLink
+    .update({
+      where: { id: share.id },
+      data: { lastAccessedAt: new Date() },
+    })
+    .catch(() => {})
+
+  return {
+    share: {
+      id: share.id,
+      expiresAt: share.expiresAt?.toISOString?.() || share.expiresAt || null,
+    },
+    issue: {
+      id: updated.id,
+      status: updated.status,
+      resolvedByName: updated.resolvedByName || null,
+      resolvedNote: updated.resolvedNote || null,
+      resolvedAt: updated.resolvedAt || null,
+    },
   }
 }

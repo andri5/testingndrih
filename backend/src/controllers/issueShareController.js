@@ -55,8 +55,26 @@ export const issueShareController = {
   /** GET /api/public/shared-bugs/:token */
   async publicGet(req, res) {
     try {
-      const data = await issueShareService.resolvePublicIssueShare(req.params.token)
+      const data = await issueShareService.getPublicSharedIssue(req.params.token)
       res.json({ success: true, ...data })
+    } catch (err) {
+      res.status(err.status || 400).json({ success: false, message: err.message })
+    }
+  },
+
+  /** POST /api/public/shared-bugs/:token/resolve */
+  async publicResolve(req, res) {
+    try {
+      // Only developerName + resolutionNote are forwarded — title/description are QA-only.
+      const data = await issueShareService.markPublicIssueResolved(req.params.token, {
+        developerName: req.body?.developerName,
+        resolutionNote: req.body?.resolutionNote,
+      })
+      res.json({
+        success: true,
+        message: 'Terima kasih! Bug ditandai sudah diperbaiki dan menunggu verifikasi QA.',
+        ...data,
+      })
     } catch (err) {
       res.status(err.status || 400).json({ success: false, message: err.message })
     }

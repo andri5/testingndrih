@@ -23,7 +23,7 @@ export function sortBoardIssues(list = []) {
   })
 }
 
-/** `{ OPEN: [...], IN_PROGRESS: [...], CLOSED: [...] }` from a flat issue list. */
+/** `{ OPEN: [...], IN_PROGRESS: [...], RESOLVED: [...], CLOSED: [...] }` from a flat issue list. */
 export function groupIssuesByStatus(issues = []) {
   const columns = Object.fromEntries(ISSUE_STATUS_VALUES.map((s) => [s, []]))
   for (const issue of issues) {

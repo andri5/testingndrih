@@ -15,6 +15,7 @@ export default function IssueBoard({
   onMove,
   onOpenIssue,
   onAddToColumn,
+  highlightIds,
 }) {
   const handleDragEnd = (dropResult) => {
     const payload = movePayloadForDrop(columns, dropResult)
@@ -33,6 +34,7 @@ export default function IssueBoard({
             canWrite={canWrite}
             onOpenIssue={onOpenIssue}
             onAdd={() => onAddToColumn?.(status.value)}
+            highlightIds={highlightIds}
           />
         ))}
       </div>

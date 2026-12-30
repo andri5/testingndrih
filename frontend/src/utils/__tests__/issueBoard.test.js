@@ -32,16 +32,18 @@ describe('sortBoardIssues / groupIssuesByStatus', () => {
     expect(sorted.map((i) => i.id)).toEqual(['c', 'a', 'b'])
   })
 
-  it('groups a flat list into the three board columns', () => {
+  it('groups a flat list into the four board columns', () => {
     const columns = groupIssuesByStatus([
       issue('o1', 'OPEN', 0),
       issue('p1', 'IN_PROGRESS', 0),
       issue('o2', 'OPEN', -1),
+      issue('r1', 'RESOLVED', 0),
       issue('c1', 'CLOSED', 0),
     ])
-    expect(Object.keys(columns)).toEqual(['OPEN', 'IN_PROGRESS', 'CLOSED'])
+    expect(Object.keys(columns)).toEqual(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'])
     expect(columns.OPEN.map((i) => i.id)).toEqual(['o2', 'o1'])
     expect(columns.IN_PROGRESS.map((i) => i.id)).toEqual(['p1'])
+    expect(columns.RESOLVED.map((i) => i.id)).toEqual(['r1'])
     expect(columns.CLOSED.map((i) => i.id)).toEqual(['c1'])
   })
 })

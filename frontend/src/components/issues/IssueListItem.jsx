@@ -47,6 +47,18 @@ export default function IssueListItem({
             >
               {issue.source === 'MANUAL' ? 'Manual' : 'Auto'}
             </span>
+            {issue.status === 'RESOLVED' ? (
+              <span
+                className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-[#10B981]/45 bg-[#ECFDF5] text-[#065F46]"
+                title={
+                  issue.resolvedByName
+                    ? `Diselesaikan oleh ${issue.resolvedByName}${issue.resolvedAt ? ` · ${new Date(issue.resolvedAt).toLocaleString('id-ID')}` : ''}`
+                    : 'Menunggu verifikasi QA'
+                }
+              >
+                ✓ Solved
+              </span>
+            ) : null}
             {issue.archivedAt ? (
               <span
                 className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border border-surface-border bg-surface-muted text-ink-muted"

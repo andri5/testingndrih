@@ -48,6 +48,8 @@ enum IssueStatus {
   OPEN
   CLOSED
   IN_PROGRESS
+  /// Set by the developer from the public share link (fix reported) — QA verifies then closes.
+  RESOLVED
 }
 
 enum IssueSeverity {
@@ -691,6 +693,11 @@ model Issue {
   tags        String[]        @default([])
   /// Set when a closed bug is archived (hidden from board/list unless the archive filter is on)
   archivedAt  DateTime?
+  /// Developer self-reported fix from the public share link (name is free text, no account needed)
+  resolvedByName String?
+  /// Developer note: root cause / what was fixed
+  resolvedNote   String?
+  resolvedAt     DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   executionId String?
