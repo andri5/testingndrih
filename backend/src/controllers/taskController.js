@@ -91,8 +91,9 @@ export async function assigneesHandler(req, res, next) {
 
 export async function mineHandler(req, res, next) {
   try {
-    const { limit = 500, offset = 0 } = req.query
+    const { scope, limit = 500, offset = 0 } = req.query
     const data = await taskService.listMyTasks(req.user.id, {
+      scope,
       limit: parseInt(limit),
       offset: parseInt(offset),
     })

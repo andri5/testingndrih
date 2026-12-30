@@ -50,6 +50,7 @@ describe('taskService', () => {
   describe('createTask', () => {
     it('creates a task with normalized fields and lands on top of the column', async () => {
       prisma.task.aggregate.mockResolvedValue({ _min: { position: -1 } })
+      prisma.project.update.mockResolvedValue({ taskCounter: 1 })
       prisma.task.create.mockResolvedValue({ id: 't1' })
 
       await createTask('user-1', 'p1', {
@@ -67,10 +68,16 @@ describe('taskService', () => {
           priority: 'HIGH',
           position: -2,
           tags: ['a', 'b'],
+          projectNumber: 1,
           projectId: 'p1',
           userId: 'user-1',
         })
       )
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        data: { taskCounter: { increment: 1 } },
+        select: { taskCounter: true },
+      })
       expect(prisma.task.aggregate).toHaveBeenCalledWith({
         where: { projectId: 'p1', status: 'TODO' },
         _min: { position: true },
@@ -79,6 +86,7 @@ describe('taskService', () => {
 
     it('links an owned scenario and issue', async () => {
       prisma.task.aggregate.mockResolvedValue({ _min: { position: null } })
+      prisma.project.update.mockResolvedValue({ taskCounter: 4 })
       prisma.task.create.mockResolvedValue({ id: 't1' })
       prisma.scenario.findFirst.mockResolvedValue({ id: 's1' })
       prisma.issue.findFirst.mockResolvedValue({ id: 'i1' })
@@ -92,6 +100,7 @@ describe('taskService', () => {
       const data = prisma.task.create.mock.calls[0][0].data
       expect(data.scenarioId).toBe('s1')
       expect(data.issueId).toBe('i1')
+      expect(data.projectNumber).toBe(4)
     })
 
     it('rejects linking a scenario the user does not own', async () => {
@@ -298,6 +307,20 @@ describe('taskService', () => {
         project: { userId: 'user-1' },
         assigneeId: 'user-1',
         archivedAt: null,
+      })
+    })
+
+    it('includes tasks the user created when scope=all', async () => {
+      prisma.task.findMany.mockResolvedValue([{ id: 't2' }])
+      prisma.task.count.mockResolvedValue(1)
+      prisma.task.groupBy.mockResolvedValue([])
+
+      await listMyTasks('user-1', { scope: 'all' })
+
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual({
+        project: { userId: 'user-1' },
+        archivedAt: null,
+        OR: [{ assigneeId: 'user-1' }, { userId: 'user-1' }],
       })
     })
   })

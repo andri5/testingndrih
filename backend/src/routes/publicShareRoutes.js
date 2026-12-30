@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit'
 import { executionShareController } from '../controllers/executionShareController.js'
 import { issueShareController } from '../controllers/issueShareController.js'
 import { testRunShareController } from '../controllers/testRunShareController.js'
+import { projectShareController } from '../controllers/projectShareController.js'
 import { rejectSqlInjection } from '../middleware/sqlInjectionGuard.js'
 
 const publicShareRoutes = Router()
@@ -47,6 +48,12 @@ publicShareRoutes.get(
   '/shared-test-runs/:token',
   shareLimiter,
   testRunShareController.publicGet
+)
+
+publicShareRoutes.get(
+  '/shared-projects/:token',
+  shareLimiter,
+  projectShareController.publicGet
 )
 
 export default publicShareRoutes

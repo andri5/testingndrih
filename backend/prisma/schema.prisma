@@ -148,6 +148,7 @@ model User {
   executionShareLinks    ExecutionShareLink[]
   issueShareLinks        IssueShareLink[]
   testRunShareLinks      TestRunShareLink[]
+  projectShareLinks      ProjectShareLink[]
   issues                 Issue[]
   assignedIssues         Issue[]             @relation("IssueAssignee")
   testRunsCreated        TestRun[]           @relation("TestRunCreator")
@@ -581,6 +582,26 @@ model IssueShareLink {
   @@map("issue_share_links")
 }
 
+/// Public share links for a project's read-only kanban board (report view).
+model ProjectShareLink {
+  id              String    @id @default(cuid())
+  tokenHash       String    @unique
+  prefix          String
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  lastAccessedAt  DateTime?
+  createdAt       DateTime  @default(now())
+  projectId       String
+  createdByUserId String
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([createdByUserId])
+  @@map("project_share_links")
+}
+
 /// Public share links for Test Run reports (open or closed)
 model TestRunShareLink {
   id              String    @id @default(cuid())
@@ -751,12 +772,15 @@ model Project {
   description String?
   color       String?  @default("#0F766E")
   isArchived  Boolean  @default(false)
+  /// Monotonic counter for per-project task numbering (APP-1, APP-2, ...).
+  taskCounter Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   userId      String
 
-  user  User   @relation("ProjectOwner", fields: [userId], references: [id], onDelete: Cascade)
-  tasks Task[]
+  user       User               @relation("ProjectOwner", fields: [userId], references: [id], onDelete: Cascade)
+  tasks      Task[]
+  shareLinks ProjectShareLink[]
 
   @@unique([userId, key])
   @@index([userId])
@@ -768,6 +792,8 @@ model Task {
   id          String       @id @default(cuid())
   /// Human-friendly key suffix (displayed as KEY-<number>), filled by Postgres.
   number      Int          @unique @default(autoincrement())
+  /// Per-project sequential number (APP-1, APP-2, ...). Null for legacy rows (falls back to `number`).
+  projectNumber Int?
   title       String
   description String?
   status      TaskStatus   @default(TODO)

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus, RefreshCw, Search, SquareKanban, X } from 'lucide-react'
+import { ArrowLeft, Plus, RefreshCw, Search, SquareKanban, X, Link2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Layout from '../components/Layout'
 import PageSubtitle from '../components/PageSubtitle'
 import TaskBoard from '../components/tasks/TaskBoard'
 import TaskCreateModal from '../components/tasks/TaskCreateModal'
 import TaskDetailModal from '../components/tasks/TaskDetailModal'
+import ShareProjectModal from '../components/tasks/ShareProjectModal'
 import { projectAPI, taskAPI, scenarioAPI, issueAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import { canMutateQa } from '../constants/roles'
@@ -37,6 +38,7 @@ export default function ProjectBoardPage() {
 
   const [detailTaskId, setDetailTaskId] = useState(null)
   const [createStatus, setCreateStatus] = useState(null)
+  const [shareOpen, setShareOpen] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -187,6 +189,12 @@ export default function ProjectBoardPage() {
               <RefreshCw size={14} /> Refresh
             </button>
             {canWrite ? (
+              <button type="button" onClick={() => setShareOpen(true)}
+                className="inline-flex items-center gap-1.5 min-h-10 rounded-lg border border-surface-border bg-surface hover:bg-surface-muted text-ink text-sm font-semibold px-3.5 py-2">
+                <Link2 size={15} /> Share
+              </button>
+            ) : null}
+            {canWrite ? (
               <button type="button" onClick={() => setCreateStatus('TODO')}
                 className="inline-flex items-center gap-1.5 min-h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-semibold px-3.5 py-2 shadow-sm shadow-brand/20 transition-colors">
                 <Plus size={15} /> Task baru
@@ -265,6 +273,8 @@ export default function ProjectBoardPage() {
         onClose={() => setCreateStatus(null)}
         onCreated={() => load()}
       />
+
+      <ShareProjectModal projectId={projectId} open={shareOpen} onClose={() => setShareOpen(false)} />
     </Layout>
   )
 }

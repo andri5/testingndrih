@@ -10,6 +10,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import SharedRunPage from './pages/SharedRunPage'
 import SharedBugPage from './pages/SharedBugPage'
 import SharedTestRunPage from './pages/SharedTestRunPage'
+import SharedProjectPage from './pages/SharedProjectPage'
 import DashboardPage from './pages/DashboardPage'
 import ScenariosPage from './pages/ScenariosPage'
 import ScenarioDetailPage from './pages/ScenarioDetailPage'
@@ -172,6 +173,7 @@ export default function App() {
         <Route path="/share/runs/:token" element={<SharedRunPage />} />
         <Route path="/share/bugs/:token" element={<SharedBugPage />} />
         <Route path="/share/test-runs/:token" element={<SharedTestRunPage />} />
+        <Route path="/share/projects/:token" element={<SharedProjectPage />} />
 
         {/* Protected Routes */}
         <Route

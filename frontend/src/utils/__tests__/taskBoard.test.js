@@ -22,6 +22,10 @@ describe('taskKey', () => {
     expect(taskKey({ number: 12 })).toBeNull()
     expect(taskKey(null)).toBeNull()
   })
+
+  it('prefers the per-project number over the global fallback', () => {
+    expect(taskKey({ number: 99, projectNumber: 3, project: { key: 'APP' } })).toBe('APP-3')
+  })
 })
 
 describe('sortBoardTasks / groupTasksByStatus', () => {

@@ -24,11 +24,12 @@ export default function MyTasksPage() {
   const [assignees, setAssignees] = useState([])
   const [loading, setLoading] = useState(true)
   const [detailTaskId, setDetailTaskId] = useState(null)
+  const [scope, setScope] = useState('assigned')
 
   const load = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true)
-      const res = await taskAPI.mine({ limit: 500 })
+      const res = await taskAPI.mine({ scope, limit: 500 })
       setTasks(res.data.tasks || [])
       setCounts({ ...DEFAULT_COUNTS, ...(res.data.counts || {}) })
     } catch {
@@ -36,7 +37,7 @@ export default function MyTasksPage() {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [])
+  }, [scope])
 
   useEffect(() => {
     load()
@@ -114,13 +115,41 @@ export default function MyTasksPage() {
                 : 'Mode Viewer: kamu bisa melihat task yang di-assign, tapi tidak bisa memindahnya.'}
             </PageSubtitle>
           </div>
-          <button
-            type="button"
-            onClick={() => load()}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-surface-border bg-surface hover:bg-surface-muted text-ink"
-          >
-            <RefreshCw size={14} /> Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex rounded-lg border border-surface-border bg-surface p-0.5"
+              role="group"
+              aria-label="Scope My Tasks"
+            >
+              <button
+                type="button"
+                onClick={() => setScope('assigned')}
+                aria-pressed={scope === 'assigned'}
+                className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md text-xs font-semibold transition-colors ${
+                  scope === 'assigned' ? 'bg-brand text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Assigned ke saya
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('all')}
+                aria-pressed={scope === 'all'}
+                className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md text-xs font-semibold transition-colors ${
+                  scope === 'all' ? 'bg-brand text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Dibuat + assigned
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => load()}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-surface-border bg-surface hover:bg-surface-muted text-ink"
+            >
+              <RefreshCw size={14} /> Refresh
+            </button>
+          </div>
         </div>
 
         <div className="linear-card p-3">

@@ -302,6 +302,13 @@ export async function createTask(userId, projectId, data = {}) {
 
   const position = await nextTopPosition(projectId, status)
 
+  // Per-project sequential key (APP-1, APP-2, ...) instead of the global `number` sequence.
+  const counter = await prisma.project.update({
+    where: { id: projectId },
+    data: { taskCounter: { increment: 1 } },
+    select: { taskCounter: true },
+  })
+
   return prisma.task.create({
     data: {
       title,
@@ -311,6 +318,7 @@ export async function createTask(userId, projectId, data = {}) {
       position,
       tags: normalizeTags(data.tags),
       dueDate,
+      projectNumber: counter.taskCounter,
       projectId,
       userId,
       scenarioId,
@@ -447,12 +455,19 @@ export async function moveTask(userId, taskId, { status, beforeId, afterId } = {
  * Cross-project "My Tasks": active tasks assigned to the user, inside projects the user owns.
  * Board cards keep their project key (e.g. APP-12) so a single board spans all projects.
  */
-export async function listMyTasks(userId, { limit = 500, offset = 0 } = {}) {
-  const where = {
-    project: { userId },
-    assigneeId: userId,
-    archivedAt: null,
-  }
+export async function listMyTasks(userId, { scope = 'assigned', limit = 500, offset = 0 } = {}) {
+  const where =
+    scope === 'all'
+      ? {
+          project: { userId },
+          archivedAt: null,
+          OR: [{ assigneeId: userId }, { userId }],
+        }
+      : {
+          project: { userId },
+          assigneeId: userId,
+          archivedAt: null,
+        }
 
   const [tasks, total, grouped] = await Promise.all([
     prisma.task.findMany({

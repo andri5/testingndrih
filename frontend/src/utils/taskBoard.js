@@ -1,9 +1,10 @@
 import { TASK_STATUS_VALUES, taskStatusMeta } from '../constants/taskStatus'
 
-/** Jira-style key shown on cards, e.g. `APP-12`. */
+/** Jira-style key shown on cards, e.g. `APP-12` (per-project number, falls back to global). */
 export function taskKey(task) {
   const key = task?.project?.key
-  return task?.number != null && key ? `${key}-${task.number}` : null
+  const number = task?.projectNumber ?? task?.number
+  return number != null && key ? `${key}-${number}` : null
 }
 
 function positionOf(task) {

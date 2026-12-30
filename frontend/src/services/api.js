@@ -465,6 +465,10 @@ export const projectAPI = {
   create: (data) => apiClient.post('/projects', data),
   update: (projectId, data) => apiClient.patch(`/projects/${projectId}`, data),
   delete: (projectId) => apiClient.delete(`/projects/${projectId}`),
+  createShare: (projectId, data = {}) => apiClient.post(`/projects/${projectId}/share`, data),
+  listShares: (projectId) => apiClient.get(`/projects/${projectId}/shares`),
+  revokeShare: (projectId, shareId) =>
+    apiClient.delete(`/projects/${projectId}/shares/${shareId}`),
 }
 
 export const taskAPI = {

@@ -15,6 +15,7 @@ import {
 import { getQuickActionsForRole } from '../constants/quickActions'
 import OnboardingChecklist from '../components/OnboardingChecklist'
 import OpenIssuesWidget from '../components/OpenIssuesWidget'
+import OpenTasksWidget from '../components/OpenTasksWidget'
 import WelcomeSplashModal from '../components/WelcomeSplashModal'
 import ScenarioReminders from '../components/ScenarioReminders'
 import { WELCOME_SPLASH_STORAGE_KEY } from '../constants/welcomeSplash'
@@ -270,6 +271,8 @@ export default function DashboardPage() {
             </div>
 
             <OpenIssuesWidget />
+
+            <OpenTasksWidget />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div className="linear-card p-5">
