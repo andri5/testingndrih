@@ -154,7 +154,10 @@ Workflow: `.github/workflows/deploy-production.yml`
    - build app, recreate app only  
    - attach DB network alias `postgres` (hindari conflict container)  
    - health lokal + publik  
-4. **Production Smoke** — job `Production Smoke` (ubuntu-latest) otomatis menjalankan `frontend/e2e/production-smoke-e2e.spec.js` ke production setelah deploy sukses (cek `/health`, halaman login, redirect `/dashboard` → `/login`). Jika gagal: report diunggah sebagai artifact `production-smoke-report` dan notifikasi Telegram `smoke_failure` dikirim.  
+4. **Production Smoke** — job `Production Smoke` (ubuntu-latest, Node 22) otomatis setelah deploy sukses:  
+   - `npm run audit:prod` (`npm audit --omit=dev --audit-level=critical`) → advisory runtime bersifat **blocking**  
+   - `frontend/e2e/production-smoke-e2e.spec.js` ke production: `/health` (`status`, `environment=production`, `uptime`, `timestamp`), `/api/config/public` harus JSON, `/api/auth/me` tanpa token harus `401` JSON, halaman login, redirect `/dashboard` → `/login`  
+   - Jika gagal: report diunggah sebagai artifact `production-smoke-report` dan notifikasi Telegram `smoke_failure` dikirim.  
 
 ### Secrets (environment `production`)
 
@@ -182,6 +185,22 @@ RUNNER_TOKEN=XXXX sudo -E bash scripts/ops/setup-github-runner.sh
 Cek: GitHub → Settings → Actions → Runners → hijau Idle.
 
 Label: `self-hosted`, `production`, `linux`.
+
+#### Monitoring runner (`Runner Health`)
+
+Workflow `.github/workflows/runner-health.yml` (schedule tiap 4 jam + `workflow_dispatch`):
+
+- `Runner canary` dijadwalkan di `[self-hosted, production]` — hanya mulai kalau runner hidup (pickup normal: detik).
+- `Watchdog` (ubuntu-latest) menunggu 180 detik lalu membaca status canary. Masih `queued` dan tidak ada run `Deploy Production` yang `in_progress` → job gagal, alert Telegram dikirim, lalu run dibatalkan supaya tidak ada canary menggantung di antrean.
+- Runner yang sedang menjalankan deploy (satu job per runner) tidak dianggap outage.
+
+```bash
+# uji manual
+gh workflow run runner-health.yml --ref main
+gh run list --workflow=runner-health.yml --limit 3
+```
+
+Jika alert masuk: cek Settings → Actions → Runners, lalu di VPS jalankan `RUNNER_TOKEN=... sudo -E bash scripts/ops/setup-github-runner.sh`.
 
 ### Rollback cepat
 
@@ -314,7 +333,7 @@ docker exec testingndrih-db psql -U testingndrih_user -d testingndrih -c "drop d
 
 | Gejala | Perbaikan |
 |--------|-----------|
-| Deploy queued, no job | Nyalakan self-hosted runner |
+| Deploy queued, no job | Nyalakan self-hosted runner; alert `Runner Health` masuk Telegram bila canary tetap `queued` > 180 detik |
 | Review deployments tidak muncul | Cek environment `production-gate` + required reviewers |
 | App 502 / P1001 postgres | `docker network connect --alias postgres <app_net> testingndrih-db` lalu restart app |
 | UI masih lama | Rebuild `--no-cache` / `force_no_cache=true`; pastikan `PROD_APP_PATH` = checkout git terbaru |

@@ -3,10 +3,26 @@
  */
 
 import { test, expect } from '@playwright/test'
-import { probeProductionHealth, gotoWithRetry } from './helpers/productionProbe.js'
+import { probeProductionHealth, gotoWithRetry, sleep } from './helpers/productionProbe.js'
 
 const isProductionRun = !!process.env.PLAYWRIGHT_BASE_URL
 const baseURL = (process.env.PLAYWRIGHT_BASE_URL || '').replace(/\/$/, '')
+
+/** GET an API path with a couple of retries — prod can blip right after a deploy. */
+async function apiGetWithRetry(request, path, attempts = 3) {
+  let lastError
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await request.get(`${baseURL}${path}`, { timeout: 20000 })
+      if (res.status() < 500) return res
+      lastError = new Error(`${path} returned HTTP ${res.status()}`)
+    } catch (error) {
+      lastError = error
+    }
+    if (i < attempts - 1) await sleep(2000)
+  }
+  throw lastError
+}
 
 test.describe('Production Smoke', () => {
   test.skip(!isProductionRun, 'Set PLAYWRIGHT_BASE_URL to run production smoke tests')
@@ -31,7 +47,36 @@ test.describe('Production Smoke', () => {
       expect(result.body.status).toBe('maintenance')
     } else {
       expect(result.body.status).toBe('ok')
+      expect(result.body.environment, 'Deployed app must run with NODE_ENV=production').toBe(
+        'production'
+      )
+      expect(typeof result.body.uptime, '/health uptime must be a number').toBe('number')
+      expect(result.body.uptime).toBeGreaterThan(0)
+      const healthTime = Date.parse(result.body.timestamp)
+      expect(Number.isFinite(healthTime), '/health timestamp must be ISO-8601').toBe(true)
+      expect(
+        Math.abs(Date.now() - healthTime),
+        'VPS clock drifts more than 15 minutes from the runner clock'
+      ).toBeLessThan(15 * 60 * 1000)
     }
+  })
+
+  test('public config API responds with JSON', async ({ request }) => {
+    const res = await apiGetWithRetry(request, '/api/config/public')
+    expect(res.status()).toBe(200)
+    expect(res.headers()['content-type']).toContain('application/json')
+    const body = await res.json()
+    expect(body).toHaveProperty('turnstileSiteKey')
+    expect(typeof body.turnstileSiteKey).toBe('string')
+  })
+
+  test('API rejects unauthenticated access with JSON 401', async ({ request }) => {
+    const res = await apiGetWithRetry(request, '/api/auth/me')
+    expect(res.status()).toBe(401)
+    expect(res.headers()['content-type']).toContain('application/json')
+    const body = await res.json()
+    expect(body.success).toBe(false)
+    expect(typeof body.message).toBe('string')
   })
 
   test.describe('browser smoke', () => {
