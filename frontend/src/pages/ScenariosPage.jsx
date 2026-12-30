@@ -1,6 +1,15 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, HelpCircle, Plus, Zap, LayoutTemplate, FileSpreadsheet } from 'lucide-react'
+import {
+  ChevronDown,
+  HelpCircle,
+  Plus,
+  Zap,
+  LayoutTemplate,
+  FileSpreadsheet,
+  SquareKanban,
+  Table2,
+} from 'lucide-react'
 import Layout from '../components/Layout'
 import { Card, Button, Alert, Spinner } from '../components/ui'
 import ExportFormatButton, { SoftIconBadge } from '../components/ExportFormatButton'
@@ -21,6 +30,13 @@ import { canMutateQa } from '../constants/roles'
 import { executionAPI, testRunAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import PageSubtitle from '../components/PageSubtitle'
+import ScenarioBoard from '../components/cases/ScenarioBoard'
+import { CASE_BOARD_GROUPS } from '../constants/caseBoard'
+import {
+  applyScenarioMove,
+  folderLabelFor as caseFolderLabel,
+  groupScenarios,
+} from '../utils/caseBoard'
 const i18n = {
     title: 'Cases',
     subtitle:
@@ -48,6 +64,21 @@ const i18n = {
       'Upload Excel (.xlsx). Ctrl+Click to download the Manual QA template.',
 }
 
+const CASES_VIEW_KEY = 'cases.view'
+const CASES_GROUP_KEY = 'cases.groupBy'
+const TABLE_PAGE_SIZE = 15
+/** Board view loads a bigger slice than one table page (backend caps take at 500). */
+const BOARD_TAKE = 300
+const CASE_GROUP_VALUES = CASE_BOARD_GROUPS.map((g) => g.value)
+
+function readStoredValue(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback
+  } catch {
+    return fallback
+  }
+}
+
 export default function ScenariosPage() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
@@ -68,6 +99,15 @@ export default function ScenariosPage() {
   const [panelCaseId, setPanelCaseId] = useState(null)
   const [bulkExecuteStatus, setBulkExecuteStatus] = useState(null) // null | 'running' | 'done'
   const [bulkResults, setBulkResults] = useState([]) // [{id, name, status, executionId}]
+
+  // Cases board: Table | Board view + "Group by" (priority / caseType / folder)
+  const [view, setView] = useState(() =>
+    readStoredValue(CASES_VIEW_KEY, 'table') === 'board' ? 'board' : 'table'
+  )
+  const [groupBy, setGroupBy] = useState(() => {
+    const stored = readStoredValue(CASES_GROUP_KEY, 'priority')
+    return CASE_GROUP_VALUES.includes(stored) ? stored : 'priority'
+  })
 
   const {
     scenarios,
@@ -117,16 +157,24 @@ export default function ScenariosPage() {
     [folderTree]
   )
   const t = i18n
-  const pageSize = pagination.take || 15
+  const isBoard = view === 'board'
+  const pageSize = TABLE_PAGE_SIZE
+  const takeForView = isBoard ? BOARD_TAKE : pageSize
   const casePage = Math.floor((pagination.skip || 0) / pageSize)
   const caseTotalPages = Math.max(1, Math.ceil((pagination.total || 0) / pageSize))
 
+  const boardColumns = useMemo(
+    () => (isBoard ? groupScenarios(scenarios, groupBy, folderOptions) : []),
+    [isBoard, scenarios, groupBy, folderOptions]
+  )
+  const boardTruncated = isBoard && (pagination.total || 0) > scenarios.length
+
   const refreshList = useCallback(
     (search = '') => {
-      fetchScenarios(0, pageSize, search, { favoritesOnly, tag: filterTag })
+      fetchScenarios(0, takeForView, search, { favoritesOnly, tag: filterTag })
       fetchFolders()
     },
-    [fetchScenarios, fetchFolders, pageSize, favoritesOnly, filterTag]
+    [fetchScenarios, fetchFolders, takeForView, favoritesOnly, filterTag]
   )
 
   // Close menu when clicking outside
@@ -140,20 +188,37 @@ export default function ScenariosPage() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Load scenarios when folder / filters change
+  // Load scenarios when folder / filters / view change (board loads a bigger slice)
   useEffect(() => {
-    fetchScenarios(0, pageSize, '', { favoritesOnly, tag: filterTag })
+    fetchScenarios(0, view === 'board' ? BOARD_TAKE : pageSize, '', { favoritesOnly, tag: filterTag })
     fetchTags()
     setPanelCaseId(null)
-  }, [selectedFolderKey])
+  }, [selectedFolderKey, view])
+
+  // Persist the view toggle + group-by so returning users keep their board setup
+  useEffect(() => {
+    try {
+      localStorage.setItem(CASES_VIEW_KEY, view)
+    } catch {
+      /* storage unavailable — toggle still works for this session */
+    }
+  }, [view])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CASES_GROUP_KEY, groupBy)
+    } catch {
+      /* ignore */
+    }
+  }, [groupBy])
 
   const handleSearch = (query) => {
     if (searchTimeout) clearTimeout(searchTimeout)
     const timeout = setTimeout(() => {
       if (query.trim()) {
-        fetchScenarios(0, pageSize, query)
+        fetchScenarios(0, takeForView, query)
       } else {
-        fetchScenarios(0, pageSize)
+        fetchScenarios(0, takeForView)
       }
     }, 300)
     setSearchTimeout(timeout)
@@ -161,17 +226,17 @@ export default function ScenariosPage() {
 
   const handleFavoritesChange = (value) => {
     setFavoritesOnly(value)
-    fetchScenarios(0, pageSize, '', { favoritesOnly: value, tag: filterTag })
+    fetchScenarios(0, takeForView, '', { favoritesOnly: value, tag: filterTag })
   }
 
   const handleTagFilterChange = (tag) => {
     setFilterTag(tag)
-    fetchScenarios(0, pageSize, '', { favoritesOnly, tag })
+    fetchScenarios(0, takeForView, '', { favoritesOnly, tag })
   }
 
   const handleFolderDrop = async (payload) => {
     // Layout already moved via API; refresh filtered list for active folder
-    await fetchScenarios(0, pageSize, '', { favoritesOnly, tag: filterTag })
+    await fetchScenarios(0, takeForView, '', { favoritesOnly, tag: filterTag })
     if (payload?.scenarioId && panelCaseId === payload.scenarioId && selectedFolderKey !== 'all') {
       setPanelCaseId(null)
     }
@@ -237,8 +302,42 @@ export default function ScenariosPage() {
       await moveScenarios(ids, folderId, sortOrders)
       toast.success('Urutan case disimpan')
     } catch (err) {
-      await fetchScenarios(0, pageSize, '', { favoritesOnly, tag: filterTag })
+      await fetchScenarios(0, takeForView, '', { favoritesOnly, tag: filterTag })
       toast.error(err.message || 'Gagal mengubah urutan')
+    }
+  }
+
+  // Cases board: drop = ubah priority / caseType (PUT) atau pindah folder (POST /move)
+  const handleBoardMove = async (payload) => {
+    const scenario = scenarios.find((s) => s.id === payload.scenarioId)
+    if (!scenario) return
+    if (scenario.userId && scenario.userId !== user?.id) {
+      toast.error('Hanya pemilik case yang bisa mengubah case ini')
+      return
+    }
+    const previous = scenarios
+    useScenarioStore.setState({ scenarios: applyScenarioMove(previous, payload) })
+    const label =
+      payload.groupBy === 'folder'
+        ? payload.folderId
+          ? folderOptions.find((f) => f.id === payload.folderId)?.label || 'folder'
+          : 'Tanpa folder'
+        : payload.value
+    try {
+      if (payload.groupBy === 'folder') {
+        await scenarioAPI.move([payload.scenarioId], payload.folderId)
+        toast.success(`Dipindah ke ${label}`)
+      } else {
+        const what = payload.groupBy === 'caseType' ? 'Type' : 'Priority'
+        await scenarioAPI.update(payload.scenarioId, undefined, undefined, undefined, {
+          [payload.field]: payload.value,
+        })
+        toast.success(`${what} → ${label}`)
+      }
+      await fetchFolders()
+    } catch (err) {
+      useScenarioStore.setState({ scenarios: previous })
+      toast.error(err.response?.data?.message || err.message || 'Gagal memindahkan case')
     }
   }
 
@@ -323,7 +422,7 @@ export default function ScenariosPage() {
 
   const handleFilterChange = async (filter) => {
     if (filter === 'recent') {
-      fetchScenarios(0, pageSize)
+      fetchScenarios(0, takeForView)
     } else if (filter === 'active') {
       try {
         const response = await fetch('/api/scenarios/stats', {
@@ -994,7 +1093,58 @@ export default function ScenariosPage() {
           </Card>
         )}
 
-        {/* Repository list + Testiny-style right detail panel */}
+        {/* View toggle (Table | Board) + Group by */}
+        {!showCreateForm && !editingScenario && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              className="inline-flex rounded-lg border border-surface-border bg-surface p-0.5"
+              role="group"
+              aria-label="Tampilan case"
+            >
+              <button
+                type="button"
+                onClick={() => setView('table')}
+                aria-pressed={!isBoard}
+                className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md text-xs font-semibold transition-colors ${
+                  !isBoard ? 'bg-brand text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Table2 size={14} /> Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('board')}
+                aria-pressed={isBoard}
+                className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md text-xs font-semibold transition-colors ${
+                  isBoard ? 'bg-brand text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <SquareKanban size={14} /> Board
+              </button>
+            </div>
+            {isBoard ? (
+              <div className="flex items-center gap-2">
+                <label htmlFor="case-group-by" className="text-xs font-medium text-ink-muted">
+                  Group by
+                </label>
+                <select
+                  id="case-group-by"
+                  value={groupBy}
+                  onChange={(e) => setGroupBy(e.target.value)}
+                  className="min-h-10 rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-xs text-ink"
+                >
+                  {CASE_BOARD_GROUPS.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {/* Repository list / board + Testiny-style right detail panel */}
         {!showCreateForm && !editingScenario && (
           <div
             className={
@@ -1004,6 +1154,30 @@ export default function ScenariosPage() {
             }
           >
             <div className="min-w-0 w-full max-w-full overflow-hidden space-y-3 relative z-0">
+              {isBoard ? (
+                <>
+                  <ScenarioBoard
+                    columns={boardColumns}
+                    groupBy={groupBy}
+                    dragEnabled={canWrite}
+                    canDrag={(s) => canWrite && (!s.userId || s.userId === user?.id)}
+                    folderLabelFor={(s) => caseFolderLabel(s, folderOptions)}
+                    onMove={handleBoardMove}
+                    onOpenScenario={(s) => setPanelCaseId(s.id)}
+                    onToggleFavorite={canWrite ? (s) => handleToggleFavorite(s.id) : undefined}
+                  />
+                  {isLoading ? (
+                    <p className="text-xs text-ink-subtle text-center">Memuat…</p>
+                  ) : null}
+                  {boardTruncated ? (
+                    <p className="text-xs text-ink-muted">
+                      Menampilkan {scenarios.length} dari {pagination.total} case — perjelas filter
+                      atau pilih folder untuk mempersempit board.
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+              <>
               <ScenarioRepositoryTable
                 scenarios={scenarios}
                 selectedIds={selectedIds}
@@ -1064,6 +1238,8 @@ export default function ScenariosPage() {
                     </Button>
                   </div>
                 </div>
+              )}
+              </>
               )}
             </div>
 

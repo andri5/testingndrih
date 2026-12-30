@@ -1,5 +1,4 @@
 import nodemailer from 'nodemailer'
-import { getFrontendUrl } from '../utils/frontendUrl.js'
 
 /**
  * Email service using Nodemailer
@@ -112,75 +111,6 @@ export async function sendPasswordResetEmail(email, resetToken, resetUrl) {
 }
 
 /**
- * Send welcome email to new user
- * @param {string} email - User email
- * @param {string} name - User name
- */
-export async function sendWelcomeEmail(email, name) {
-  try {
-    const mailOptions = {
-      from: process.env.SMTP_FROM || 'Test Sambil Ngopi <noreply@testsambilngopi.local>',
-      to: email,
-      subject: 'Welcome to Test Sambil Ngopi!',
-      html: `
-        <div style="font-family: Arial, sans-serif; color: #333;">
-          <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px;">
-            <h2 style="color: #5E6AD2;">Welcome to Test Sambil Ngopi!</h2>
-            
-            <p>Hello ${name || 'User'},</p>
-            
-            <p>Thank you for signing up! Your account has been successfully created.</p>
-            
-            <p>You can now log in and start creating automated test scenarios.</p>
-            
-            <div style="margin: 30px 0;">
-              <a href="${getFrontendUrl()}/login" style="background-color: #5E6AD2; color: white; padding: 12px 30px; text-decoration: none; border-radius: 4px; display: inline-block;">
-                Login Now
-              </a>
-            </div>
-            
-            <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
-            
-            <p style="color: #999; font-size: 12px;">
-              This is an automated email. Please do not reply to this email.
-            </p>
-          </div>
-        </div>
-      `,
-      text: `
-        Welcome to Test Sambil Ngopi!
-        
-        Hello ${name || 'User'},
-        
-        Thank you for signing up! Your account has been successfully created.
-        
-        You can now log in and start creating automated test scenarios.
-        
-        Visit: ${getFrontendUrl()}/login
-        
-        This is an automated email. Please do not reply to this email.
-      `
-    }
-
-    const result = await getTransporter().sendMail(mailOptions)
-    
-    console.log(`[Email Service] Welcome email sent to ${email}:`, result.messageId)
-    
-    return {
-      success: true,
-      messageId: result.messageId
-    }
-  } catch (error) {
-    console.error(`[Email Service] Failed to send welcome email to ${email}:`, error.message)
-    // Don't throw, as this is non-critical
-    return {
-      success: false,
-      error: error.message
-    }
-  }
-}
-
-/**
  * Send test failure / alert email
  */
 export async function sendTestAlertEmail(email, subject, payload) {
@@ -207,20 +137,6 @@ export async function sendTestAlertEmail(email, subject, payload) {
   } catch (error) {
     console.error(`[Email Service] Alert email failed: ${error.message}`)
     if (process.env.NODE_ENV === 'production') throw error
-    return { success: false, error: error.message }
-  }
-}
-
-/**
- * Verify email transporter is working
- */
-export async function verifyEmailService() {
-  try {
-    await getTransporter().verify()
-    console.log('[Email Service] SMTP connection verified successfully')
-    return { success: true }
-  } catch (error) {
-    console.error('[Email Service] SMTP connection failed:', error.message)
     return { success: false, error: error.message }
   }
 }

@@ -60,7 +60,7 @@
 
 ### Core testing
 - **Feature folders** — organize Test Repository as **1 folder = 1 fitur**, **1 case = 1 flow**
-- **Scenario / test case management** — create, edit, duplicate, search; Details (precondition, priority/type with colors, PIC, steps)
+- **Scenario / test case management** — create, edit, duplicate, search; Details (precondition, priority/type with colors, PIC, steps); **Cases board** (Table | Board toggle, group by **Priority / Type / Folder** — drag & drop a card to change it)
 - **Expected result** — case-level text + screenshot attachments; shown during Manual Run
 - **Manual Run** — checklist Pass/Fail/Blocked/Skipped with notes & optional bug create (default mode)
 - **Test Runs** — multi-case cycles **grouped by feature**; filter / Select fitur; per-case result; auto-advance; Close/Seal; **Share** report link + **PDF/Excel** download (while OPEN or after CLOSED); progress as colored Passed / Failed / Blocked / Skipped
@@ -83,11 +83,12 @@
 
 ### Platform
 - **Environments** — variables with `{{var}}` substitution per environment
-- **Issue tracker** — auto-create issues from failed executions
+- **Issue tracker (Jira-style board)** — auto-create issues from failed executions; drag & drop across Open / In Progress / Closed columns, key `BUG-n`, assignee, labels, filters, detail drawer, plus a List view
 - **Analytics & reports** — trends, flaky steps, PDF/HTML export
 - **Notifications** — email & webhook on failure
 - **CI API** — run scenarios via API token (`/api/ci/run/:scenarioId`)
 - **User management** — admin CRUD, roles (ADMIN / LEAD / USER / VIEWER) with recommended menus, activity log
+- **Global search (Ctrl/Cmd+K)** — one command palette searches cases, bugs (incl. archived, or by key `BUG-12`), test runs, folders, chains, environments, schedules and users at once, then jumps straight to the result (↑/↓ to move, Enter to open, Esc to close)
 - **Dashboard reminders** — unfinished/stuck/draft cases; hide/show panel
 - **Welcome splash** — one-time modal after registration
 

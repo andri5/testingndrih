@@ -6,7 +6,7 @@ import {
 } from '../constants/menuPermissions.js'
 import { getRoleMenuPreset, NON_ADMIN_ROLES } from '../constants/roles.js'
 
-export const USER_ENABLED_MENUS_KEY = 'user_enabled_menus'
+const USER_ENABLED_MENUS_KEY = 'user_enabled_menus'
 
 /**
  * Global catalog of menus available to non-admin roles.

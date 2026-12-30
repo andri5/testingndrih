@@ -5,9 +5,9 @@ import { issueAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '../store/authStore'
 import { canMutateBugs } from '../constants/roles'
+import { ISSUE_STATUSES, OPEN_ISSUE_STATUSES, issueStatusLabel } from '../constants/issueStatus'
 
-const OPEN_STATUSES = new Set(['OPEN', 'IN_PROGRESS'])
-const STATUS_OPTIONS = ['OPEN', 'IN_PROGRESS', 'CLOSED']
+const OPEN_STATUSES = new Set(OPEN_ISSUE_STATUSES)
 const MAX_VISIBLE = 5
 
 export default function OpenIssuesWidget() {
@@ -113,13 +113,13 @@ export default function OpenIssuesWidget() {
                     onChange={(e) => handleStatusChange(issue.id, e.target.value)}
                     className="text-xs px-2 py-1 rounded border border-surface-border bg-surface text-ink focus:outline-none focus:border-brand disabled:opacity-50 shrink-0"
                   >
-                    {STATUS_OPTIONS.map((s) => (
-                      <option key={s} value={s}>{s.replace('_', ' ')}</option>
+                    {ISSUE_STATUSES.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
                     ))}
                   </select>
                 ) : (
                   <span className="text-xs px-2 py-1 rounded border border-surface-border bg-surface-muted text-ink-muted shrink-0">
-                    {String(issue.status || '').replace('_', ' ')}
+                    {issueStatusLabel(issue.status)}
                   </span>
                 )}
               </div>

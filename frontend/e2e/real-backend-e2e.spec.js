@@ -34,6 +34,7 @@ test.describe('Real-backend E2E', () => {
 
     // 2. Create a manual bug linked to a seeded case + screenshot attachment
     await page.goto('/issues', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: /Buat bug/i }).click()
     const form = page.locator('form').first()
     await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
       timeout: 15000,
@@ -57,11 +58,12 @@ test.describe('Real-backend E2E', () => {
     })
 
     await form.getByRole('button', { name: /Simpan bug/i }).click()
-    await expect(page.getByText('Bug manual tersimpan')).toBeVisible({ timeout: 20000 })
+    await expect(page.getByText('Bug tersimpan')).toBeVisible({ timeout: 20000 })
     await expect(page.getByText(title)).toBeVisible()
     await expect(page.getByText(/Login Form Test - HerokuApp/).first()).toBeVisible()
 
-    // 3. Screenshot thumbnail loads via a signed attachment URL
+    // 3. Screenshot thumbnail loads via a signed attachment URL (List view shows thumbs)
+    await page.getByRole('button', { name: 'List' }).click()
     const thumb = page.locator('img[src*="/api/issue-attachments/"]').first()
     await expect(thumb).toBeVisible({ timeout: 10000 })
     await expect

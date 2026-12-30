@@ -10,7 +10,7 @@ import {
   toPublicPath,
 } from '../../utils/landingRoutes'
 
-export function LangSwitch({ lang }) {
+function LangSwitch({ lang }) {
   const { pathname } = useLocation()
   const idPath = toPublicPath(pathname, 'id')
   const enPath = toPublicPath(pathname, 'en')

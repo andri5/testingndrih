@@ -41,16 +41,6 @@ export function toEnglishBasePath(pathname) {
   return stripLegacyEnglishPrefix(pathname)
 }
 
-/** @deprecated use toEnglishBasePath */
-export function toIndonesianPublicPath(pathname) {
-  return toPublicPath(pathname, 'id')
-}
-
-/** @deprecated use toEnglishBasePath */
-export function toEnglishPublicPath(pathname) {
-  return toPublicPath(pathname, 'en')
-}
-
 export function toPublicPath(pathname, lang) {
   const base = toEnglishBasePath(pathname)
   if (lang === 'id') {
@@ -71,10 +61,6 @@ export function publicAboutPath(lang) {
 export function isAboutPublicPath(pathname) {
   const base = toEnglishBasePath(pathname)
   return base === '/about'
-}
-
-export function isLegacyEnglishRedirect(pathname) {
-  return pathname === LEGACY_EN_PREFIX || pathname.startsWith(`${LEGACY_EN_PREFIX}/`)
 }
 
 export function legacyEnglishRedirectTarget(pathname) {

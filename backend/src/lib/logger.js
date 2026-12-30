@@ -46,32 +46,4 @@ export const logger = winston.createLogger({
   defaultMeta: { service: 'testingndrih-backend' }
 })
 
-// Utility functions for common logging patterns
-export const logServiceStart = (serviceName) => {
-  logger.info(`[${serviceName}] Service started`)
-}
-
-export const logServiceEnd = (serviceName) => {
-  logger.info(`[${serviceName}] Service completed`)
-}
-
-export const logError = (context, error) => {
-  logger.error(`[${context}] Error: ${error.message}`, {
-    stack: error.stack,
-    context
-  })
-}
-
-export const logDebug = (context, message, data = {}) => {
-  logger.debug(`[${context}] ${message}`, data)
-}
-
-export const logInfo = (context, message, data = {}) => {
-  logger.info(`[${context}] ${message}`, data)
-}
-
-export const logWarn = (context, message, data = {}) => {
-  logger.warn(`[${context}] ${message}`, data)
-}
-
 export default logger

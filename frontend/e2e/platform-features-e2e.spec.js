@@ -153,6 +153,17 @@ function mockPlatformApis(page) {
     if (url.includes('/api/issues')) {
       const pathname = new URL(url).pathname
 
+      if (method === 'GET' && pathname === '/api/issues/assignees') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            assignees: [{ id: mockUser.id, name: mockUser.name, email: mockUser.email, role: mockUser.role }],
+          }),
+        })
+      }
+
       if (method === 'POST' && /\/attachments$/.test(pathname)) {
         const issueId = pathname.split('/')[3]
         const target = issues.find((i) => i.id === issueId)
@@ -171,16 +182,44 @@ function mockPlatformApis(page) {
         })
       }
 
+      if (method === 'PATCH' && /\/move$/.test(pathname)) {
+        const issueId = pathname.split('/')[3]
+        const body = route.request().postDataJSON() || {}
+        const target = issues.find((i) => i.id === issueId)
+        if (target && body.status) target.status = body.status
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, issue: target }),
+        })
+      }
+
+      if (method === 'PATCH') {
+        const issueId = pathname.split('/')[3]
+        const body = route.request().postDataJSON() || {}
+        const target = issues.find((i) => i.id === issueId)
+        if (target && body.status) target.status = body.status
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, issue: target }),
+        })
+      }
+
       if (method === 'POST' && pathname === '/api/issues') {
         const body = route.request().postDataJSON() || {}
         const scenario = mockScenarios.find((s) => s.id === body.scenarioId) || null
         const issue = {
           id: `issue-${issues.length + 1}`,
+          number: issues.length + 1,
           title: body.title || '',
           description: body.description || '',
-          status: 'OPEN',
+          status: body.status || 'OPEN',
           severity: body.severity || 'MEDIUM',
+          position: -(issues.length + 1),
           source: 'MANUAL',
+          tags: body.tags ? String(body.tags).split(',').map((t) => t.trim()).filter(Boolean) : [],
+          assignee: null,
           scenarioId: body.scenarioId || null,
           scenario: scenario ? { id: scenario.id, name: scenario.name } : null,
           stepNumber: body.stepNumber ?? null,
@@ -195,10 +234,14 @@ function mockPlatformApis(page) {
         })
       }
 
+      const counts = issues.reduce(
+        (acc, item) => ({ ...acc, [item.status]: (acc[item.status] || 0) + 1 }),
+        { OPEN: 0, IN_PROGRESS: 0, CLOSED: 0 }
+      )
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ success: true, issues, total: issues.length }),
+        body: JSON.stringify({ success: true, issues, total: issues.length, counts }),
       })
     }
 
@@ -265,14 +308,19 @@ test.describe('Platform Features E2E', () => {
     await expect(page.getByText('Step failed: click button')).toBeVisible()
   })
 
-  test('/issues loads the Bugs page', async ({ page }) => {
+  test('/issues loads the Bugs page with the Jira-style board', async ({ page }) => {
     await page.goto('/issues')
     await expect(page).toHaveURL(/\/issues$/)
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('heading', { name: 'Open' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'In Progress' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Closed' })).toBeVisible()
+    await expect(page.getByText('Step failed: click button')).toBeVisible()
   })
 
   test('Bug form Case dropdown searches, groups and links a case', async ({ page }) => {
     await page.goto('/issues')
+    await page.getByRole('button', { name: /Buat bug/i }).click()
     const form = page.locator('form').first()
     await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
       timeout: 10000,
@@ -307,6 +355,7 @@ test.describe('Platform Features E2E', () => {
 
   test('Manual bug links selected case and stores screenshot attachment', async ({ page }) => {
     await page.goto('/issues')
+    await page.getByRole('button', { name: /Buat bug/i }).click()
     const form = page.locator('form').first()
     await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
       timeout: 10000,
@@ -314,8 +363,10 @@ test.describe('Platform Features E2E', () => {
 
     await form.locator('input[placeholder^="Contoh:"]').fill('E2E bug dengan case')
     await form.locator('textarea').first().fill('Dibuat oleh E2E Playwright')
-    await form.locator('select').first().selectOption('HIGH')
+    // select 0 = Status, select 1 = Severity
+    await form.locator('select').nth(1).selectOption('HIGH')
     await form.locator('input[placeholder="Opsional"]').fill('3')
+    await form.locator('input[placeholder="checkout, mobile"]').fill('smoke, board')
 
     const trigger = form.locator('button[aria-haspopup="listbox"]').first()
     await trigger.click()
@@ -331,16 +382,21 @@ test.describe('Platform Features E2E', () => {
     })
 
     await form.getByRole('button', { name: /Simpan bug/i }).click()
-    await expect(page.getByText('Bug manual tersimpan')).toBeVisible()
+    await expect(page.getByText('Bug tersimpan')).toBeVisible()
+    // Modal closes and the new card lands on the board (Open column) with labels
+    await expect(page.getByRole('dialog', { name: 'Buat bug' })).toHaveCount(0)
     await expect(page.getByText('E2E bug dengan case')).toBeVisible()
     await expect(page.getByText('Demo Scenario · Step 3')).toBeVisible()
+    await expect(page.getByText('#smoke')).toBeVisible()
+
+    // List view shows the screenshot thumbnail
+    await page.getByRole('button', { name: 'List' }).click()
     await expect(page.locator('img[src*="/api/issue-attachments/"]').first()).toBeVisible()
-    await expect(form.locator('input[placeholder^="Contoh:"]')).toHaveValue('')
-    await expect(trigger).toContainText('Tidak dilink')
   })
 
   test('Manual bug without linked case is saved as Tanpa skenario', async ({ page }) => {
     await page.goto('/issues')
+    await page.getByRole('button', { name: /Buat bug/i }).click()
     const form = page.locator('form').first()
     await expect(form.getByRole('heading', { name: /Catat bug manual/i })).toBeVisible({
       timeout: 10000,
@@ -348,7 +404,7 @@ test.describe('Platform Features E2E', () => {
 
     await form.locator('input[placeholder^="Contoh:"]').fill('E2E bug tanpa case')
     await form.getByRole('button', { name: /Simpan bug/i }).click()
-    await expect(page.getByText('Bug manual tersimpan')).toBeVisible()
+    await expect(page.getByText('Bug tersimpan')).toBeVisible()
     await expect(page.getByText('E2E bug tanpa case')).toBeVisible()
     await expect(page.getByText('Tanpa skenario').first()).toBeVisible()
   })

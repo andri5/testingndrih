@@ -1,7 +1,11 @@
 /**
  * Per-user AI quota — keeps usage within free-tier provider limits.
  * In-memory (resets on server restart; sufficient for dev/small deployments).
+ * Power users (services/aiAccess.js) are exempt from every quota and are not counted
+ * towards the shared global daily limit.
  */
+
+import { isAiPowerUser, normalizeAiUser } from './aiAccess.js'
 
 export class AiQuotaError extends Error {
   constructor(message, code = 'AI_QUOTA_EXCEEDED') {
@@ -62,7 +66,7 @@ function nextMidnightUtc() {
   return d.toISOString()
 }
 
-export function isProviderInCooldown() {
+function isProviderInCooldown() {
   return Date.now() < providerCooldownUntil
 }
 
@@ -70,9 +74,11 @@ export function markProviderCooldown(ms = 60_000) {
   providerCooldownUntil = Date.now() + ms
 }
 
-export function getAiQuotaStatus(userId) {
+export function getAiQuotaStatus(userOrId) {
+  const user = normalizeAiUser(userOrId)
+  const power = isAiPowerUser(user)
   const limits = getLimits()
-  const rec = getUserRecord(userId)
+  const rec = getUserRecord(user.id)
   resetGlobalIfNewDay()
 
   const dailyRemaining = Math.max(0, limits.dailyPerUser - rec.dailyCount)
@@ -86,24 +92,27 @@ export function getAiQuotaStatus(userId) {
     blockedReason = 'not_configured'
   } else if (isProviderInCooldown()) {
     blockedReason = 'provider_cooldown'
-  } else if (globalRemaining <= 0) {
-    blockedReason = 'global_daily'
-  } else if (dailyRemaining <= 0) {
-    blockedReason = 'user_daily'
-  } else if (hourlyRemaining <= 0) {
-    blockedReason = 'user_hourly'
+  } else if (!power) {
+    if (globalRemaining <= 0) {
+      blockedReason = 'global_daily'
+    } else if (dailyRemaining <= 0) {
+      blockedReason = 'user_daily'
+    } else if (hourlyRemaining <= 0) {
+      blockedReason = 'user_hourly'
+    }
   }
 
   return {
-    dailyLimit: limits.dailyPerUser,
-    hourlyLimit: limits.hourlyPerUser,
+    unlimited: power,
+    dailyLimit: power ? null : limits.dailyPerUser,
+    hourlyLimit: power ? null : limits.hourlyPerUser,
     globalDailyLimit: limits.globalDaily,
     dailyUsed: rec.dailyCount,
     hourlyUsed: rec.hourlyCount,
-    dailyRemaining,
-    hourlyRemaining,
+    dailyRemaining: power ? null : dailyRemaining,
+    hourlyRemaining: power ? null : hourlyRemaining,
     globalRemaining,
-    remaining: effectiveRemaining,
+    remaining: power ? null : effectiveRemaining,
     canUse: blockedReason === null,
     blockedReason,
     resetsAt: nextMidnightUtc(),
@@ -115,8 +124,8 @@ function isAiConfigured() {
   return process.env.AI_ENABLED === 'true' && Boolean(process.env.OPENAI_API_KEY?.trim())
 }
 
-export function assertAiQuota(userId) {
-  const status = getAiQuotaStatus(userId)
+export function assertAiQuota(userOrId) {
+  const status = getAiQuotaStatus(userOrId)
 
   if (!isAiConfigured()) {
     throw new AiQuotaError(
@@ -156,12 +165,14 @@ export function assertAiQuota(userId) {
   return status
 }
 
-export function recordAiUsage(userId) {
+export function recordAiUsage(userOrId) {
   resetGlobalIfNewDay()
-  const rec = getUserRecord(userId)
+  const user = normalizeAiUser(userOrId)
+  const rec = getUserRecord(user.id)
   rec.dailyCount += 1
   rec.hourlyCount += 1
-  globalDailyCount += 1
+  // Power users never eat into the shared daily budget of everyone else.
+  if (!isAiPowerUser(user)) globalDailyCount += 1
 }
 
 function formatReset(iso) {

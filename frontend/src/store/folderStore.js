@@ -2,33 +2,13 @@ import { create } from 'zustand'
 import { scenarioFolderAPI } from '../services/api'
 
 /** Root folders are treated as Projects (lightweight — same ScenarioFolder model). */
-export function getProjectRoots(tree = []) {
+function getProjectRoots(tree = []) {
   return (tree || []).map((n) => ({
     id: n.id,
     name: n.name,
     count: n.count || 0,
     children: n.children || [],
   }))
-}
-
-export function findFolderInTree(tree, id) {
-  if (!id || !tree?.length) return null
-  for (const n of tree) {
-    if (n.id === id) return n
-    const hit = findFolderInTree(n.children || [], id)
-    if (hit) return hit
-  }
-  return null
-}
-
-/** Walk up via parent links in a flattened sense — tree only has children, so search. */
-export function findProjectIdForFolder(tree, folderId) {
-  if (!folderId) return null
-  for (const root of tree || []) {
-    if (root.id === folderId) return root.id
-    if (findFolderInTree(root.children || [], folderId)) return root.id
-  }
-  return null
 }
 
 export const useFolderStore = create((set, get) => ({

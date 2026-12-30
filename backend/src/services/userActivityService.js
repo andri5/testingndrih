@@ -42,7 +42,7 @@ export function buildScenarioActivity(scenario) {
   })
 }
 
-export function buildChainActivity(chainExecution) {
+function buildChainActivity(chainExecution) {
   const chainName = chainExecution.chain?.name || 'Unknown chain'
   return toActivityEvent({
     id: `chain-${chainExecution.id}`,
@@ -55,7 +55,7 @@ export function buildChainActivity(chainExecution) {
   })
 }
 
-export function buildSecurityScanActivity(scan) {
+function buildSecurityScanActivity(scan) {
   const scenarioName = scan.scenario?.name || 'Unknown scenario'
   return toActivityEvent({
     id: `security-${scan.id}`,

@@ -43,6 +43,12 @@ const content = {
             desc: 'On Cases, open Folders: Modul → fitur (Testiny-style). Put cases in the leaf fitur folder. On mobile, folders open as a drawer overlay.',
             adminOnly: false,
           },
+          {
+            num: 4,
+            title: 'Global search (Ctrl+K)',
+            desc: 'Press Ctrl+K (Cmd+K on Mac) or click Search in the header. Type to search cases, bugs (incl. archived, or by BUG-12), test runs, folders, chains, environments, schedules and users at once. Arrow keys to move, Enter to open, Esc to close.',
+            adminOnly: false,
+          },
         ],
       },
       {
@@ -122,7 +128,7 @@ const content = {
           {
             num: 2,
             title: 'Share & track',
-            desc: 'Share → public link for developers (no login). Status: Open / In progress / Closed.',
+            desc: 'Share → public link for developers (no login). Status: Open / In progress / Closed. Closed bugs can be archived so the board stays clean — pick the Arsip filter to see them again.',
           },
         ],
       },
@@ -245,7 +251,7 @@ export default function HelpModal({ onClose }) {
 
         <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 help-modal-footer shrink-0">
           <p className="text-[11px] help-footer-text min-w-0">
-            Tip: expand the sidebar when you need menu labels.
+            Tip: press Ctrl+K anywhere to search everything; expand the sidebar when you need menu labels.
           </p>
           <button
             type="button"

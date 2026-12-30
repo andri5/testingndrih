@@ -1,4 +1,4 @@
-export function getPrimaryAdminEmail() {
+function getPrimaryAdminEmail() {
   return (
     process.env.ADMIN_EMAIL || 'faizalandri04@gmail.com'
   )

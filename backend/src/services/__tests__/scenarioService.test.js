@@ -177,6 +177,7 @@ describe('ScenarioService - Comprehensive Business Logic Testing', () => {
           url: true,
           isFavorite: true,
           tags: true,
+          userId: true,
         })
       })
     })

@@ -90,10 +90,3 @@ export function getRoleMenuPreset(role) {
 export function roleLabel(role) {
   return ROLE_DEFINITIONS.find((r) => r.key === role)?.label || role
 }
-
-export function roleBadgeClass(role) {
-  if (role === 'ADMIN') return 'bg-brand-soft text-brand'
-  if (role === 'LEAD') return 'bg-[#0F766E]/15 text-[#5EEAD4] border border-[#0F766E]/25'
-  if (role === 'VIEWER') return 'bg-[#2D2D2F] text-[#A0A0A4] border border-[#3D3D3F]'
-  return 'bg-surface-muted text-ink-muted'
-}

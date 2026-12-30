@@ -250,6 +250,12 @@ export const scenarioFolderAPI = {
   delete: (id) => apiClient.delete(`/scenario-folders/${id}`),
 }
 
+export const searchAPI = {
+  /** Global search across cases, bugs, runs, folders, chains, environments, schedules, users. */
+  global: (q, params = {}) =>
+    apiClient.get('/search/global', { params: { q, ...params }, skipGlobalErrorRedirect: true }),
+}
+
 export const executionAPI = {
   // Execute scenario (long timeout: execution can take minutes for many steps)
   executeScenario: (scenarioId, options = {}) =>
@@ -433,8 +439,11 @@ export const environmentAPI = {
 export const issueAPI = {
   list: (params = {}) => apiClient.get('/issues', { params }),
   getById: (issueId) => apiClient.get(`/issues/${issueId}`),
+  assignees: () => apiClient.get('/issues/assignees'),
   create: (data) => apiClient.post('/issues', data),
   update: (issueId, data) => apiClient.patch(`/issues/${issueId}`, data),
+  move: (issueId, data) => apiClient.patch(`/issues/${issueId}/move`, data),
+  archiveClosed: () => apiClient.post('/issues/archive-closed'),
   uploadAttachments: (issueId, files) => {
     const form = new FormData()
     ;[...files].forEach((f) => form.append('files', f))
@@ -512,6 +521,17 @@ export const agentAPI = {
   cancelJob: (jobId) =>
     apiClient.post(`/agent/jobs/${jobId}/cancel`),
   stats: () => apiClient.get('/agent/stats'),
+}
+
+export const aiAPI = {
+  status: () => apiClient.get('/ai/status', { skipGlobalErrorRedirect: true }),
+
+  chat: ({ message, history = [], lang = 'en', page = '' }) =>
+    apiClient.post(
+      '/ai/chat',
+      { message, history, lang, page },
+      { timeout: 60000, skipGlobalErrorRedirect: true }
+    ),
 }
 
 export const siteAPI = {

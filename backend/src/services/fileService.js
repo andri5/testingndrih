@@ -218,8 +218,3 @@ export async function deleteScenarioTemplate(templateId) {
     throw new Error(`Failed to delete template: ${error.message}`)
   }
 }
-
-/**
- * Export directories for middleware
- */
-export { UPLOAD_DIR, TEMPLATES_DIR }

@@ -307,7 +307,7 @@ export async function buildTestRunExcel(userId, runId, { role } = {}) {
   }
 }
 
-export function buildTestRunHtml(run, issues = []) {
+function buildTestRunHtml(run, issues = []) {
   const p = run.progress || {}
   const groups = groupByFolder(run.items || [])
   const pct = p.percentComplete ?? 0

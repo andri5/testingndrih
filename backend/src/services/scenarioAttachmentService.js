@@ -3,7 +3,7 @@ import path from 'path'
 import { prisma } from '../lib/prisma.js'
 import { getScenarioById } from './scenarioService.js'
 
-export const SCENARIO_ATTACHMENTS_DIR = path.resolve(process.cwd(), 'uploads/scenario-attachments')
+const SCENARIO_ATTACHMENTS_DIR = path.resolve(process.cwd(), 'uploads/scenario-attachments')
 
 const MAX_FILES_PER_SCENARIO = 16
 const MAX_FILES_PER_STEP = 8
@@ -47,7 +47,7 @@ function isAllowedGeneralFile(file) {
   return false
 }
 
-export const ATTACHMENT_KINDS = new Set(['GENERAL', 'EXPECTED_RESULT'])
+const ATTACHMENT_KINDS = new Set(['GENERAL', 'EXPECTED_RESULT'])
 
 function safeName(originalName = 'file') {
   return String(originalName)
@@ -61,7 +61,7 @@ function normalizeKind(kind) {
   return ATTACHMENT_KINDS.has(k) ? k : 'GENERAL'
 }
 
-export async function ensureScenarioAttachmentDir() {
+async function ensureScenarioAttachmentDir() {
   await fs.mkdir(SCENARIO_ATTACHMENTS_DIR, { recursive: true })
 }
 
@@ -208,10 +208,4 @@ export async function deleteScenarioAttachment(userId, scenarioId, attachmentId)
   return { ok: true }
 }
 
-export {
-  MAX_FILES_PER_SCENARIO,
-  MAX_FILES_PER_STEP,
-  MAX_FILE_BYTES,
-  ALLOWED_MIME,
-  IMAGE_MIME,
-}
+export { MAX_FILE_BYTES, ALLOWED_MIME }

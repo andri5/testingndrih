@@ -88,11 +88,12 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
 
-      # AI (Groq / OpenAI-compatible) — set in host .env for production
+      # AI (DeepSeek / OpenAI-compatible) — set in host .env for production
       AI_ENABLED: ${AI_ENABLED:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.groq.com/openai/v1}
-      OPENAI_MODEL: ${OPENAI_MODEL:-llama-3.3-70b-versatile}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-deepseek-chat}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-45000}
       AI_RATE_LIMIT_PER_HOUR: ${AI_RATE_LIMIT_PER_HOUR:-30}
       AI_DAILY_LIMIT_PER_USER: ${AI_DAILY_LIMIT_PER_USER:-15}
       AI_HOURLY_LIMIT_PER_USER: ${AI_HOURLY_LIMIT_PER_USER:-8}

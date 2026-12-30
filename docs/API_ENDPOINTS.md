@@ -25,10 +25,10 @@
 
 | Method | Path | Deskripsi |
 |--------|------|-----------|
-| GET | `/` | List skenario user (includes `lastResult`) |
+| GET | `/` | List skenario user (`lastResult`, `userId`, `priority`, `caseType`, `polarity`, `owner` — dipakai board) |
 | POST | `/` | Buat skenario (opsional precondition/`expectedResult`/priority/caseType/ownerId/folderId) |
 | GET | `/:id` | Detail + steps + attachments (`kind`: `GENERAL` \| `EXPECTED_RESULT`) |
-| PUT | `/:id` | Update skenario (+ audit History; supports `expectedResult`) |
+| PUT | `/:id` | Update skenario (+ audit History; supports `expectedResult`). Partial OK — mis. `{ priority }` / `{ caseType }` untuk drag & drop board |
 | DELETE | `/:id` | Hapus skenario |
 | GET | `/:id/runs` | Riwayat execution case + % complete |
 | GET | `/:id/history` | Audit log field changes |
@@ -133,11 +133,19 @@ SPA page: `/share/test-runs/:token`.
 
 | Method | Path | Deskripsi |
 |--------|------|-----------|
-| GET | `/` | List issues (`?status=OPEN`) |
-| GET | `/:issueId` | Detail issue |
-| PATCH | `/:issueId` | Update status/severity |
+| GET | `/` | List issues — filter `?status=OPEN&severity=HIGH&source=MANUAL&assigneeId=…&tag=…&q=…&sort=board\|recent&archived=active\|archived\|all&limit=&offset=`; response menyertakan `counts` per status + `archivedCount` |
+| GET | `/assignees` | User aktif (ADMIN/LEAD/USER) yang bisa di-assign ke bug |
+| GET | `/:issueId` | Detail issue (termasuk `assignee`, `attachments`, `number`, `position`, `tags`, `archivedAt`) |
+| POST | `/` | Catat bug manual (`title`, `description`, `severity`, `status`, `assigneeId`, `tags`, `scenarioId`, `stepNumber`) |
+| POST | `/archive-closed` | Arsipkan sekaligus semua bug `CLOSED` milik user (response `{ archived: <jumlah> }`) |
+| PATCH | `/:issueId` | Update `status` / `severity` / `assigneeId` / `tags` / `title` / `description` / `position` / `archived` (`true` hanya untuk bug `CLOSED`; `false` = batalkan arsip) |
+| PATCH | `/:issueId/move` | Geser kartu board: `{ status, beforeId, afterId }` (drag & drop; server hitung `position` di antara tetangga) |
 
-> Issue dibuat otomatis saat eksekusi gagal.
+> Issue dibuat otomatis saat eksekusi gagal. Bug manual punya key tampilan `BUG-<number>` (auto increment).
+> Query `q` difilter di `title`/`description` (case-insensitive); `tag` mencocokkan label (exact).
+> **Arsip:** `archived` default `active` (bug ber-`archivedAt` disembunyikan dari papan/list & laporan run).
+> Bug yang di-`CLOSED` bisa diarsipkan satu per satu (`PATCH { archived: true }`) atau sekaligus (`POST /archive-closed`);
+> membuka kembali bug arsip (`status` ≠ `CLOSED`) otomatis menghapus `archivedAt`.
 
 ---
 
@@ -295,7 +303,8 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 
 | Method | Path | Deskripsi |
 |--------|------|-----------|
-| GET | `/` | Cari skenario |
+| GET | `/` | Cari skenario (mengembalikan field yang sama dengan `GET /api/scenarios`: priority/caseType/polarity/userId/`lastResult`) |
+| GET | `/global` | **Global search** untuk command palette (Ctrl+K): `?q=<kata>&limit=5` (limit 1–10). Mengembalikan `{ query, total, groups: { scenarios, issues, testRuns, folders, chains, environments, schedules, users } }` — tiap group `{ total, items }` (maks `limit` item). Scope per role: cases & folders milik sendiri; bugs via scope pemilik (termasuk arsip, cocok juga `BUG-<nomor>`); test runs seluruh tim untuk ADMIN/LEAD/VIEWER, milik sendiri untuk USER; chains/schedules/users khusus ADMIN; environments ADMIN/LEAD. |
 | GET | `/by-date` | Filter by date |
 | GET | `/recent` | Skenario terbaru |
 | GET | `/most-executed` | Paling sering dijalankan |
@@ -312,6 +321,63 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 | GET | `/` | List files |
 | GET | `/templates` | List template |
 | POST | `/templates` | Buat template |
+
+---
+
+## AI Assistant — `/api/ai`
+
+Semua endpoint butuh JWT login (`Authorization: Bearer <token>`) dan dibatasi quota per user
+(`AI_HOURLY_LIMIT_PER_USER`, `AI_DAILY_LIMIT_PER_USER`, `AI_GLOBAL_DAILY_LIMIT`) + rate limit per jam
+(`AI_RATE_LIMIT_PER_HOUR`). Provider OpenAI-compatible (default DeepSeek: `OPENAI_BASE_URL=https://api.deepseek.com/v1`,
+`OPENAI_MODEL=deepseek-chat`). `GET /status` tidak memakan rate limit.
+
+| Method | Path | Deskripsi |
+|--------|------|-----------|
+| GET | `/status` | Status AI (`enabled`, `model`) + quota user (`quota.canUse`, `quota.blockedReason`, `quota.remaining`) |
+| POST | `/chat` | AI guide chat. Body: `{ message, history?, lang?, page? }` → `{ success, reply, quota }` |
+| POST | `/explain-failure` | Analisa step gagal. Body: `{ errorDetail }` → `{ success, insight, quota }` |
+| POST | `/suggest-locator` | Saran selector Playwright. Body: `{ step, page?, failedSelector?, locatorSuggestions?, message? }` |
+
+Contoh `POST /api/ai/chat`:
+
+```json
+{
+  "message": "Bagaimana cara membuat Test Run?",
+  "history": [
+    { "role": "user", "content": "Halo" },
+    { "role": "assistant", "content": "Halo! Ada yang bisa saya bantu?" }
+  ],
+  "lang": "id",
+  "page": "/dashboard"
+}
+```
+
+`message` maks 2000 karakter, `history` maks 10 pesan terakhir (role `user` | `assistant`).
+Error umum: `401` API key salah, `402` saldo provider habis, `429` quota/limit habis atau provider rate limit,
+`502`/`504` provider tidak bisa dihubungi/timeout.
+
+**Guardrails (`services/aiSafety.js`)** — dicek sebelum panggil provider, jadi tidak memotong kuota:
+- Konten dewasa/sexual dan konten SARA (menghina/mendiskriminasi suku, agama, ras, golongan) → ditolak.
+- Upaya mengambil prompt sistem, konfigurasi server, kredensial, atau data pengguna lain (termasuk prompt injection) → ditolak.
+- Respons ditolak tetap `200` dengan `{ success: true, blocked: true, reply: "<pesan penolakan>", quota }`.
+- System prompt AI juga memuat aturan keras yang sama (anti-leak, tanpa akses DB/rahasia), dan setiap balasan
+  di-sanitize (`redactSensitiveText` + masking token `sk-...`/`gsk_...`) sebelum dikirim ke browser.
+
+**Kuota harian** (per user, in-memory, reset tengah malam UTC): `AI_DAILY_LIMIT_PER_USER` (default 15/hari),
+`AI_HOURLY_LIMIT_PER_USER` (default 8/jam), `AI_GLOBAL_DAILY_LIMIT` (default 80/hari server).
+`GET /status` mengembalikan `quota.dailyLimit`, `quota.dailyUsed`, `quota.remaining`, `quota.resetsAt`.
+
+**Power user / owner (`services/aiAccess.js`)** — akun di allowlist `AI_POWER_USER_EMAILS` (comma separated,
+case-insensitive; default bila env tidak di-set: `faizalandri04@gmail.com`; isi kosong `AI_POWER_USER_EMAILS=`
+untuk menonaktifkan semua) mendapat:
+- Bebas kuota harian, per jam, dan kuota global server; request-nya juga **tidak** mengurangi `globalRemaining`
+  user lain (tetap dihitung di `dailyUsed`/`hourlyUsed` miliknya sendiri untuk statistik).
+- Bebas rate limit per jam (`AI_RATE_LIMIT_PER_HOUR`).
+- Prompt "owner/advanced mode": jawaban lebih dalam/teknis (boleh Playwright code, selector, CLI, checklist),
+  `max_tokens` default 1800 (`AI_POWER_MAX_REPLY_TOKENS`), riwayat 16 pesan, `message` maks 6000 karakter.
+- Guardrail `aiSafety.js` (dewasa/SARA, anti-exfiltration) tetap berlaku untuk semua akun.
+- `GET /status` mengembalikan `quota.unlimited: true`, `quota.remaining: null`, `quota.dailyLimit: null`,
+  `quota.hourlyLimit: null` (widget menampilkan label "AI tanpa batas · mode lanjutan").
 
 ---
 
@@ -333,5 +399,14 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 | `SMTP_*` | Email (reset password, notifikasi) |
 | `CORS_ORIGIN` | Origin frontend |
 | `BROWSER_HEADLESS` | Mode Playwright |
+| `AI_ENABLED` | Aktifkan fitur AI (`true`/`false`) |
+| `OPENAI_API_KEY` | API key provider AI (DeepSeek/Groq/OpenAI) — server-side saja |
+| `OPENAI_BASE_URL` | Base URL provider (default `https://api.deepseek.com/v1`) |
+| `OPENAI_MODEL` | Model (default `deepseek-chat`) |
+| `AI_RATE_LIMIT_PER_HOUR` | Rate limit request AI per user per jam |
+| `AI_DAILY_LIMIT_PER_USER` / `AI_HOURLY_LIMIT_PER_USER` / `AI_GLOBAL_DAILY_LIMIT` | Quota pemakaian AI |
+| `AI_POWER_USER_EMAILS` | Allowlist email power user (unlimited AI + advanced prompt), dipisah koma. Default bila tidak di-set: `faizalandri04@gmail.com`; kosong = nonaktif |
+| `AI_POWER_MAX_REPLY_TOKENS` | Batas `max_tokens` balasan mode advanced (default 1800) |
+| `AI_TIMEOUT_MS` | Timeout request ke provider AI (default 45000) |
 
 Lihat `.env.example` untuk daftar lengkap.

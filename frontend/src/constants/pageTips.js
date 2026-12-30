@@ -19,7 +19,7 @@ const adminOnly = (text) => ({
   VIEWER: 'Tidak tersedia untuk Viewer.',
 })
 
-export const PAGE_TIPS = {
+const PAGE_TIPS = {
   // ── Nav ─────────────────────────────────────────────────────────────
   'nav.dashboard': {
     default: 'Ringkasan aktivitas QA dan status terkini.',

@@ -33,7 +33,8 @@
     "db:maintenance": "node scripts/db-maintenance.js",
     "db:cleanup-test": "node scripts/cleanup-test-data.js",
     "db:cleanup-test:apply": "node scripts/cleanup-test-data.js --apply",
-    "db:setup-test": "dotenv -e .env.test -- npx prisma migrate deploy"
+    "db:setup-test": "dotenv -e .env.test -- npx prisma migrate deploy",
+    "db:rotate-admin-password": "node scripts/rotate-admin-password.js"
   },
   "keywords": [
     "testing",
@@ -45,7 +46,7 @@
   "license": "MIT",
   "dependencies": {
     "@prisma/client": "^5.22.0",
-    "axios": "^1.20.0",
+    "axios": "^1.23.0",
     "bcryptjs": "2.4.3",
     "cors": "2.8.5",
     "dotenv": "16.3.1",
@@ -56,15 +57,13 @@
     "jsonwebtoken": "9.0.0",
     "multer": "2.5.0",
     "node-cron": "^4.2.1",
-    "node-fetch": "^2.7.0",
     "nodemailer": "^10.6.4",
     "pixelmatch": "^7.2.0",
     "playwright": "^1.58.2",
     "pngjs": "^7.0.0",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
-    "winston": "3.11.0",
-    "zod": "4.6.7"
+    "winston": "3.11.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
