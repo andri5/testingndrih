@@ -3,7 +3,6 @@
  * Tests for input validation, data exposure, and handling vulnerabilities
  */
 
-import fetch from 'node-fetch'
 import { BASE_URL, loginForSecurityTests, TEST_USER_EMAIL, TEST_USER_PASSWORD } from './helpers.js'
 
 let authToken = null
