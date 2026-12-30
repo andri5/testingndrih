@@ -3,8 +3,6 @@
  * Tests scheduled execution workflows
  */
 
-import fetch from 'node-fetch'
-
 const API_URL = 'http://localhost:5001/api'
 let authToken = null
 let userId = null
