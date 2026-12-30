@@ -3,7 +3,6 @@
  * Tests for Cross-Site Scripting vulnerabilities
  */
 
-import fetch from 'node-fetch'
 import { BASE_URL, loginForSecurityTests } from './helpers.js'
 
 let authToken = null

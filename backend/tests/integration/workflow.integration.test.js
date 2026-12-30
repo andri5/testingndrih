@@ -3,8 +3,6 @@
  * Tests complete end-to-end workflows combining multiple endpoints
  */
 
-import fetch from 'node-fetch'
-
 const API_URL = 'http://localhost:5001/api'
 
 describe('Workflow Integration Tests', () => {
