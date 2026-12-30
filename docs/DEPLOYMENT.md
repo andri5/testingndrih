@@ -258,7 +258,14 @@ Reverse proxy saat ini: **Caddy** → `testsambilngopi.my.id` → `172.17.0.1:30
 
 Karena deploy `dompet-tenang` bisa kapan saja menimpa file itu lagi, blok tersebut dijaga oleh **dua lapis**:
 
-1. **Timer systemd di VPS (guard utama)** — pasang sekali: `sudo bash scripts/ops/setup-caddy-guard.sh` (uninstall: tambahkan `--uninstall`). Ia memasang `caddy-guard.service` + `caddy-guard.timer` (`OnUnitActiveSec=300s`, override dengan `CADDY_GUARD_INTERVAL`) yang menjalankan `ensure-caddy-site.sh` tiap 5 menit; log di `journalctl -u caddy-guard.service`. Ini guard yang andal karena cron GitHub tidak tepat waktu: cron `*/15` di repo ini nyatanya baru jalan tiap 4–8 jam.
+1. **Timer systemd di VPS (guard utama)** — pasang sekali di VPS sebagai root (uninstall: tambahkan `--uninstall`). Jalankan dari checkout yang stabil di VPS, misalnya workspace runner (`/home/ubuntu/actions-runner/_work/testingndrih/testingndrih`, selalu di-sync ke `main` oleh CI) atau clone sendiri lewat `CADDY_GUARD_DIR`:
+
+   ```bash
+   sudo bash scripts/ops/setup-caddy-guard.sh                    # pakai checkout tempat script ini berada
+   sudo CADDY_GUARD_DIR=/path/ke/checkout bash /path/ke/checkout/scripts/ops/setup-caddy-guard.sh
+   ```
+
+   Script memasang `caddy-guard.service` + `caddy-guard.timer` (`OnUnitActiveSec=300s`, override dengan `CADDY_GUARD_INTERVAL`) yang menjalankan `ensure-caddy-site.sh` tiap 5 menit, lalu langsung menjalankannya sekali dan menampilkan `journalctl -u caddy-guard.service`. Ini guard yang andal karena cron GitHub tidak tepat waktu: cron `*/15` di repo ini nyatanya baru jalan tiap 4–8 jam.
 2. **Workflow `Caddy Guard` (cadangan + notifikasi)** — `.github/workflows/caddy-guard.yml`, cron `*/10 * * * *` di runner self-hosted, juga bisa dipicu manual (`gh workflow run caddy-guard.yml`). Menjalankan script yang sama, memverifikasi `/health` publik sampai 6×10 detik, lalu job `notify` (environment `production`, satu-satunya tempat secret `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` ada) mengirim alert Telegram hanya bila blok ternyata hilang lalu dipulihkan, atau bila health masih gagal setelah perbaikan.
 
 ### Rotasi password admin

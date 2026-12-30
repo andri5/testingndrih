@@ -52,6 +52,8 @@ if [ ! -f "${ENSURE_SCRIPT}" ]; then
   exit 1
 fi
 
+echo "Guard script: ${ENSURE_SCRIPT} (interval ${INTERVAL_SEC}s)"
+
 cat > "${SERVICE_FILE}" <<EOF
 [Unit]
 Description=Ensure the shared Caddyfile has a site block for testsambilngopi.my.id
