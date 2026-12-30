@@ -53,6 +53,20 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     steps:
+      - name: Cancel stale Deploy Production runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # concurrency: deploy-production (cancel-in-progress: false) serialises deploys, so a
+          # run left "waiting" at the production-gate blocks every newer dispatch: the new run
+          # shows up as "pending" with no jobs and pending_deployments returns [].
+          gh run list -R "${{ github.repository }}" \
+            --workflow=deploy-production.yml --limit 20 \
+            --json databaseId,status \
+            --jq '.[] | select(.status == "waiting" or .status == "pending") | .databaseId' \
+          | xargs -r -n1 gh run cancel -R "${{ github.repository }}"
+          echo "Stale waiting/pending Deploy Production runs cancelled (if any)."
+
       - name: Dispatch Deploy Production workflow
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
