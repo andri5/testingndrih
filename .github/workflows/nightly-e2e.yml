@@ -83,7 +83,7 @@ jobs:
         run: npx playwright test e2e/real-backend-e2e.spec.js --project=chromium
       - name: Upload report (failure)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nightly-real-e2e-report
           path: frontend/playwright-report
@@ -91,7 +91,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload backend log (failure)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nightly-backend-log
           path: /tmp/backend.log

@@ -61,7 +61,7 @@ jobs:
         run: node scripts/ops/backup.js --github-output
 
       - name: Upload backup artifact (offsite)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prod-backup-${{ steps.backup.outputs.name }}
           path: ${{ steps.backup.outputs.dir }}
