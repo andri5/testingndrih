@@ -190,6 +190,11 @@ jobs:
     needs: deploy
     if: needs.deploy.outputs.deployed == 'true'
     runs-on: ubuntu-latest
+    # TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID only exist in the production environment; without
+    # this the "Notify Telegram (smoke failure)" step prints "not set" and skips silently.
+    # Only the two Telegram secrets are referenced by this job, nothing else from the env.
+    environment:
+      name: production
     steps:
       - uses: actions/checkout@v7
         with:
