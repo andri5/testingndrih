@@ -1,0 +1,78 @@
+name: Runner Health
+
+# Watchdog for the self-hosted VPS runner (labels: self-hosted, production).
+# 1) canary  — runs only when a runner picks it up
+# 2) watchdog — after WAIT_SECONDS, still queued => runner offline/busy-less:
+#    alert on Telegram and cancel the run so no stale canary stays queued.
+# Note: GitHub does not expose runner online state to GITHUB_TOKEN, so a canary job is the probe.
+on:
+  schedule:
+    - cron: '17 */4 * * *' # every 4 hours (UTC)
+  workflow_dispatch:
+
+permissions:
+  actions: write # cancel the stuck canary run
+  contents: read
+
+jobs:
+  canary:
+    name: Runner canary
+    runs-on: [self-hosted, production]
+    timeout-minutes: 10
+    steps:
+      - name: Runner picked up the job
+        run: |
+          echo "Runner online: $(hostname) at $(date -u +%FT%TZ)"
+
+  watchdog:
+    name: Watchdog
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the canary to be picked up
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WAIT_SECONDS=180
+          sleep "${WAIT_SECONDS}"
+          state=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" \
+            --jq '.jobs[] | select(.name == "Runner canary") | .status')
+          echo "Canary status after ${WAIT_SECONDS}s: ${state:-unknown}"
+          case "${state}" in
+            in_progress|completed)
+              echo "Runner picked up the canary job."
+              exit 0
+              ;;
+          esac
+          # A self-hosted runner handles one job at a time — an active deploy is not an outage.
+          busy=$(gh api "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=20" \
+            --jq '[.workflow_runs[] | select(.name == "Deploy Production")] | length')
+          if [ "${busy:-0}" -gt 0 ]; then
+            echo "Runner is busy with an in-progress Deploy Production run — canary starts afterwards."
+            exit 0
+          fi
+          echo "::error::Self-hosted runner did not pick up the canary within ${WAIT_SECONDS}s — runner offline?"
+
+      - name: Notify Telegram (runner offline)
+        if: failure()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
+            echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — skipping notification"
+            exit 0
+          fi
+          TEXT=$(printf '%s\n%s' \
+            "⚠️ Self-hosted runner tidak merespons (canary masih queued)." \
+            "Cek runner: ${{ github.server_url }}/${{ github.repository }}/settings/actions/runners — jika offline jalankan scripts/ops/setup-github-runner.sh di VPS. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")
+          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${TEXT}" > /dev/null
+          echo "Telegram alert sent."
+
+      - name: Cancel the stuck canary run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh run cancel ${{ github.run_id }} --repo "${{ github.repository }}" || true
