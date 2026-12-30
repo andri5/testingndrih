@@ -3,6 +3,7 @@
  * Tests for critical security vulnerabilities
  */
 
+import http from 'node:http'
 import { BASE_URL, loginForSecurityTests, TEST_USER_EMAIL, TEST_USER_PASSWORD } from './helpers.js'
 
 let authToken = null
@@ -278,11 +279,22 @@ describe('OWASP Top 10 Security Tests', () => {
     })
 
     test('should reject unknown HTTP methods', async () => {
-      const response = await fetch(`${BASE_URL}/scenarios`, {
-        method: 'TRACE'
+      // fetch() follows the WHATWG spec and refuses TRACE/TRACK/CONNECT,
+      // so the raw method has to go through node:http.
+      const target = new URL(`${BASE_URL}/scenarios`)
+      const status = await new Promise((resolve, reject) => {
+        const req = http.request(
+          { hostname: target.hostname, port: target.port, path: target.pathname, method: 'TRACE' },
+          (res) => {
+            res.resume()
+            resolve(res.statusCode)
+          }
+        )
+        req.on('error', reject)
+        req.end()
       })
 
-      expect([401, 404, 405]).toContain(response.status)
+      expect([401, 404, 405]).toContain(status)
     })
   })
 
