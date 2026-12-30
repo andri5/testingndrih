@@ -87,6 +87,21 @@ function mockPlatformApis(page) {
       attachments: [],
     },
   ]
+  // Public share page (no auth) — mutated by POST /resolve so the UI can flip to Solved
+  const sharedBug = {
+    id: 'issue-shared',
+    number: 42,
+    title: 'Checkout timeout di halaman pembayaran',
+    description: 'Halaman pembayaran tidak pernah selesai loading',
+    status: 'OPEN',
+    severity: 'HIGH',
+    source: 'AUTO',
+    stepNumber: 2,
+    createdAt: new Date().toISOString(),
+    scenario: { name: 'Checkout Flow', url: 'https://example.com/checkout' },
+    attachments: [],
+    failedSteps: [],
+  }
   return page.route('**/api/**', async (route) => {
     const url = route.request().url()
     const method = route.request().method()
@@ -165,6 +180,36 @@ function mockPlatformApis(page) {
 
     if (url.includes('/api/issue-attachments/')) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+    }
+
+    if (url.includes('/api/public/shared-bugs/')) {
+      if (method === 'POST' && /\/resolve$/.test(url)) {
+        const body = route.request().postDataJSON() || {}
+        Object.assign(sharedBug, {
+          status: 'RESOLVED',
+          resolvedByName: body.developerName || null,
+          resolvedNote: body.resolutionNote || null,
+          resolvedAt: new Date().toISOString(),
+        })
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            message: 'Bug ditandai sudah diperbaiki. Terima kasih!',
+            issue: sharedBug,
+          }),
+        })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          issue: sharedBug,
+          share: { expiresAt: new Date(Date.now() + 86400000).toISOString() },
+        }),
+      })
     }
 
     if (url.includes('/api/issues')) {
@@ -337,6 +382,31 @@ test.describe('Platform Features E2E', () => {
     // A bug a developer marked Resolved shows up in the Resolved column with the Solved indicator
     await expect(page.getByText('Login button unresponsive')).toBeVisible()
     await expect(page.getByText('✓ Solved').first()).toBeVisible()
+  })
+
+  test('Public shared bug page lets a developer mark the bug as Solved', async ({ page }) => {
+    await page.goto('/share/bugs/tok-e2e-public')
+
+    // The share link renders the bug without any auth/board chrome
+    await expect(
+      page.getByRole('heading', { name: 'Checkout timeout di halaman pembayaran' })
+    ).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Checkout Flow').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Selesaikan bug ini/i })).toBeVisible()
+
+    await page.getByPlaceholder('mis. Budi Santoso').fill('Dev E2E')
+    await page
+      .getByPlaceholder('Mis. sudah diperbaiki di branch fix/checkout-timeout')
+      .fill('Sudah diperbaiki di branch fix/checkout-timeout')
+    await page.getByRole('button', { name: /Tandai Solved/i }).click()
+
+    // The form is replaced by the Solved summary carrying the developer name + note
+    await expect(page.getByText('Bug ini sudah ditandai Solved')).toBeVisible()
+    await expect(page.getByText('Dev E2E')).toBeVisible()
+    await expect(
+      page.getByText('Sudah diperbaiki di branch fix/checkout-timeout').first()
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: /Tandai Solved/i })).toHaveCount(0)
   })
 
   test('Bug form Case dropdown searches, groups and links a case', async ({ page }) => {
