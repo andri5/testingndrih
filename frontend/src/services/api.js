@@ -469,6 +469,7 @@ export const projectAPI = {
 
 export const taskAPI = {
   list: (projectId, params = {}) => apiClient.get(`/projects/${projectId}/tasks`, { params }),
+  mine: (params = {}) => apiClient.get('/tasks/mine', { params }),
   assignees: () => apiClient.get('/tasks/assignees'),
   getById: (taskId) => apiClient.get(`/tasks/${taskId}`),
   create: (projectId, data) => apiClient.post(`/projects/${projectId}/tasks`, data),

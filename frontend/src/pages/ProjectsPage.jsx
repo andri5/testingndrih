@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, SquareKanban, Archive, Pencil, Trash2, RefreshCw } from 'lucide-react'
+import { Plus, SquareKanban, Archive, Pencil, Trash2, RefreshCw, UserCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Layout from '../components/Layout'
 import PageSubtitle from '../components/PageSubtitle'
@@ -240,6 +240,10 @@ export default function ProjectsPage() {
             <button type="button" onClick={() => load()}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-surface-border bg-surface hover:bg-surface-muted text-ink">
               <RefreshCw size={14} /> Refresh
+            </button>
+            <button type="button" onClick={() => navigate('/projects/my-tasks')}
+              className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg text-sm border border-surface-border bg-surface hover:bg-surface-muted text-ink">
+              <UserCheck size={14} /> My Tasks
             </button>
             <label className="inline-flex items-center gap-2 min-h-10 px-3 rounded-lg border border-surface-border bg-surface text-sm text-ink cursor-pointer">
               <input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} className="accent-brand" />

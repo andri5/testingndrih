@@ -8,6 +8,7 @@ import {
   moveHandler,
   deleteHandler,
   assigneesHandler,
+  mineHandler,
 } from '../controllers/taskController.js'
 
 const router = Router()
@@ -16,6 +17,7 @@ const router = Router()
 router.use(authenticateToken)
 
 router.get('/assignees', assigneesHandler)
+router.get('/mine', mineHandler)
 router.get('/:taskId', getHandler)
 router.patch('/:taskId', requireQaWriter, rejectSqlInjection({ body: ['title', 'description'] }), updateHandler)
 router.patch('/:taskId/move', requireQaWriter, moveHandler)

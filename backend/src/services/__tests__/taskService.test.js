@@ -6,6 +6,7 @@ import {
   moveTask,
   deleteTask,
   listAssignees,
+  listMyTasks,
 } from '../taskService.js'
 import { prisma } from '../../lib/prisma.js'
 
@@ -278,6 +279,25 @@ describe('taskService', () => {
         where: { isActive: true, role: { in: ['ADMIN', 'LEAD', 'USER'] } },
         select: { id: true, name: true, email: true, role: true },
         orderBy: { name: 'asc' },
+      })
+    })
+  })
+
+  describe('listMyTasks', () => {
+    it('returns active tasks assigned to the user in their own projects', async () => {
+      prisma.task.findMany.mockResolvedValue([{ id: 't1' }])
+      prisma.task.count.mockResolvedValue(1)
+      prisma.task.groupBy.mockResolvedValue([{ status: 'IN_PROGRESS', _count: { _all: 1 } }])
+
+      const result = await listMyTasks('user-1', {})
+
+      expect(result.tasks).toHaveLength(1)
+      expect(result.total).toBe(1)
+      expect(result.counts.IN_PROGRESS).toBe(1)
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual({
+        project: { userId: 'user-1' },
+        assigneeId: 'user-1',
+        archivedAt: null,
       })
     })
   })

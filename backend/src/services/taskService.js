@@ -443,6 +443,41 @@ export async function moveTask(userId, taskId, { status, beforeId, afterId } = {
   })
 }
 
+/**
+ * Cross-project "My Tasks": active tasks assigned to the user, inside projects the user owns.
+ * Board cards keep their project key (e.g. APP-12) so a single board spans all projects.
+ */
+export async function listMyTasks(userId, { limit = 500, offset = 0 } = {}) {
+  const where = {
+    project: { userId },
+    assigneeId: userId,
+    archivedAt: null,
+  }
+
+  const [tasks, total, grouped] = await Promise.all([
+    prisma.task.findMany({
+      where,
+      include: taskInclude(),
+      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
+      take: limit,
+      skip: offset,
+    }),
+    prisma.task.count({ where }),
+    prisma.task.groupBy({
+      by: ['status'],
+      where,
+      _count: { _all: true },
+    }),
+  ])
+
+  const counts = Object.fromEntries(TASK_STATUSES.map((s) => [s, 0]))
+  for (const row of grouped || []) {
+    if (row?.status && row.status in counts) counts[row.status] = row._count?._all ?? 0
+  }
+
+  return { tasks, total, limit, offset, counts }
+}
+
 /** QA writers that can be picked as task assignee (ADMIN / LEAD / USER, active only). */
 export async function listAssignees() {
   return prisma.user.findMany({

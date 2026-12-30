@@ -19,6 +19,7 @@ import ReportsPage from './pages/ReportsPage'
 import IssuesPage from './pages/IssuesPage'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectBoardPage from './pages/ProjectBoardPage'
+import MyTasksPage from './pages/MyTasksPage'
 import SettingsPage from './pages/SettingsPage'
 import AdminPage from './pages/AdminPage'
 import ChainsPage from './pages/ChainsPage'
@@ -264,6 +265,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ProjectsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects/my-tasks"
+          element={
+            <ProtectedRoute>
+              <MyTasksPage />
             </ProtectedRoute>
           }
         />

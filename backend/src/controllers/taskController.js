@@ -88,3 +88,16 @@ export async function assigneesHandler(req, res, next) {
     next(error)
   }
 }
+
+export async function mineHandler(req, res, next) {
+  try {
+    const { limit = 500, offset = 0 } = req.query
+    const data = await taskService.listMyTasks(req.user.id, {
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+    })
+    res.json({ success: true, ...data })
+  } catch (error) {
+    next(error)
+  }
+}
