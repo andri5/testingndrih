@@ -23,6 +23,7 @@
 #      CADDY_UPSTREAM       default 172.17.0.1:3000 (published app port on the host)
 #      APP_CONTAINER_NAME   default testingndrih-app
 #      APP_PORT             default 3000
+#      CADDY_HOSTFILE       override the host path of the Caddyfile (auto-detected from the mount)
 set -uo pipefail
 
 PROD_DOMAIN="${PROD_DOMAIN:-testsambilngopi.my.id}"
@@ -67,14 +68,40 @@ else
     fi
   fi
 
-  BACKUP="/tmp/caddy-Caddyfile.$(date +%Y%m%d%H%M%S).bak"
-  if ! docker exec "${CADDY_CONTAINER}" cp "${CADDYFILE}" "${BACKUP}"; then
-    echo "WARN: could not back up ${CADDYFILE} — skip Caddy site patch"
+  # The Caddyfile is bind-mounted read-only inside the container, so patch the host
+  # side of the mount (append/overwrite in place keeps the bind mount valid).
+  HOST_FILE="${CADDY_HOSTFILE:-}"
+  if [ -z "${HOST_FILE}" ]; then
+    HOST_FILE="$(docker inspect "${CADDY_CONTAINER}" \
+      -f '{{range .Mounts}}{{.Type}}|{{.Source}}|{{.Destination}}{{println}}{{end}}' 2>/dev/null \
+      | awk -F'|' -v f="${CADDYFILE}" '
+          $3 == f { print $2; exit }
+          length($3) > 1 && index(f, $3) == 1 { print $2 "/" substr(f, length($3) + 2); exit }')"
+  fi
+  if [ -z "${HOST_FILE}" ] || [ ! -f "${HOST_FILE}" ]; then
+    echo "WARN: could not resolve the host Caddyfile for ${CADDYFILE} — skip Caddy site patch"
+    echo "Hint: docker inspect ${CADDY_CONTAINER} -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'"
     exit 0
   fi
-  echo "Caddy: ${PROD_DOMAIN} missing from ${CADDYFILE} — adding site block (backup ${BACKUP})"
 
-  if ! docker exec -i "${CADDY_CONTAINER}" sh -c "cat >> '${CADDYFILE}'" <<EOF
+  if [ -w "${HOST_FILE}" ]; then
+    SUDO=""
+  elif sudo -n true 2>/dev/null; then
+    SUDO="sudo -n"
+  else
+    echo "WARN: no write access to ${HOST_FILE} (passwordless sudo unavailable) — skip Caddy site patch"
+    echo "Patch manually: sudo tee -a ${HOST_FILE}  (site block for ${PROD_DOMAIN} -> ${UPSTREAM})"
+    exit 0
+  fi
+
+  BACKUP="/tmp/caddy-Caddyfile.$(date +%Y%m%d%H%M%S).bak"
+  if ! ${SUDO} cp "${HOST_FILE}" "${BACKUP}"; then
+    echo "WARN: could not back up ${HOST_FILE} — skip Caddy site patch"
+    exit 0
+  fi
+  echo "Caddy: ${PROD_DOMAIN} missing from ${CADDYFILE} — adding site block (host ${HOST_FILE}, backup ${BACKUP})"
+
+  if ! ${SUDO} tee -a "${HOST_FILE}" >/dev/null <<EOF
 # --- ${PROD_DOMAIN} (managed by testingndrih: scripts/deploy/ensure-caddy-site.sh) ---
 ${PROD_DOMAIN} {
 	encode gzip zstd
@@ -91,13 +118,13 @@ ${PROD_DOMAIN} {
 }
 EOF
   then
-    echo "WARN: could not append to ${CADDYFILE} (read-only mount?) — skip Caddy site patch"
+    echo "WARN: could not append to ${HOST_FILE} — skip Caddy site patch"
     exit 0
   fi
 
   if ! docker exec "${CADDY_CONTAINER}" caddy validate --adapter caddyfile --config "${CADDYFILE}" 2>&1 | tail -5; then
     echo "WARN: caddy validate failed — restoring ${BACKUP}"
-    docker exec "${CADDY_CONTAINER}" cp "${BACKUP}" "${CADDYFILE}" >/dev/null 2>&1 || true
+    ${SUDO} cp "${BACKUP}" "${HOST_FILE}" >/dev/null 2>&1 || true
     exit 0
   fi
   echo "Caddy: site block for ${PROD_DOMAIN} added (upstream ${UPSTREAM})"
