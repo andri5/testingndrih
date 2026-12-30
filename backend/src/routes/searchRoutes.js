@@ -6,7 +6,8 @@ import {
   getScenariosByDateHandler,
   getRecentScenariosHandler,
   getMostExecutedScenariosHandler,
-  filterScenariosHandler
+  filterScenariosHandler,
+  globalSearchHandler,
 } from '../controllers/searchController.js'
 
 const router = express.Router()
@@ -19,6 +20,13 @@ router.use(authenticateToken)
  * GET /api/search?query=test&orderBy=name&orderDirection=asc&skip=0&take=20&startDate=2024-01-01&endDate=2024-12-31
  */
 router.get('/', rejectSqlInjection({ query: ['query', 'q', 'search'] }), searchScenariosHandler)
+
+/**
+ * Global search across cases, bugs (incl. archived), test runs, folders,
+ * chains, environments, schedules and users (Ctrl+K palette)
+ * GET /api/search/global?q=login&limit=5
+ */
+router.get('/global', rejectSqlInjection({ query: ['query', 'q', 'search'] }), globalSearchHandler)
 
 /**
  * Get scenarios grouped by date

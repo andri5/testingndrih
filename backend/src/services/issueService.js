@@ -104,7 +104,11 @@ function issueInclude() {
 }
 
 /** Bugs a user may see: created by them, or linked to their executions / cases. */
-function ownedScopeWhere(userId) {
+/**
+ * Bugs a user may see: own bugs, bugs from own executions and bugs linked to own cases.
+ * Exported so the global search uses the exact same scope as the Bugs list.
+ */
+export function ownedScopeWhere(userId) {
   return {
     OR: [
       { userId },

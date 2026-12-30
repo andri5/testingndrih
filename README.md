@@ -88,6 +88,7 @@
 - **Notifications** — email & webhook on failure
 - **CI API** — run scenarios via API token (`/api/ci/run/:scenarioId`)
 - **User management** — admin CRUD, roles (ADMIN / LEAD / USER / VIEWER) with recommended menus, activity log
+- **Global search (Ctrl/Cmd+K)** — one command palette searches cases, bugs (incl. archived, or by key `BUG-12`), test runs, folders, chains, environments, schedules and users at once, then jumps straight to the result (↑/↓ to move, Enter to open, Esc to close)
 - **Dashboard reminders** — unfinished/stuck/draft cases; hide/show panel
 - **Welcome splash** — one-time modal after registration
 

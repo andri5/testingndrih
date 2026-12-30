@@ -304,6 +304,7 @@ Contoh workflow: `docs/examples/ci-run-scenario.example.yml`
 | Method | Path | Deskripsi |
 |--------|------|-----------|
 | GET | `/` | Cari skenario (mengembalikan field yang sama dengan `GET /api/scenarios`: priority/caseType/polarity/userId/`lastResult`) |
+| GET | `/global` | **Global search** untuk command palette (Ctrl+K): `?q=<kata>&limit=5` (limit 1–10). Mengembalikan `{ query, total, groups: { scenarios, issues, testRuns, folders, chains, environments, schedules, users } }` — tiap group `{ total, items }` (maks `limit` item). Scope per role: cases & folders milik sendiri; bugs via scope pemilik (termasuk arsip, cocok juga `BUG-<nomor>`); test runs seluruh tim untuk ADMIN/LEAD/VIEWER, milik sendiri untuk USER; chains/schedules/users khusus ADMIN; environments ADMIN/LEAD. |
 | GET | `/by-date` | Filter by date |
 | GET | `/recent` | Skenario terbaru |
 | GET | `/most-executed` | Paling sering dijalankan |

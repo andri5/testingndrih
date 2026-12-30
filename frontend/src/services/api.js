@@ -250,6 +250,12 @@ export const scenarioFolderAPI = {
   delete: (id) => apiClient.delete(`/scenario-folders/${id}`),
 }
 
+export const searchAPI = {
+  /** Global search across cases, bugs, runs, folders, chains, environments, schedules, users. */
+  global: (q, params = {}) =>
+    apiClient.get('/search/global', { params: { q, ...params }, skipGlobalErrorRedirect: true }),
+}
+
 export const executionAPI = {
   // Execute scenario (long timeout: execution can take minutes for many steps)
   executeScenario: (scenarioId, options = {}) =>
