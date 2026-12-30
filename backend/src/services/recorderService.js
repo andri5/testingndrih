@@ -274,7 +274,7 @@ export function getRecorderScript(sessionId = null, options = {}) {
 
   function __processFailedQueue() {
     if (__failedQueue.length === 0) return;
-    if (__RECORD_TOKEN) {
+    if (__RECORD_TOKEN && window.location.origin !== __recOrigin) {
       // Never drop client-direct steps — keep retrying until bridge ACKs
       if (__bridgeRetryScheduled) return;
       __bridgeRetryScheduled = true;
@@ -314,8 +314,6 @@ export function getRecorderScript(sessionId = null, options = {}) {
   }
 
   function __sendStepDirect(step, isRetry, silent) {
-    // Never fetch from client-direct — target CSP connect-src blocks it and floods console
-    if (__RECORD_TOKEN) return;
     var headers = __authHeaders();
     if (!headers) {
       if (!silent) __showRecErr('authToken tidak ditemukan');
@@ -374,8 +372,13 @@ export function getRecorderScript(sessionId = null, options = {}) {
       return;
     }
 
-    // Client-direct: postMessage only (CSP often blocks fetch/iframe to recorder origin)
     if (__RECORD_TOKEN) {
+      // Proxy (same-origin): POST directly to the recorder API — no bridge/opener needed.
+      if (window.location.origin === __recOrigin) {
+        __sendStepDirect(step, false, false);
+        return;
+      }
+      // Client-direct (cross-origin): postMessage only (target CSP blocks fetch to recorder origin)
       var key = __stepKey(step);
       step.id = key;
       if (!__broadcastStep(step)) {

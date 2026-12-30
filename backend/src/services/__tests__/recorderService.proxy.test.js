@@ -28,6 +28,7 @@ import {
   resolveRecordingMode,
   buildProxyRecordingUrl,
   buildClientGateUrl,
+  getRecorderScript,
   recorderService,
 } from '../recorderService.js'
 import { analyzeTargetReachability } from '../../utils/networkReachability.js'
@@ -85,6 +86,13 @@ describe('recorderService recording mode helpers', () => {
     expect(url).toContain('sessionId=scen-1')
     expect(url).toContain('rt=tok123')
     expect(url).toContain(encodeURIComponent('https://intranet.example/login'))
+  })
+
+  test('proxy recorder posts steps directly when same-origin (no bridge needed)', () => {
+    const script = getRecorderScript('scen-x', { recordToken: 'tok-x' })
+    // Same-origin (proxy page) → direct fetch to the recorder API, not postMessage.
+    expect(script).toContain('window.location.origin === __recOrigin')
+    expect(script).toContain('__sendStepDirect(step, false, false)')
   })
 })
 
