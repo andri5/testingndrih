@@ -79,6 +79,19 @@ function mockProjectApis(page) {
       })
     }
 
+    if (pathname === '/api/tasks/mine') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          tasks,
+          total: tasks.length,
+          counts: countsOf(tasks),
+        }),
+      })
+    }
+
     if (pathname === '/api/scenarios') {
       return route.fulfill({
         status: 200,
@@ -198,6 +211,13 @@ test.describe('Projects E2E', () => {
     await form.getByRole('button', { name: /Simpan task/i }).click()
 
     await expect(page.getByText('E2E task baru')).toBeVisible()
+  })
+
+  test('My Tasks board shows tasks assigned across projects', async ({ page }) => {
+    await page.goto('/projects/my-tasks')
+    await expect(page.locator('h1').filter({ hasText: /My Tasks/i })).toBeVisible()
+    await expect(page.getByText('Update skenario checkout')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'To Do' })).toBeVisible()
   })
 })
 
