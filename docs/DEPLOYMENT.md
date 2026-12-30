@@ -254,6 +254,8 @@ RUN_SEED=false
 
 Reverse proxy saat ini: **Caddy** → `testsambilngopi.my.id` → `172.17.0.1:3000`. Alternatif nginx (termasuk blok maintenance + SSE live viewer): `deploy/nginx/testsambilngopi.conf.example`.
 
+> **Caddyfile VPS dipakai bersama project `dompet-tenang`** (`dompettenang-caddy-1`, file `/etc/caddy/Caddyfile`). Deploy project itu menulis ulang Caddyfile dari template-nya sendiri sehingga blok `testsambilngopi.my.id` bisa hilang → Caddy tidak punya sertifikat untuk domain kita → handshake TLS gagal (`tlsv1 alert internal error`) dan health check publik di deploy ikut gagal. `scripts/deploy/ensure-caddy-site.sh` (dipanggil otomatis oleh `deploy-production.sh` sebelum reload Caddy) menambal blok itu kembali secara idempoten: backup → append → `caddy validate` → restore bila gagal → `caddy reload`. Jalankan manual di VPS bila perlu: `bash scripts/deploy/ensure-caddy-site.sh`.
+
 ### Rotasi password admin
 
 ```bash
@@ -337,7 +339,7 @@ docker exec testingndrih-db psql -U testingndrih_user -d testingndrih -c "drop d
 | Review deployments tidak muncul | Cek environment `production-gate` + required reviewers |
 | App 502 / P1001 postgres | `docker network connect --alias postgres <app_net> testingndrih-db` lalu restart app |
 | UI masih lama | Rebuild `--no-cache` / `force_no_cache=true`; pastikan `PROD_APP_PATH` = checkout git terbaru |
-| Health publik gagal | Cek Caddy + `curl -sk https://testsambilngopi.my.id/health` |
+| Health publik gagal | Cek Caddy + `curl -sk https://testsambilngopi.my.id/health`. Bila TLS gagal (`tlsv1 alert internal error`, HTTP :80 tetap 308 `Server: Caddy`) → blok domain hilang dari Caddyfile bersama: `bash scripts/deploy/ensure-caddy-site.sh` lalu `curl -fsS https://testsambilngopi.my.id/health` |
 | Deploy `pending`, tanpa job, `pending_deployments` kosong | Ada run `waiting` lama yang menahan `concurrency: deploy-production` → `gh run cancel <run-id>` (Release juga membatalkan otomatis sebelum dispatch baru) |
 | Rollback ke commit/tag sebelumnya | `gh workflow run deploy-production.yml --ref main -f use_main=false -f tag=<sha\|tag>` lalu approve gate |
 | Uploads hilang setelah deploy | Pastikan `UPLOADS_DIR` ada di `.env` VPS & container mount `/app/backend/uploads` (deploy script menambahkannya otomatis; cek `docker inspect testingndrih-app`) |

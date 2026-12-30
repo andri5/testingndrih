@@ -211,10 +211,15 @@ if command -v nginx >/dev/null 2>&1; then
   sudo nginx -t && sudo systemctl reload nginx || echo "WARN: nginx reload failed"
 fi
 
-# Reload Caddy if present (current VPS reverse proxy)
-if docker ps --format '{{.Names}}' | grep -qx 'dompettenang-caddy-1'; then
-  docker exec dompettenang-caddy-1 caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
-    || echo "WARN: Caddy reload failed (continuing)"
+# Shared Caddy reverse proxy on the VPS (dompet-tenang project). Re-ensure our site
+# block exists before reloading: that project rewrites the shared Caddyfile from its
+# own template and drops our domain, which kills the TLS cert ("tlsv1 alert internal
+# error"). Non-fatal — logs a WARN and continues when Caddy is absent/patching fails.
+CADDY_SITE_SCRIPT="${SOURCE_PATH}/scripts/deploy/ensure-caddy-site.sh"
+if [ -f "${CADDY_SITE_SCRIPT}" ]; then
+  PROD_DOMAIN="$(printf '%s' "${PROD_SITE_URL}" | sed -E 's#^https?://##; s#/.*$##')" \
+    APP_CONTAINER_NAME="${APP_CONTAINER_NAME}" \
+    bash "${CADDY_SITE_SCRIPT}" || echo "WARN: ensure-caddy-site failed (continuing)"
 fi
 
 echo "Waiting for public health (${HEALTH_PUBLIC})..."
