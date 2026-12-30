@@ -5,7 +5,6 @@
  * Usage: npm run health-check
  */
 
-import fetch from 'node-fetch'
 import { prisma } from '../backend/src/lib/prisma.js'
 
 const colors = {
@@ -25,7 +24,7 @@ function log(status, message) {
 
 async function checkBackendServer() {
   try {
-    const res = await fetch('http://localhost:5001/health', { timeout: 5000 })
+    const res = await fetch('http://localhost:5001/health', { signal: AbortSignal.timeout(5000) })
     if (res.ok) {
       log('pass', 'Backend server running on port 5001')
       return true
@@ -39,7 +38,7 @@ async function checkBackendServer() {
 
 async function checkFrontendServer() {
   try {
-    const res = await fetch('http://localhost:3000', { timeout: 5000 })
+    const res = await fetch('http://localhost:3000', { signal: AbortSignal.timeout(5000) })
     if (res.ok || res.status === 200) {
       log('pass', 'Frontend server running on port 3000')
       return true
