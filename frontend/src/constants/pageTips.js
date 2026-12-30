@@ -48,6 +48,10 @@ const PAGE_TIPS = {
     default: 'Bug terkait case / step — severity & status.',
     VIEWER: 'Lihat bug — tanpa create / edit / share.',
   },
+  'nav.projects': {
+    default: 'Papan task per proyek — track skenario & bug dalam satu board.',
+    VIEWER: 'Lihat proyek & papan task — tanpa create / edit / pindah kartu.',
+  },
   'nav.environments': {
     default: 'Variabel {{env}} untuk step dan URL.',
     USER: 'Environments biasanya untuk Admin / QA Lead.',
@@ -162,6 +166,19 @@ const PAGE_TIPS = {
   },
   'bugs.create': writer('Buat bug baru dan tautkan ke case bila perlu.'),
   'bugs.share': writer('Bagikan link publik read-only untuk satu bug.'),
+
+  'projects.page': {
+    default: 'Satu proyek = satu papan Kanban. Kartu task bisa di-link ke Case & Bug.',
+    VIEWER: 'Lihat daftar proyek dan ringkasan task — tanpa create / edit / hapus.',
+  },
+  'projects.create': writer('Buat proyek baru dengan key pendek (mis. APP) dan nama.'),
+
+  'project-board.page': {
+    default: 'Geser kartu antar kolom, klik untuk detail, atau + untuk tambah task.',
+    VIEWER: 'Papan read-only — lihat task tanpa memindah / mengubahnya.',
+  },
+  'project-board.create': writer('Tambah task, opsional di-link ke Case / Bug.'),
+  'project-board.move': writer('Geser kartu untuk ubah status / urutan.'),
 
   'environments.page': {
     default: 'Kelola variabel environment untuk substitusi {{nama}} di step/URL.',

@@ -59,6 +59,21 @@ enum IssueSeverity {
   CRITICAL
 }
 
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
 enum UserRole {
   ADMIN
   LEAD
@@ -138,6 +153,9 @@ model User {
   testRunsCreated        TestRun[]           @relation("TestRunCreator")
   testRunAssignments     TestRunItem[]       @relation("TestRunItemAssignee")
   scenarioAuditLogs      ScenarioAuditLog[]
+  projects               Project[]           @relation("ProjectOwner")
+  createdTasks           Task[]              @relation("TaskCreator")
+  assignedTasks          Task[]              @relation("TaskAssignee")
 
   @@map("users")
 }
@@ -303,6 +321,7 @@ model Scenario {
   attachments ScenarioAttachment[]
   testRunItems TestRunItem[]
   auditLogs    ScenarioAuditLog[]
+  tasks        Task[]
 
   @@index([userId])
   @@index([ownerId])
@@ -711,6 +730,7 @@ model Issue {
   assignee  User?      @relation("IssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   shareLinks  IssueShareLink[]
   attachments IssueAttachment[]
+  tasks       Task[]
 
   @@index([executionId])
   @@index([scenarioId])
@@ -720,6 +740,64 @@ model Issue {
   @@index([status, position])
   @@index([archivedAt])
   @@map("issues")
+}
+
+/// A QA project (Jira/Trello-style board container) that groups tasks.
+model Project {
+  id          String   @id @default(cuid())
+  /// Short board key, e.g. "APP" — task cards display as APP-<number>.
+  key         String
+  name        String
+  description String?
+  color       String?  @default("#0F766E")
+  isArchived  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String
+
+  user  User   @relation("ProjectOwner", fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@map("projects")
+}
+
+/// A task card on a project board. Optionally links to a case and/or bug for tracking.
+model Task {
+  id          String       @id @default(cuid())
+  /// Human-friendly key suffix (displayed as KEY-<number>), filled by Postgres.
+  number      Int          @unique @default(autoincrement())
+  title       String
+  description String?
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  /// Board rank inside a status column (lower = higher on the board).
+  position    Float        @default(0)
+  tags        String[]     @default([])
+  dueDate     DateTime?
+  /// Set when a DONE task is archived (hidden from board unless archive filter is on).
+  archivedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  projectId   String
+  userId      String
+  assigneeId  String?
+  scenarioId  String?
+  issueId     String?
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user     User      @relation("TaskCreator", fields: [userId], references: [id], onDelete: Cascade)
+  assignee User?     @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  scenario Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
+  issue    Issue?    @relation(fields: [issueId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, status, position])
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([scenarioId])
+  @@index([issueId])
+  @@map("tasks")
 }
 
 model IssueAttachment {

@@ -64,14 +64,14 @@ export const ROLE_MENU_PRESETS = {
   ADMIN: [...ALL_MENU_KEYS],
   LEAD: [...LEAD_MENU_KEYS],
   USER: [...DEFAULT_USER_MENU_KEYS],
-  VIEWER: ['dashboard', 'scenarios', 'test-runs', 'reports', 'issues'],
+  VIEWER: ['dashboard', 'scenarios', 'test-runs', 'reports', 'issues', 'projects'],
 }
 
 export const ROLE_MENU_SUMMARY = {
   ADMIN: 'All menus + Admin (/admin)',
-  LEAD: 'Dashboard, Cases, Test Runs, Reports, Bugs, Environments',
-  USER: 'Dashboard, Cases, Test Runs, Reports, Bugs',
-  VIEWER: 'Dashboard, Cases, Test Runs, Reports, Bugs read-only (no Tools)',
+  LEAD: 'Dashboard, Cases, Test Runs, Reports, Bugs, Projects, Environments',
+  USER: 'Dashboard, Cases, Test Runs, Reports, Bugs, Projects',
+  VIEWER: 'Dashboard, Cases, Test Runs, Reports, Bugs, Projects read-only (no Tools)',
 }
 
 export function isAssignableRole(role) {
@@ -100,6 +100,15 @@ export function canMutateEnvironments(role) {
 export function assertCanMutateBugs(role) {
   if (!canMutateBugs(role)) {
     throw Object.assign(new Error('Viewer is read-only and cannot create or edit bugs'), {
+      status: 403,
+    })
+  }
+}
+
+/** Generic QA-writer gate for project/task mutations (same role set as bugs). */
+export function assertCanMutateQa(role) {
+  if (!canMutateQa(role)) {
+    throw Object.assign(new Error('Viewer is read-only and cannot create or edit tasks'), {
       status: 403,
     })
   }

@@ -459,6 +459,24 @@ export const issueAPI = {
   revokeShare: (issueId, shareId) => apiClient.delete(`/issues/${issueId}/shares/${shareId}`),
 }
 
+export const projectAPI = {
+  list: (params = {}) => apiClient.get('/projects', { params }),
+  getById: (projectId) => apiClient.get(`/projects/${projectId}`),
+  create: (data) => apiClient.post('/projects', data),
+  update: (projectId, data) => apiClient.patch(`/projects/${projectId}`, data),
+  delete: (projectId) => apiClient.delete(`/projects/${projectId}`),
+}
+
+export const taskAPI = {
+  list: (projectId, params = {}) => apiClient.get(`/projects/${projectId}/tasks`, { params }),
+  assignees: () => apiClient.get('/tasks/assignees'),
+  getById: (taskId) => apiClient.get(`/tasks/${taskId}`),
+  create: (projectId, data) => apiClient.post(`/projects/${projectId}/tasks`, data),
+  update: (taskId, data) => apiClient.patch(`/tasks/${taskId}`, data),
+  move: (taskId, data) => apiClient.patch(`/tasks/${taskId}/move`, data),
+  delete: (taskId) => apiClient.delete(`/tasks/${taskId}`),
+}
+
 export const notificationAPI = {
   getSettings: () => apiClient.get('/notifications/settings'),
   updateSettings: (data) => apiClient.put('/notifications/settings', data)

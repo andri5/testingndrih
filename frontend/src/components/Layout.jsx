@@ -27,6 +27,7 @@ import {
   FileBarChart2,
   PieChart,
   Bug,
+  SquareKanban,
   Link2,
   Settings,
   LogOut,
@@ -310,6 +311,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
     { key: 'reports', name: 'Reports', path: '/reports', icon: FileBarChart2 },
     { key: 'analytics', name: 'Analytics', path: '/analytics', icon: PieChart },
     { key: 'issues', name: 'Bugs', path: '/issues', icon: Bug },
+    { key: 'projects', name: 'Projects', path: '/projects', icon: SquareKanban },
   ].filter((item) => allowedMenuKeys.has(item.key))
 
   const toolItems = [
@@ -329,6 +331,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
   const isDetailRoute =
     /^\/test-runs\/[^/]+/.test(location.pathname) ||
     /^\/scenarios\/[^/]+/.test(location.pathname) ||
+    /^\/projects\/[^/]+/.test(location.pathname) ||
     /^\/chains\/[^/]+/.test(location.pathname)
   const pageTitle = isDetailRoute
     ? ''

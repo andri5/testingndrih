@@ -26,6 +26,8 @@ import stressTestRoutes from './routes/stressTestRoutes.js'
 import securityTestRoutes from './routes/securityTestRoutes.js'
 import apiTestRoutes from './routes/apiTestRoutes.js'
 import issueRoutes from './routes/issueRoutes.js'
+import projectRoutes from './routes/projectRoutes.js'
+import taskRoutes from './routes/taskRoutes.js'
 import notificationRoutes from './routes/notificationRoutes.js'
 import apiTokenRoutes from './routes/apiTokenRoutes.js'
 import ciRoutes from './routes/ciRoutes.js'
@@ -153,6 +155,8 @@ app.use('/api/stress', stressTestRoutes)
 app.use('/api/security', securityTestRoutes)
 app.use('/api/api-tests', apiTestRoutes)
 app.use('/api/issues', issueRoutes)
+app.use('/api/projects', projectRoutes)
+app.use('/api/tasks', taskRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/tokens', apiTokenRoutes)
 app.use('/api/ci', ciRoutes)

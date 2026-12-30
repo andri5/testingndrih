@@ -1,0 +1,286 @@
+import {
+  listTasks,
+  getTaskById,
+  createTask,
+  updateTask,
+  moveTask,
+  deleteTask,
+  listAssignees,
+} from '../taskService.js'
+import { prisma } from '../../lib/prisma.js'
+
+jest.mock('../../lib/prisma.js')
+
+const ownedProject = { id: 'p1', key: 'APP', name: 'App' }
+
+describe('taskService', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    prisma.user.findUnique.mockResolvedValue({ role: 'USER' })
+    prisma.project.findFirst.mockResolvedValue(ownedProject)
+  })
+
+  describe('listTasks', () => {
+    it('returns tasks, counts and the project echo', async () => {
+      prisma.task.findMany.mockResolvedValue([{ id: 't1' }])
+      prisma.task.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0)
+      prisma.task.groupBy.mockResolvedValue([{ status: 'TODO', _count: { _all: 1 } }])
+
+      const result = await listTasks('user-1', 'p1', { sort: 'board' })
+
+      expect(result.tasks).toHaveLength(1)
+      expect(result.total).toBe(1)
+      expect(result.counts.TODO).toBe(1)
+      expect(result.archivedCount).toBe(0)
+      expect(result.project).toEqual({ id: 'p1', key: 'APP', name: 'App' })
+      expect(prisma.task.findMany.mock.calls[0][0].orderBy).toEqual([
+        { position: 'asc' },
+        { createdAt: 'desc' },
+      ])
+    })
+
+    it('throws 404 for a project the user does not own', async () => {
+      prisma.project.findFirst.mockResolvedValue(null)
+
+      await expect(listTasks('user-1', 'foreign')).rejects.toMatchObject({ status: 404 })
+    })
+  })
+
+  describe('createTask', () => {
+    it('creates a task with normalized fields and lands on top of the column', async () => {
+      prisma.task.aggregate.mockResolvedValue({ _min: { position: -1 } })
+      prisma.task.create.mockResolvedValue({ id: 't1' })
+
+      await createTask('user-1', 'p1', {
+        title: '  Do   thing ',
+        status: 'todo',
+        priority: 'high',
+        tags: ['a', 'A', 'b'],
+      })
+
+      const data = prisma.task.create.mock.calls[0][0].data
+      expect(data).toEqual(
+        expect.objectContaining({
+          title: 'Do thing',
+          status: 'TODO',
+          priority: 'HIGH',
+          position: -2,
+          tags: ['a', 'b'],
+          projectId: 'p1',
+          userId: 'user-1',
+        })
+      )
+      expect(prisma.task.aggregate).toHaveBeenCalledWith({
+        where: { projectId: 'p1', status: 'TODO' },
+        _min: { position: true },
+      })
+    })
+
+    it('links an owned scenario and issue', async () => {
+      prisma.task.aggregate.mockResolvedValue({ _min: { position: null } })
+      prisma.task.create.mockResolvedValue({ id: 't1' })
+      prisma.scenario.findFirst.mockResolvedValue({ id: 's1' })
+      prisma.issue.findFirst.mockResolvedValue({ id: 'i1' })
+
+      await createTask('user-1', 'p1', {
+        title: 'Track bug',
+        scenarioId: 's1',
+        issueId: 'i1',
+      })
+
+      const data = prisma.task.create.mock.calls[0][0].data
+      expect(data.scenarioId).toBe('s1')
+      expect(data.issueId).toBe('i1')
+    })
+
+    it('rejects linking a scenario the user does not own', async () => {
+      prisma.scenario.findFirst.mockResolvedValue(null)
+
+      await expect(
+        createTask('user-1', 'p1', { title: 'X', scenarioId: 'foreign' })
+      ).rejects.toMatchObject({ status: 404 })
+      expect(prisma.task.create).not.toHaveBeenCalled()
+    })
+
+    it('is forbidden for VIEWER', async () => {
+      prisma.user.findUnique.mockResolvedValue({ role: 'VIEWER' })
+
+      await expect(createTask('viewer-1', 'p1', { title: 'X' })).rejects.toMatchObject({
+        status: 403,
+      })
+      expect(prisma.task.create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('getTaskById / deleteTask', () => {
+    it('returns a task owned via its project', async () => {
+      prisma.task.findFirst.mockResolvedValue({ id: 't1', project: { userId: 'user-1' } })
+
+      const result = await getTaskById('user-1', 't1')
+
+      expect(result.id).toBe('t1')
+    })
+
+    it('throws 404 for a task in someone else\'s project', async () => {
+      prisma.task.findFirst.mockResolvedValue(null)
+
+      await expect(getTaskById('user-1', 'foreign')).rejects.toMatchObject({ status: 404 })
+    })
+
+    it('deletes a task', async () => {
+      prisma.task.findFirst.mockResolvedValue({ id: 't1', project: { userId: 'user-1' } })
+      prisma.task.delete.mockResolvedValue({ id: 't1' })
+
+      const result = await deleteTask('user-1', 't1')
+
+      expect(result).toEqual({ deleted: true })
+    })
+  })
+
+  describe('updateTask', () => {
+    const doneTask = {
+      id: 't1',
+      status: 'DONE',
+      archivedAt: null,
+      userId: 'user-1',
+      projectId: 'p1',
+    }
+
+    it('archives a done task by stamping archivedAt', async () => {
+      prisma.task.findFirst.mockResolvedValue(doneTask)
+      prisma.task.update.mockResolvedValue({ id: 't1', archivedAt: new Date() })
+
+      await updateTask('user-1', 't1', { archived: true })
+
+      expect(prisma.task.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ archivedAt: expect.any(Date) }),
+        })
+      )
+    })
+
+    it('rejects archiving a task that is not done', async () => {
+      prisma.task.findFirst.mockResolvedValue({ ...doneTask, status: 'TODO' })
+
+      await expect(updateTask('user-1', 't1', { archived: true })).rejects.toMatchObject({
+        status: 400,
+      })
+      expect(prisma.task.update).not.toHaveBeenCalled()
+    })
+
+    it('reopening an archived task clears archivedAt automatically', async () => {
+      prisma.task.findFirst.mockResolvedValue({
+        ...doneTask,
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+      prisma.task.update.mockResolvedValue({ id: 't1', status: 'IN_PROGRESS' })
+
+      await updateTask('user-1', 't1', { status: 'IN_PROGRESS' })
+
+      expect(prisma.task.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: 'IN_PROGRESS', archivedAt: null },
+        })
+      )
+    })
+
+    it('rejects an unknown status', async () => {
+      prisma.task.findFirst.mockResolvedValue({ ...doneTask })
+
+      await expect(updateTask('user-1', 't1', { status: 'DONEZO' })).rejects.toMatchObject({
+        status: 400,
+      })
+    })
+  })
+
+  describe('moveTask', () => {
+    const ownedTask = {
+      id: 't1',
+      status: 'TODO',
+      projectId: 'p1',
+      userId: 'user-1',
+      archivedAt: null,
+    }
+
+    beforeEach(() => {
+      prisma.task.findFirst.mockResolvedValue(ownedTask)
+      prisma.task.update.mockImplementation(async ({ where, data }) => ({ id: where.id, ...data }))
+    })
+
+    it('drops between two cards using the midpoint', async () => {
+      prisma.task.findMany.mockResolvedValue([
+        { id: 'above', position: 1 },
+        { id: 'below', position: 3 },
+      ])
+
+      const result = await moveTask('user-1', 't1', {
+        status: 'IN_PROGRESS',
+        beforeId: 'above',
+        afterId: 'below',
+      })
+
+      expect(result).toEqual({ id: 't1', status: 'IN_PROGRESS', position: 2 })
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual({
+        id: { in: ['above', 'below'] },
+        projectId: 'p1',
+        status: 'IN_PROGRESS',
+      })
+    })
+
+    it('appends to the bottom when only the card above is given', async () => {
+      prisma.task.findMany.mockResolvedValue([{ id: 'above', position: 5 }])
+
+      const result = await moveTask('user-1', 't1', { status: 'DONE', beforeId: 'above' })
+
+      expect(result.position).toBe(6)
+      expect(result.status).toBe('DONE')
+    })
+
+    it('rejects an invalid target status', async () => {
+      await expect(moveTask('user-1', 't1', { status: 'DONEZO' })).rejects.toMatchObject({
+        status: 400,
+      })
+      expect(prisma.task.update).not.toHaveBeenCalled()
+    })
+
+    it('unarchives a task dragged out of Done', async () => {
+      prisma.task.findFirst.mockResolvedValue({
+        ...ownedTask,
+        status: 'DONE',
+        archivedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+
+      const result = await moveTask('user-1', 't1', { status: 'TODO' })
+
+      expect(result.archivedAt).toBeNull()
+      expect(prisma.task.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'TODO', position: 0, archivedAt: null } })
+      )
+    })
+
+    it('is forbidden for VIEWER', async () => {
+      prisma.user.findUnique.mockResolvedValue({ role: 'VIEWER' })
+
+      await expect(moveTask('viewer-1', 't1', { status: 'DONE' })).rejects.toMatchObject({
+        status: 403,
+      })
+    })
+  })
+
+  describe('listAssignees', () => {
+    it('returns only active QA writers', async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: 'u2', name: 'Lead', email: 'l@x', role: 'LEAD' }])
+
+      const result = await listAssignees()
+
+      expect(result).toHaveLength(1)
+      expect(prisma.user.findMany).toHaveBeenCalledWith({
+        where: { isActive: true, role: { in: ['ADMIN', 'LEAD', 'USER'] } },
+        select: { id: true, name: true, email: true, role: true },
+        orderBy: { name: 'asc' },
+      })
+    })
+  })
+})
+
+

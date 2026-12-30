@@ -125,6 +125,28 @@ jest.mock('./src/lib/prisma.js', () => {
         groupBy: jest.fn(() => Promise.resolve([])),
         aggregate: jest.fn(() => Promise.resolve({ _min: { position: null } }))
       },
+      project: {
+        create: createMock,
+        findMany: findManyMock,
+        findUnique: findUniqueMock,
+        findFirst: findFirstMock,
+        update: updateMock,
+        updateMany: updateManyMock,
+        delete: deleteMock,
+        count: countMock
+      },
+      task: {
+        create: createMock,
+        findMany: findManyMock,
+        findUnique: findUniqueMock,
+        findFirst: findFirstMock,
+        update: updateMock,
+        updateMany: updateManyMock,
+        delete: deleteMock,
+        count: countMock,
+        groupBy: jest.fn(() => Promise.resolve([])),
+        aggregate: jest.fn(() => Promise.resolve({ _min: { position: null } }))
+      },
       scenarioFolder: {
         create: createMock,
         findMany: findManyMock,

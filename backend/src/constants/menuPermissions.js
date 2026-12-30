@@ -8,6 +8,7 @@ export const MENU_DEFINITIONS = [
   { key: 'reports', path: '/reports', group: 'main', label: 'Reports' },
   { key: 'analytics', path: '/analytics', group: 'main', label: 'Analytics' },
   { key: 'issues', path: '/issues', group: 'main', label: 'Bugs' },
+  { key: 'projects', path: '/projects', group: 'main', label: 'Projects' },
   { key: 'environments', path: '/environments', group: 'tools', label: 'Environments' },
   { key: 'visual-regression', path: '/visual-regression', group: 'tools', label: 'Visual Regression' },
   { key: 'chains', path: '/chains', group: 'tools', label: 'Chains' },
@@ -32,6 +33,7 @@ export const DEFAULT_USER_MENU_KEYS = [
   'test-runs',
   'reports',
   'issues',
+  'projects',
 ]
 
 const PATH_BY_KEY = Object.fromEntries(MENU_DEFINITIONS.map((m) => [m.key, m.path]))
@@ -44,7 +46,7 @@ function isValidMenuKey(key) {
 const ROLE_FALLBACK_BY_ROLE = {
   LEAD: [...DEFAULT_USER_MENU_KEYS, 'environments'],
   USER: DEFAULT_USER_MENU_KEYS,
-  VIEWER: ['dashboard', 'scenarios', 'test-runs', 'reports', 'issues'],
+  VIEWER: ['dashboard', 'scenarios', 'test-runs', 'reports', 'issues', 'projects'],
 }
 
 /**

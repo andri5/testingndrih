@@ -8,6 +8,7 @@ export const MENU_DEFINITIONS = [
   { key: 'reports', path: '/reports', group: 'main', labelId: 'Laporan', labelEn: 'Reports' },
   { key: 'analytics', path: '/analytics', group: 'main', labelId: 'Analytics', labelEn: 'Analytics' },
   { key: 'issues', path: '/issues', group: 'main', labelId: 'Bugs', labelEn: 'Bugs' },
+  { key: 'projects', path: '/projects', group: 'main', labelId: 'Projects', labelEn: 'Projects' },
   { key: 'environments', path: '/environments', group: 'tools', toolsGroup: 'setup', labelId: 'Environment', labelEn: 'Environments' },
   { key: 'visual-regression', path: '/visual-regression', group: 'tools', toolsGroup: 'automation', labelId: 'Visual Regression', labelEn: 'Visual Regression' },
   { key: 'chains', path: '/chains', group: 'tools', toolsGroup: 'automation', labelId: 'Chains', labelEn: 'Chains' },
@@ -39,6 +40,7 @@ export const DEFAULT_USER_MENU_KEYS = [
   'test-runs',
   'reports',
   'issues',
+  'projects',
 ]
 
 export function toolsGroupForKey(key) {
@@ -50,7 +52,7 @@ const PATH_BY_KEY = Object.fromEntries(MENU_DEFINITIONS.map((m) => [m.key, m.pat
 const ROLE_FALLBACK_BY_ROLE = {
   LEAD: [...DEFAULT_USER_MENU_KEYS, 'environments'],
   USER: DEFAULT_USER_MENU_KEYS,
-  VIEWER: ['dashboard', 'scenarios', 'test-runs', 'reports', 'issues'],
+  VIEWER: ['dashboard', 'scenarios', 'test-runs', 'reports', 'issues', 'projects'],
 }
 
 /**

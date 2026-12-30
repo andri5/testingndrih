@@ -17,6 +17,8 @@ import TestRunsPage from './pages/TestRunsPage'
 import TestRunDetailPage from './pages/TestRunDetailPage'
 import ReportsPage from './pages/ReportsPage'
 import IssuesPage from './pages/IssuesPage'
+import ProjectsPage from './pages/ProjectsPage'
+import ProjectBoardPage from './pages/ProjectBoardPage'
 import SettingsPage from './pages/SettingsPage'
 import AdminPage from './pages/AdminPage'
 import ChainsPage from './pages/ChainsPage'
@@ -254,6 +256,22 @@ export default function App() {
           element={
             <ProtectedRoute>
               <IssuesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects"
+          element={
+            <ProtectedRoute>
+              <ProjectsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects/:projectId"
+          element={
+            <ProtectedRoute>
+              <ProjectBoardPage />
             </ProtectedRoute>
           }
         />
