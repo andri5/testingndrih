@@ -183,6 +183,40 @@ Cek: GitHub → Settings → Actions → Runners → hijau Idle.
 
 Label: `self-hosted`, `production`, `linux`.
 
+### Rollback cepat
+
+Deploy harian mengikuti `main@HEAD`. Untuk kembali ke commit/tag lama, jalankan workflow dengan `use_main=false` dan `tag` = sha atau tag rilis (nilainya dipakai langsung sebagai `actions/checkout ref`):
+
+```bash
+gh workflow run deploy-production.yml --ref main \
+  -f use_main=false -f tag=138ca10 -f notify_telegram=true
+```
+
+- `tag` menerima sha commit maupun tag rilis (mis. `v1.37.0`).
+- Tambahkan `-f force_no_cache=true` bila layer cache Docker diduga menahan perubahan UI.
+- Approve **Review deployments**, lalu verifikasi `https://testsambilngopi.my.id/health` → `{"status":"ok", ...}`.
+- Tag rilis hanya informatif: commit `chore(deps)` tidak memotong versi semantic-release, jadi `main` bisa lebih baru dari tag terakhir.
+
+### Antrean deploy & approval (concurrency)
+
+Workflow memakai `concurrency: deploy-production` dengan `cancel-in-progress: false` → run **diserialkan**.
+
+Run yang tertinggal di status `waiting` (menunggu gate) **menahan** run berikutnya: run baru tampak `pending` tanpa job dan `pending_deployments` mengembalikan `[]`. Job `deploy-production` di `Release` membatalkan run `waiting`/`pending` yang menggantung sebelum dispatch ulang; untuk manual:
+
+```bash
+gh run list --workflow=deploy-production.yml --json databaseId,status,headSha \
+  --jq '.[] | select(.status=="waiting" or .status=="pending")'
+gh run cancel <run-id>
+```
+
+Approve tanpa UI (dipakai saat otomasi):
+
+```bash
+gh api "repos/andri5/testingndrih/actions/runs/<run-id>/pending_deployments"   # ambil environment.id
+gh api -X POST "repos/andri5/testingndrih/actions/runs/<run-id>/pending_deployments" \
+  --input approve.json   # {"environment_ids":[<id>],"state":"approved","comment":"..."}
+```
+
 ---
 
 ## Environment production (VPS `.env`)
@@ -285,5 +319,7 @@ docker exec testingndrih-db psql -U testingndrih_user -d testingndrih -c "drop d
 | App 502 / P1001 postgres | `docker network connect --alias postgres <app_net> testingndrih-db` lalu restart app |
 | UI masih lama | Rebuild `--no-cache` / `force_no_cache=true`; pastikan `PROD_APP_PATH` = checkout git terbaru |
 | Health publik gagal | Cek Caddy + `curl -sk https://testsambilngopi.my.id/health` |
+| Deploy `pending`, tanpa job, `pending_deployments` kosong | Ada run `waiting` lama yang menahan `concurrency: deploy-production` → `gh run cancel <run-id>` (Release juga membatalkan otomatis sebelum dispatch baru) |
+| Rollback ke commit/tag sebelumnya | `gh workflow run deploy-production.yml --ref main -f use_main=false -f tag=<sha\|tag>` lalu approve gate |
 | Uploads hilang setelah deploy | Pastikan `UPLOADS_DIR` ada di `.env` VPS & container mount `/app/backend/uploads` (deploy script menambahkannya otomatis; cek `docker inspect testingndrih-app`) |
 | Gambar attachment 403 / “Attachment link expired” | URL attachment ditandatangani (HMAC) dan berlaku 24 jam — reload halaman untuk dapat URL baru. Ubah masa berlaku via `ATTACHMENT_URL_TTL_SECONDS`; pastikan `JWT_SECRET`/`ATTACHMENT_SIGNING_SECRET` sama di semua replika |
