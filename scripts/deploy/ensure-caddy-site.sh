@@ -13,6 +13,8 @@
 #   2. skip when the Caddyfile already mentions the domain
 #   3. verify the upstream is reachable from inside the Caddy container
 #   4. back up -> append our site block -> `caddy validate` -> restore on error
+#      (the Caddyfile is bind-mounted read-only into the container, so the append
+#      happens on the host side of the mount, using sudo -n when needed)
 #   5. reload Caddy
 #
 # Manual run on the VPS: bash scripts/deploy/ensure-caddy-site.sh
