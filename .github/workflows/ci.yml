@@ -24,6 +24,21 @@ jobs:
           fetch-depth: 0
       - uses: wagoid/commitlint-github-action@v6
 
+  shell-lint:
+    name: Shell Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: bash -n on every shell script
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git ls-files '*.sh')
+          echo "Checking ${#files[@]} scripts"
+          for f in "${files[@]}"; do
+            bash -n "${f}"
+            echo "ok ${f}"
+          done
+
   backend:
     name: Backend Tests
     runs-on: ubuntu-latest
