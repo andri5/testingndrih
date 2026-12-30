@@ -32,6 +32,8 @@ jobs:
     name: Ensure Caddy site block
     runs-on: [self-hosted, production]
     timeout-minutes: 10
+    outputs:
+      repaired: ${{ steps.caddy.outputs.repaired }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,26 +64,39 @@ jobs:
           echo "::error::Public health check still failing after the Caddy guard ran."
           exit 1
 
-      - name: Notify Telegram (repaired or failed)
-        if: steps.caddy.outputs.repaired == 'true' || failure()
+  notify:
+    name: Notify Telegram
+    needs: guard
+    # Only when the guard had to repair something or the health check still failed.
+    if: >-
+      needs.guard.outputs.repaired == 'true' ||
+      needs.guard.result != 'success'
+    runs-on: ubuntu-latest
+    # TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID live in the production environment, and keeping
+    # the secrets off the 10-minute job avoids flooding the environment's deployment history.
+    environment:
+      name: production
+    steps:
+      - name: Send Telegram alert
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          REPAIRED: ${{ steps.caddy.outputs.repaired }}
+          REPAIRED: ${{ needs.guard.outputs.repaired }}
+          GUARD_RESULT: ${{ needs.guard.result }}
         run: |
           if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
             echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — skipping notification"
             exit 0
           fi
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ "${REPAIRED}" = "true" ]; then
+          if [ "${GUARD_RESULT}" != "success" ]; then
             TEXT=$(printf '%s\n%s' \
-              "🛠️ Blok Caddy ${PROD_SITE_URL} hilang lagi (Caddyfile bersama ditimpa) — sudah dipulihkan otomatis." \
+              "⚠️ Caddy Guard gagal: ${HEALTH_PUBLIC} tidak merespons 200 setelah perbaikan." \
               "Cek log: ${RUN_URL}")
           else
             TEXT=$(printf '%s\n%s' \
-              "⚠️ Caddy Guard gagal: ${HEALTH_PUBLIC} tidak merespons 200 setelah perbaikan." \
+              "🛠️ Blok Caddy ${PROD_SITE_URL} hilang lagi (Caddyfile bersama ditimpa) — sudah dipulihkan otomatis." \
               "Cek log: ${RUN_URL}")
           fi
           curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
