@@ -3,7 +3,8 @@ import {
   getScenariosByDate,
   getRecentScenarios,
   getMostExecutedScenarios,
-  filterScenarios
+  filterScenarios,
+  globalSearch,
 } from '../services/searchService.js'
 
 /**
@@ -121,6 +122,26 @@ export async function filterScenariosHandler(req, res, next) {
 
     const result = await filterScenarios(userId, options)
     res.json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * Global search across every entity the user may see (Ctrl+K palette)
+ * GET /api/search/global?q=login&limit=5
+ */
+export async function globalSearchHandler(req, res, next) {
+  try {
+    const userId = req.user.id
+    const role = req.user.role
+    const { q, query, search, limit } = req.query
+    const result = await globalSearch(userId, {
+      q: q ?? query ?? search ?? '',
+      role,
+      limit: limit ? Math.min(10, Math.max(1, parseInt(limit) || 5)) : undefined,
+    })
+    res.json({ success: true, ...result })
   } catch (error) {
     next(error)
   }

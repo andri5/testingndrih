@@ -25,6 +25,7 @@ const TEMPLATES = [
   'How do I create a Test Run?',
   'What is the difference between Manual and Automated mode?',
   'How do I share a bug with a developer?',
+  'How do I search everything with Ctrl+K?',
 ]
 
 function renderWidget() {
@@ -48,7 +49,7 @@ describe('AiGuideWidget', () => {
     useAppI18nStore.setState({ lang: 'en' })
   })
 
-  it('opens the panel, checks AI status, and shows 3 sample questions', async () => {
+  it('opens the panel, checks AI status, and shows 4 sample questions', async () => {
     aiAPI.status.mockResolvedValue(readyStatus)
     renderWidget()
 
@@ -227,6 +228,9 @@ describe('AiGuideWidget', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Bagaimana cara share bug ke developer?' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Bagaimana cara mencari semua data dengan Ctrl+K?' })
     ).toBeInTheDocument()
     expect(screen.getByText('Sisa 5 dari 15 pertanyaan AI hari ini')).toBeInTheDocument()
 

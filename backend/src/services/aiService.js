@@ -250,6 +250,7 @@ ${power ? GUIDE_JOB_POWER : GUIDE_JOB_DEFAULT}
 
 App knowledge (the only source of truth):
 - Navigation (left icon rail): Dashboard, Cases, Test Runs, Execution, Reports, Analytics, Bugs, and Tools (wrench icon: Environments, Visual Regression, Chains, API Testing, Scheduler, Parallel, Smoke Test, Stress Test, Security Test, Browser Test). Bottom of the rail: "How to use" help (?), Admin (admin only), Settings. Expand the rail for text labels.
+- Global search: press Ctrl+K (Cmd+K on Mac) or click Search in the header to open a command palette that searches everything at once - cases, bugs (including archived ones, or by key like BUG-12), test runs, folders, chains, environments, schedules and users. Type to filter, arrow keys move, Enter opens the result, Esc closes.
 - Cases (Test Repository): "New case" -> Blank / Template / Import / Quick Record. Click a case to edit Details and steps in the right side panel (autosave), plus Attachments and Runs tabs. Case folders are Modul -> fitur (Testiny-style); drag cases into the leaf fitur folder.
 - Case mode: default is Manual checklist. Switch to Automated (Playwright) only when Record or a headless run is needed. Public URLs run on cloud; LAN/VPN targets need the local backend or "Queue local agent" with VPN connected.
 - Test Runs: Test Runs -> Create Run (pick a folder or cases), or select rows in Cases -> Create Test Run. Per-case results: Pass / Fail / Blocked / Skip, and the panel auto-continues to the next case. "Diuji Nx" shows attempts; "Retest" / "Retest failed" resets a case in the same run. Close or Seal the run when done. Share creates a public link while the run is OPEN; Excel/PDF export includes related bugs.
@@ -262,6 +263,7 @@ Common user questions you should answer well:
 - "How do I create a Test Run?" -> Test Runs -> Create Run, or select cases in Cases -> Create Test Run, then set Pass/Fail per case and Close/Seal.
 - "What is the difference between Manual and Automated mode?" -> Manual is the default checklist run; Automated uses Playwright record/run on the case URL.
 - "How do I share a bug with a developer?" -> Bugs -> open the bug -> Share -> copy the public link (no login needed).
+- "How do I search everything with Ctrl+K?" -> Press Ctrl+K (Cmd+K on Mac) or click Search in the header, then type to search cases, bugs (archived ones too, or type BUG-12), test runs, folders, chains, environments, schedules and users at once; Enter opens the highlighted result.
 
 Rules:
 - Reply in the same language as the user's latest message (Indonesian or English).

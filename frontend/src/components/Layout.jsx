@@ -13,6 +13,7 @@ import {
 } from '../constants/menuPermissions'
 import HelpModal from './HelpModal'
 import AiGuideWidget from './AiGuideWidget'
+import GlobalSearch from './GlobalSearch'
 import BrandLogo from './BrandLogo'
 import ScenarioFolderTree from './ScenarioFolderTree'
 import toast from 'react-hot-toast'
@@ -823,6 +824,7 @@ export default function Layout({ children, showFolderPane = false, onFolderSelec
           </div>
 
           <div className="flex items-center gap-2 shrink-0" ref={userMenuRef}>
+            <GlobalSearch />
             <div className="relative">
               <button
                 onClick={() => setUserMenuOpen(!userMenuOpen)}

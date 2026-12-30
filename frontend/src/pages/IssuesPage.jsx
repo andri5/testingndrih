@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { issueAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
@@ -41,6 +41,7 @@ export default function IssuesPage() {
   const user = useAuthStore((s) => s.user)
   const canWriteBugs = canMutateBugs(user?.role)
   const extraFileRef = useRef(null)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [view, setView] = useState(readStoredView)
   const [issues, setIssues] = useState([])
@@ -75,6 +76,18 @@ export default function IssuesPage() {
       /* storage unavailable — view toggle still works for this session */
     }
   }, [view])
+
+  // Deep link from the global search palette: /issues?issue=<id>[&archived=archived|all]
+  useEffect(() => {
+    const issueId = searchParams.get('issue')
+    const archived = searchParams.get('archived')
+    if (!issueId && !archived) return
+    if (issueId) setDetailIssueId(issueId)
+    if (archived === 'archived' || archived === 'all') {
+      setFilters((f) => ({ ...f, archived }))
+    }
+    setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
 
   // Debounce free-text filters (search + label) so typing does not spam the API.
   useEffect(() => {
