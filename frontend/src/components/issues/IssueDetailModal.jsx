@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Archive, X, Link2, Paperclip, Pencil, Check, CheckCircle2 } from 'lucide-react'
+import { Archive, X, Link2, Paperclip, Pencil, Check, CheckCircle2, SquareKanban } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { issueAPI } from '../../services/api'
 import IssueAttachmentThumbs from './IssueAttachmentThumbs'
@@ -24,6 +24,7 @@ export default function IssueDetailModal({
   onClose,
   onChanged,
   onShare,
+  onAddToBoard,
 }) {
   const navigate = useNavigate()
   const [issue, setIssue] = useState(null)
@@ -445,6 +446,15 @@ export default function IssueDetailModal({
                   className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded-lg border border-surface-border bg-surface text-ink hover:bg-surface-muted"
                 >
                   Buka skenario →
+                </button>
+              ) : null}
+              {canWrite ? (
+                <button
+                  type="button"
+                  onClick={() => onAddToBoard?.(issue)}
+                  className="inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold px-3 rounded-lg border border-surface-border bg-surface text-ink hover:bg-surface-muted"
+                >
+                  <SquareKanban size={14} /> Tambahkan ke board
                 </button>
               ) : null}
               {canWrite ? (

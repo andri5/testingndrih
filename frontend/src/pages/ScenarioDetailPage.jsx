@@ -8,7 +8,7 @@ import StepResultCard, { StepResultsSummary } from '../components/StepResultCard
 import TestStepList from '../components/TestStepList'
 import { scenarioAPI, executionAPI, recorderAPI, agentAPI } from '../services/api'
 import ExportFormatButton from '../components/ExportFormatButton'
-import { CheckCircle2, XCircle, ClipboardList, Clock, HelpCircle, Globe, Play, Circle, Square, ChevronDown, ListTree, Plus, Copy, Trash2, Save, Loader2, Zap, Link2, ImagePlus } from 'lucide-react'
+import { CheckCircle2, XCircle, ClipboardList, Clock, HelpCircle, Globe, Play, Circle, Square, ChevronDown, ListTree, Plus, Copy, Trash2, Save, Loader2, Zap, Link2, ImagePlus, SquareKanban } from 'lucide-react'
 import ShareRunModal from '../components/ShareRunModal'
 import TargetKindBanner, { defaultTargetKindLabels } from '../components/TargetKindBanner'
 import ManualRunPanel from '../components/ManualRunPanel'
@@ -20,6 +20,9 @@ import AttachmentPreviewModal from '../components/AttachmentPreviewModal'
 import CaseRunsPanel from '../components/CaseRunsPanel'
 import CaseHistoryPanel from '../components/CaseHistoryPanel'
 import { useFolderStore } from '../store/folderStore'
+import { useAuthStore } from '../store/authStore'
+import { canMutateQa } from '../constants/roles'
+import AddToProjectModal from '../components/tasks/AddToProjectModal'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
 import toast from 'react-hot-toast'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../utils/sqlInjectionGuard'
@@ -245,7 +248,10 @@ export default function ScenarioDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const routeLocation = useLocation()
-  const location = useLocation()
+  const user = useAuthStore((s) => s.user)
+  const canWrite = canMutateQa(user?.role)
+
+  const [addToProjectScenario, setAddToProjectScenario] = useState(null)
 
   const [scenario, setScenario] = useState(null)
   const [steps, setSteps] = useState([])
@@ -264,7 +270,6 @@ export default function ScenarioDetailPage() {
   const [executionResult, setExecutionResult] = useState(null)
   const [currentStepIndex, setCurrentStepIndex] = useState(null)
   const [isAutoRetrying, setIsAutoRetrying] = useState(false)
-  const [isBatchFixing, setIsBatchFixing] = useState(false)
   const [executionIteration, setExecutionIteration] = useState(0)
 
   // Browser selection state
@@ -1260,66 +1265,6 @@ export default function ScenarioDetailPage() {
     }
   }
 
-  /**
-   * Batch Fix Mode: Apply top suggestions to all failed steps at once
-   */
-  const handleBatchFix = async () => {
-    if (!executionResult || !executionResult.stepResults || isBatchFixing) return
-
-    try {
-      setIsBatchFixing(true)
-      setError(null)
-
-      // Collect all failed steps with suggestions
-      const updates = []
-      let fixedCount = 0
-
-      for (const result of executionResult.stepResults) {
-        if (result.status !== 'FAILED' || !result.errorMessage) continue
-
-        // Parse error message to extract suggestions
-        let parsedError = null
-        try {
-          parsedError = typeof result.errorMessage === 'string' ? JSON.parse(result.errorMessage) : result.errorMessage
-        } catch {
-          continue
-        }
-
-        // Get top suggestion
-        const topSuggestion = parsedError.locatorSuggestions?.[0]
-        if (!topSuggestion || !topSuggestion.selector) continue
-
-        // Find the step to get full data
-        const step = steps.find(s => s.id === result.testStep?.id)
-        if (!step) continue
-
-        updates.push({
-          stepId: step.id,
-          selector: topSuggestion.selector
-        })
-        fixedCount++
-      }
-
-      if (updates.length === 0) {
-        setError(t.noFixableSteps)
-        setIsBatchFixing(false)
-        return
-      }
-
-      // Batch update all steps
-      await scenarioAPI.batchUpdateSteps(id, { updates })
-      await loadSteps()
-
-      showSuccess(t.locatorsBatchUpdated(fixedCount))
-
-      // Re-execute scenario
-      setTimeout(() => handleExecute(), 500)
-    } catch (err) {
-      setError(err.response?.data?.error || t.batchFixError)
-      setIsBatchFixing(false)
-    }
-  }
-
   // ── Recording handlers ──
   const startPollingSteps = useCallback(() => {
     if (pollingRef.current) clearInterval(pollingRef.current)
@@ -1836,6 +1781,16 @@ export default function ScenarioDetailPage() {
                     ? t.runOnThisPc
                     : t.runScenario}
             </ExportFormatButton>
+            {canWrite ? (
+              <button
+                type="button"
+                onClick={() => setAddToProjectScenario(scenario)}
+                className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-lg text-xs font-semibold border border-surface-border bg-surface text-ink hover:bg-surface-muted"
+                title="Jadikan case ini sebagai task di board proyek"
+              >
+                <SquareKanban size={14} /> Track as task
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -2845,6 +2800,12 @@ export default function ScenarioDetailPage() {
           executionId={shareExecutionId}
           open={Boolean(shareExecutionId)}
           onClose={() => setShareExecutionId(null)}
+        />
+
+        <AddToProjectModal
+          open={Boolean(addToProjectScenario)}
+          scenario={addToProjectScenario}
+          onClose={() => setAddToProjectScenario(null)}
         />
 
         {/* CR3: floating add-step button for long step lists on small screens */}

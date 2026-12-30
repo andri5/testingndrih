@@ -773,3 +773,62 @@ describe('issueService', () => {
     })
   })
 })
+
+describe('issueService — sync linked project tasks on close', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    prisma.user.findUnique.mockResolvedValue({ role: 'USER' })
+  })
+
+  it('moves linked tasks to DONE when a bug is closed via update', async () => {
+    prisma.issue.findUnique.mockResolvedValue({
+      id: 'issue-1',
+      userId: 'user-1',
+      status: 'OPEN',
+      archivedAt: null,
+    })
+    prisma.issue.update.mockResolvedValue({ id: 'issue-1', status: 'CLOSED' })
+    prisma.task.updateMany.mockResolvedValue({ count: 2 })
+
+    await updateIssue('user-1', 'issue-1', { status: 'CLOSED' })
+
+    expect(prisma.task.updateMany).toHaveBeenCalledWith({
+      where: { issueId: 'issue-1', status: { not: 'DONE' } },
+      data: { status: 'DONE' },
+    })
+  })
+
+  it('skips the sync when the bug was already closed', async () => {
+    prisma.issue.findUnique.mockResolvedValue({
+      id: 'issue-1',
+      userId: 'user-1',
+      status: 'CLOSED',
+      archivedAt: null,
+    })
+    prisma.issue.update.mockResolvedValue({ id: 'issue-1', status: 'CLOSED' })
+
+    await updateIssue('user-1', 'issue-1', { archived: true })
+
+    expect(prisma.task.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('moves linked tasks to DONE when a bug is dragged to Closed', async () => {
+    prisma.issue.findUnique.mockResolvedValue({
+      id: 'issue-1',
+      status: 'OPEN',
+      userId: 'user-1',
+      execution: null,
+      scenario: null,
+      archivedAt: null,
+    })
+    prisma.issue.update.mockImplementation(async ({ where, data }) => ({ id: where.id, ...data }))
+
+    const result = await moveIssue('user-1', 'issue-1', { status: 'CLOSED' })
+
+    expect(result.status).toBe('CLOSED')
+    expect(prisma.task.updateMany).toHaveBeenCalledWith({
+      where: { issueId: 'issue-1', status: { not: 'DONE' } },
+      data: { status: 'DONE' },
+    })
+  })
+})

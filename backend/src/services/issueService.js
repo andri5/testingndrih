@@ -353,11 +353,16 @@ export async function updateIssue(userId, issueId, data = {}) {
     payload.resolvedAt = null
   }
 
-  return prisma.issue.update({
+  const updated = await prisma.issue.update({
     where: { id: issueId },
     data: payload,
     include: issueInclude(),
   })
+  // Closing a bug auto-moves any linked project task to Done (board stays in sync).
+  if (updated.status === 'CLOSED' && existing.status !== 'CLOSED') {
+    await syncLinkedTasksToDone(issueId)
+  }
+  return updated
 }
 
 /**
@@ -545,11 +550,28 @@ export async function moveIssue(userId, issueId, { status, beforeId, afterId } =
     updateData.resolvedAt = null
   }
 
-  return prisma.issue.update({
+  const updated = await prisma.issue.update({
     where: { id: issueId },
     data: updateData,
     include: issueInclude(),
   })
+  // Closing a bug auto-moves any linked project task to Done (board stays in sync).
+  if (targetStatus === 'CLOSED' && issue.status !== 'CLOSED') {
+    await syncLinkedTasksToDone(issueId)
+  }
+  return updated
+}
+
+/**
+ * When a bug is closed, any project task linked to it (`task.issueId`) that isn't
+ * DONE yet automatically moves to Done so the project board reflects the bug state.
+ */
+async function syncLinkedTasksToDone(issueId) {
+  const result = await prisma.task.updateMany({
+    where: { issueId, status: { not: 'DONE' } },
+    data: { status: 'DONE' },
+  })
+  return result?.count ?? 0
 }
 
 /**

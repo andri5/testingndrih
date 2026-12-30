@@ -5,6 +5,7 @@ import { issueAPI, scenarioAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import { Archive, Bug, Plus, RefreshCw, Search, SquareKanban, List, X, CheckCircle2 } from 'lucide-react'
 import ShareBugModal from '../components/ShareBugModal'
+import AddToProjectModal from '../components/tasks/AddToProjectModal'
 import IssueBoard from '../components/issues/IssueBoard'
 import IssueDetailModal from '../components/issues/IssueDetailModal'
 import IssueCreateModal from '../components/issues/IssueCreateModal'
@@ -68,6 +69,7 @@ export default function IssuesPage() {
   })
 
   const [detailIssueId, setDetailIssueId] = useState(null)
+  const [addToBoardIssue, setAddToBoardIssue] = useState(null)
   const [createStatus, setCreateStatus] = useState(null)
   const [shareIssueId, setShareIssueId] = useState(null)
   const [uploadForIssueId, setUploadForIssueId] = useState(null)
@@ -609,6 +611,14 @@ export default function IssuesPage() {
         onClose={() => setDetailIssueId(null)}
         onChanged={() => load()}
         onShare={(id) => setShareIssueId(id)}
+        onAddToBoard={(issue) => setAddToBoardIssue(issue)}
+      />
+
+      <AddToProjectModal
+        open={!!addToBoardIssue}
+        issue={addToBoardIssue}
+        onClose={() => setAddToBoardIssue(null)}
+        onCreated={() => load()}
       />
 
       <IssueCreateModal
