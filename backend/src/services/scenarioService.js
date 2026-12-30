@@ -7,7 +7,7 @@ import {
 import { allocateScenarioCode } from '../utils/scenarioCode.js'
 import { sanitizeRichText } from '../utils/richText.js'
 
-export const STUCK_EXECUTION_MINUTES = 15
+const STUCK_EXECUTION_MINUTES = 15
 
 export function withLiveStepCount(scenario) {
   const count = scenario._count?.testSteps ?? scenario.steps ?? 0

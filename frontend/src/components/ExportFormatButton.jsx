@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 
-export const SOFT_VARIANT_STYLES = {
+const SOFT_VARIANT_STYLES = {
   json: 'bg-brand/10 hover:bg-brand/20 text-brand',
   csv: 'bg-[#4EC9B0]/10 hover:bg-[#4EC9B0]/20 text-[#4EC9B0]',
   excel: 'bg-[#16A34A]/10 hover:bg-[#16A34A]/20 text-[#16A34A]',

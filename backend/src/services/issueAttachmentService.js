@@ -34,7 +34,7 @@ function safeName(originalName = 'file') {
     .slice(0, 120)
 }
 
-export async function ensureIssueAttachmentDir() {
+async function ensureIssueAttachmentDir() {
   await fs.mkdir(ISSUE_ATTACHMENTS_DIR, { recursive: true })
 }
 
@@ -122,4 +122,4 @@ export async function deleteIssueAttachment(userId, issueId, attachmentId) {
   return { ok: true }
 }
 
-export { MAX_FILES_PER_ISSUE, MAX_FILE_BYTES, ALLOWED_MIME }
+export { MAX_FILE_BYTES, ALLOWED_MIME }

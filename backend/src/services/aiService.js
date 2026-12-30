@@ -9,9 +9,9 @@ const TOKEN_LIKE_PATTERN = /\b(sk|gsk|pk|api)[-_][A-Za-z0-9_-]{16,}\b/g
 const DEFAULT_TIMEOUT_MS = 45_000
 
 export const CHAT_MAX_MESSAGE = 2000
-export const CHAT_MAX_HISTORY = 10
+const CHAT_MAX_HISTORY = 10
 export const CHAT_MAX_MESSAGE_POWER = 6000
-export const CHAT_MAX_HISTORY_POWER = 16
+const CHAT_MAX_HISTORY_POWER = 16
 const CHAT_MAX_REPLY_TOKENS = 700
 const DEFAULT_POWER_REPLY_TOKENS = 1800
 
@@ -57,7 +57,7 @@ export function sanitizeAssistantReply(text) {
   return redactSensitiveText(text).replace(TOKEN_LIKE_PATTERN, '[REDACTED]')
 }
 
-export function redactContext(payload) {
+function redactContext(payload) {
   return JSON.parse(redactSensitiveText(JSON.stringify(payload)))
 }
 

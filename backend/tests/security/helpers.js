@@ -10,15 +10,6 @@ export const TEST_USER_EMAIL = process.env.SECURITY_TEST_EMAIL || 'admin@testing
 export const TEST_USER_PASSWORD = process.env.SECURITY_TEST_PASSWORD || 'AdminPass123!'
 const CAPTCHA_BYPASS = 'security-test-bypass'
 
-export function scenarioPayload(overrides = {}) {
-  return {
-    name: `Security test ${Date.now()}`,
-    description: 'Security test scenario',
-    url: 'https://example.com',
-    ...overrides,
-  }
-}
-
 let cachedAuth = null
 
 export async function loginForSecurityTests() {

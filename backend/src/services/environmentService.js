@@ -54,7 +54,7 @@ export async function listEnvironments(userId) {
   }))
 }
 
-export async function seedDefaultEnvironments(userId) {
+async function seedDefaultEnvironments(userId) {
   const presets = [
     {
       name: 'Development',

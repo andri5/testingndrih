@@ -54,7 +54,7 @@ export function formatScenarioCode(prefix, seq) {
 /**
  * Walk folder → root project folder (parentId null).
  */
-export async function resolveProjectRoot(prisma, { folderId = null, userId = null } = {}) {
+async function resolveProjectRoot(prisma, { folderId = null, userId = null } = {}) {
   if (!folderId) return null
   let currentId = folderId
   let root = null
@@ -73,7 +73,7 @@ export async function resolveProjectRoot(prisma, { folderId = null, userId = nul
   return root
 }
 
-export async function resolveProjectPrefix(prisma, { folderId = null, userId = null, projectName = null } = {}) {
+async function resolveProjectPrefix(prisma, { folderId = null, userId = null, projectName = null } = {}) {
   if (projectName) return projectPrefixFromName(projectName)
   const root = await resolveProjectRoot(prisma, { folderId, userId })
   return projectPrefixFromName(root?.name)

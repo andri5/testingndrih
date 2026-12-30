@@ -9,7 +9,7 @@
 
 const DEFAULT_POWER_USER_EMAILS = ['faizalandri04@gmail.com']
 
-export function getPowerUserEmails() {
+function getPowerUserEmails() {
   const raw = process.env.AI_POWER_USER_EMAILS
   const list = raw === undefined ? DEFAULT_POWER_USER_EMAILS : raw.split(',')
   return list.map((email) => email.trim().toLowerCase()).filter(Boolean)

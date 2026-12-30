@@ -78,10 +78,6 @@ export function isAssignableRole(role) {
   return ASSIGNABLE_ROLES.includes(role)
 }
 
-export function isAdminRole(role) {
-  return role === 'ADMIN'
-}
-
 /** Cases, runs, executions, bugs, import, recorder — writers only (not VIEWER). */
 export function canMutateQa(role) {
   return QA_WRITER_ROLES.includes(role)
@@ -104,14 +100,6 @@ export function canMutateEnvironments(role) {
 export function assertCanMutateBugs(role) {
   if (!canMutateBugs(role)) {
     throw Object.assign(new Error('Viewer is read-only and cannot create or edit bugs'), {
-      status: 403,
-    })
-  }
-}
-
-export function assertCanMutateQa(role) {
-  if (!canMutateQa(role)) {
-    throw Object.assign(new Error('Viewer is read-only for cases, runs, and executions'), {
       status: 403,
     })
   }

@@ -15,7 +15,7 @@ import { resolveUserMenuPaths } from './menuPermissions'
 /**
  * Dashboard quick actions — Manual QA first; Tools only when menu allows.
  */
-export const QUICK_ACTIONS = [
+const QUICK_ACTIONS = [
   {
     id: 'create-scenario',
     titleKey: 'createScenario',

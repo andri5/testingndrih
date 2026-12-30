@@ -66,7 +66,7 @@ function nextMidnightUtc() {
   return d.toISOString()
 }
 
-export function isProviderInCooldown() {
+function isProviderInCooldown() {
   return Date.now() < providerCooldownUntil
 }
 

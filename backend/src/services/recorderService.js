@@ -55,7 +55,7 @@ export function buildClientGateUrl(scenarioId, targetUrl, recordToken, { embed =
   return `/api/recorder/client-gate?${params.toString()}`
 }
 
-export function buildInjectScriptUrl(scenarioId, recordToken, startUrl = '') {
+function buildInjectScriptUrl(scenarioId, recordToken, startUrl = '') {
   const params = new URLSearchParams({
     sessionId: scenarioId,
     rt: recordToken,

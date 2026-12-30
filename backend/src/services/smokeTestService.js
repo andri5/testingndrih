@@ -93,7 +93,7 @@ export async function runSmokeTest(scenarioId, options = {}) {
  * @param {object} execution - Execution object
  * @returns {object} Analysis result
  */
-export function analyzeSmokeTestResult(execution) {
+function analyzeSmokeTestResult(execution) {
   const passed = execution.passedSteps || 0
   const failed = execution.failedSteps || 0
   const total = execution.totalSteps || 0
@@ -111,29 +111,6 @@ export function analyzeSmokeTestResult(execution) {
     duration: execution.duration,
     failureDetails: execution.failureDetails || []
   }
-}
-
-/**
- * Get smoke test critical paths for a scenario
- * Critical paths are the most important user flows
- * @param {string} scenarioId - Scenario ID
- * @returns {array} Critical test steps
- */
-export async function getSmokeCriticalPaths(scenarioId) {
-  const scenario = await prisma.scenario.findUnique({
-    where: { id: scenarioId },
-    include: {
-      testSteps: {
-        orderBy: { stepNumber: 'asc' }
-      }
-    }
-  })
-
-  if (!scenario) {
-    throw new Error(`Scenario not found: ${scenarioId}`)
-  }
-
-  return scenario.testSteps
 }
 
 /**
@@ -261,7 +238,7 @@ export async function runAllSmokeTests(options = {}) {
  * @param {object} smokeResult - Analysis result
  * @returns {object} Report
  */
-export async function generateSmokeReport(execution, smokeResult) {
+async function generateSmokeReport(execution, smokeResult) {
   const report = {
     executionId: execution.id,
     status: smokeResult.status,
@@ -345,7 +322,7 @@ export async function getSmokeTestSummary() {
  * @param {object} smokeResult - Test result
  * @param {object} report - Test report
  */
-export async function sendSmokeTestNotification(scenario, smokeResult, report) {
+async function sendSmokeTestNotification(scenario, smokeResult, report) {
   try {
     if (smokeResult.status !== 'SMOKE_PASSED' && scenario.userId) {
       await notifyTestFailure({
@@ -369,7 +346,7 @@ export async function sendSmokeTestNotification(scenario, smokeResult, report) {
  * Send smoke test summary notification
  * @param {object} summary - Test summary
  */
-export async function sendSmokeTestSummary(summary, userId) {
+async function sendSmokeTestSummary(summary, userId) {
   try {
     if (userId) {
       const { notifySmokeTestSummary } = await import('./notificationService.js')

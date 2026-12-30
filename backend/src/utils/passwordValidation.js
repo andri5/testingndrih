@@ -1,4 +1,4 @@
-export function getPasswordValidationErrors(password) {
+function getPasswordValidationErrors(password) {
   const errors = []
 
   if (!password) {

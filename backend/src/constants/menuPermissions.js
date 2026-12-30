@@ -35,9 +35,8 @@ export const DEFAULT_USER_MENU_KEYS = [
 ]
 
 const PATH_BY_KEY = Object.fromEntries(MENU_DEFINITIONS.map((m) => [m.key, m.path]))
-const KEY_BY_PATH = Object.fromEntries(MENU_DEFINITIONS.map((m) => [m.path, m.key]))
 
-export function isValidMenuKey(key) {
+function isValidMenuKey(key) {
   return ALL_MENU_KEYS.includes(key)
 }
 
@@ -99,5 +98,3 @@ export function validateMenuKeys(keys) {
   }
   return { valid: true, keys: [...new Set(keys)] }
 }
-
-export { KEY_BY_PATH }

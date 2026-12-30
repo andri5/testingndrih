@@ -92,7 +92,3 @@ export function richTextToPlain(input) {
   container.childNodes.forEach((c) => walkText(c, out))
   return out.join('')
 }
-
-export function isRichTextEmpty(input) {
-  return richTextToPlain(input).trim() === ''
-}

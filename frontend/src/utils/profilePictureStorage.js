@@ -4,7 +4,7 @@ const JPEG_QUALITY = 0.72
 /** Skip migrating legacy avatars larger than this (~raw JSON chars). */
 const MAX_LEGACY_CHARS = 400_000
 
-export function profilePictureKey(userId) {
+function profilePictureKey(userId) {
   if (!userId) return null
   return `profilePicture:${userId}`
 }
@@ -29,7 +29,7 @@ function isQuotaError(err) {
 }
 
 /** Drop unused avatar keys so a new save can fit in ~5MB localStorage. */
-export function pruneOtherProfilePictures(keepUserId) {
+function pruneOtherProfilePictures(keepUserId) {
   const keepKey = profilePictureKey(keepUserId)
   const toRemove = []
   for (let i = 0; i < localStorage.length; i += 1) {

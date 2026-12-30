@@ -199,7 +199,22 @@ RUN_SEED=false
 # ATTACHMENT_URL_TTL_SECONDS=86400
 ```
 
-Reverse proxy saat ini: **Caddy** → `testsambilngopi.my.id` → `172.17.0.1:3000`.
+Reverse proxy saat ini: **Caddy** → `testsambilngopi.my.id` → `172.17.0.1:3000`. Alternatif nginx (termasuk blok maintenance + SSE live viewer): `deploy/nginx/testsambilngopi.conf.example`.
+
+### Rotasi password admin
+
+```bash
+# lokal — dari backend/ dengan .env yang DATABASE_URL-nya menunjuk DB target
+cd backend
+NEW_ADMIN_PASSWORD='PasswordBaru#123' npm run db:rotate-admin-password
+
+# production — di dalam container app (WORKDIR /app/backend)
+docker exec -it -e NEW_ADMIN_PASSWORD='PasswordBaru#123' testingndrih-app npm run db:rotate-admin-password
+```
+
+- User target: `ADMIN_EMAIL` → fallback `SEED_EMAIL` → default `admin@testingndrih.local`
+- Password minimal 12 karakter: huruf besar, huruf kecil, angka, karakter spesial
+- Hanya hash password user tersebut yang di-update; data lain tidak berubah
 
 ---
 
