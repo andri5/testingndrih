@@ -480,6 +480,16 @@ export const taskAPI = {
   update: (taskId, data) => apiClient.patch(`/tasks/${taskId}`, data),
   move: (taskId, data) => apiClient.patch(`/tasks/${taskId}/move`, data),
   delete: (taskId) => apiClient.delete(`/tasks/${taskId}`),
+  uploadAttachments: (taskId, files) => {
+    const form = new FormData()
+    ;[...files].forEach((f) => form.append('files', f))
+    return apiClient.post(`/tasks/${taskId}/attachments`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    })
+  },
+  deleteAttachment: (taskId, attachmentId) =>
+    apiClient.delete(`/tasks/${taskId}/attachments/${attachmentId}`),
 }
 
 export const notificationAPI = {

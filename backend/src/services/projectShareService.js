@@ -143,7 +143,8 @@ export async function getPublicSharedProject(rawToken) {
   }
 
   const tasks = await prisma.task.findMany({
-    where: { projectId: project.id, archivedAt: null },
+    // Sub-tasks ride along on their parent card, so only root cards get a column slot.
+    where: { projectId: project.id, archivedAt: null, parentId: null },
     orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
     select: {
       id: true,
@@ -158,6 +159,16 @@ export async function getPublicSharedProject(rawToken) {
       createdAt: true,
       project: { select: { key: true } },
       assignee: { select: { name: true } },
+      subtasks: {
+        where: { archivedAt: null },
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, projectNumber: true, title: true, status: true, priority: true },
+      },
+      // Files uploaded straight onto the task card (shared with the reviewers).
+      attachments: {
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, originalName: true, mimeType: true, size: true, url: true },
+      },
       scenario: {
         select: {
           name: true,

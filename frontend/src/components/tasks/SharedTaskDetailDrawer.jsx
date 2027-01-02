@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import {
   X,
   Bug,
@@ -6,16 +6,13 @@ import {
   CalendarClock,
   User,
   Clock,
-  Paperclip,
-  Download,
-  Eye,
+  CheckSquare,
 } from 'lucide-react'
 import { taskPriorityMeta, taskStatusMeta } from '../../constants/taskStatus'
 import { issueStatusMeta } from '../../constants/issueStatus'
-import { taskKey } from '../../utils/taskBoard'
+import { subtaskProgress, taskKey } from '../../utils/taskBoard'
 import { issueKey } from '../../utils/issueBoard'
-import { attachmentIconMeta, formatFileSize, isImageMime } from '../../utils/attachments'
-import AttachmentPreviewModal from '../AttachmentPreviewModal'
+import TaskAttachmentsSection from './TaskAttachmentsSection'
 
 function formatDateTime(value) {
   if (!value) return '—'
@@ -37,8 +34,6 @@ function formatDate(value) {
  * no auth, no API calls, no editing controls.
  */
 export default function SharedTaskDetailDrawer({ task, open, onClose }) {
-  const [preview, setPreview] = useState(null)
-
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => {
@@ -56,9 +51,15 @@ export default function SharedTaskDetailDrawer({ task, open, onClose }) {
   const tags = Array.isArray(task.tags) ? task.tags : []
   const linkedBug = task.issue ? issueKey(task.issue) : null
   const assigneeName = task.assignee?.name || null
+  const subtasks = Array.isArray(task.subtasks) ? task.subtasks : []
+  const { total: subtaskTotal, done: subtaskDone } = subtaskProgress(task)
 
-  // Documents come from the linked test case and the linked bug (case-level files only).
+  // Task uploads first, then the documents of the linked test case and bug (case-level only).
   const attachments = [
+    ...(Array.isArray(task.attachments) ? task.attachments : []).map((a) => ({
+      ...a,
+      source: 'Task',
+    })),
     ...(Array.isArray(task.scenario?.attachments) ? task.scenario.attachments : []).map((a) => ({
       ...a,
       source: 'Test case',
@@ -178,73 +179,42 @@ export default function SharedTaskDetailDrawer({ task, open, onClose }) {
               )}
             </div>
 
-            {attachments.length > 0 ? (
+            {subtaskTotal > 0 ? (
               <div>
                 <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide flex items-center gap-1">
-                  <Paperclip size={12} /> Lampiran ({attachments.length})
+                  <CheckSquare size={12} /> Sub-task ({subtaskDone}/{subtaskTotal})
                 </h3>
-                <ul className="mt-1.5 space-y-2">
-                  {attachments.map((a) => {
-                    const meta = attachmentIconMeta(a.mimeType, a.originalName)
+                <ul className="mt-1.5 space-y-1.5">
+                  {subtasks.map((sub) => {
+                    const meta = taskStatusMeta(sub.status)
+                    const isDone = sub.status === 'DONE'
                     return (
                       <li
-                        key={`${a.source}-${a.id}`}
-                        className="flex items-center gap-3 rounded-xl border border-surface-border bg-surface-muted/40 p-2.5"
+                        key={sub.id}
+                        className="flex items-center gap-2 rounded-lg border border-surface-border bg-surface-muted/40 px-2.5 py-1.5"
                       >
-                        {isImageMime(a.mimeType) ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreview(a)}
-                            className="shrink-0"
-                            title="Lihat gambar"
-                            aria-label={`Lihat ${a.originalName}`}
-                          >
-                            <img
-                              src={a.url}
-                              alt={a.originalName}
-                              className="w-10 h-10 rounded-lg object-cover border border-surface-border bg-white"
-                            />
-                          </button>
-                        ) : (
-                          <span className="w-10 h-10 rounded-lg bg-white border border-surface-border flex items-center justify-center shrink-0">
-                            <meta.Icon size={18} className={meta.tone} />
-                          </span>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium text-ink truncate" title={a.originalName}>
-                            {a.originalName}
-                          </p>
-                          <p className="text-[11px] text-ink-subtle truncate">
-                            {meta.label}
-                            {a.size ? ` · ${formatFileSize(a.size)}` : ''} · {a.source}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setPreview(a)}
-                            title="Lihat"
-                            aria-label={`Lihat ${a.originalName}`}
-                            className="inline-flex items-center justify-center min-h-8 min-w-8 p-1.5 rounded-lg border border-surface-border bg-surface text-brand hover:bg-brand-soft"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <a
-                            href={a.url}
-                            download={a.originalName}
-                            title="Unduh"
-                            aria-label={`Unduh ${a.originalName}`}
-                            className="inline-flex items-center justify-center min-h-8 min-w-8 p-1.5 rounded-lg border border-surface-border bg-surface text-brand hover:bg-brand-soft"
-                          >
-                            <Download size={14} />
-                          </a>
-                        </div>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`}
+                          aria-hidden
+                        />
+                        <span
+                          className={`text-xs truncate ${
+                            isDone ? 'line-through text-ink-subtle' : 'text-ink'
+                          }`}
+                        >
+                          {sub.title}
+                        </span>
+                        <span className="ml-auto text-[11px] text-ink-subtle shrink-0">
+                          {meta.label}
+                        </span>
                       </li>
                     )
                   })}
                 </ul>
               </div>
             ) : null}
+
+            {attachments.length > 0 ? <TaskAttachmentsSection attachments={attachments} /> : null}
 
 
             {task.scenario || task.issue ? (
@@ -276,8 +246,6 @@ export default function SharedTaskDetailDrawer({ task, open, onClose }) {
           </div>
         </aside>
       </div>
-
-      <AttachmentPreviewModal attachment={preview} onClose={() => setPreview(null)} />
     </>
   )
 }

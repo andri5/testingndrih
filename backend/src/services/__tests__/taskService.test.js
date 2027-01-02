@@ -120,6 +120,51 @@ describe('taskService', () => {
       })
       expect(prisma.task.create).not.toHaveBeenCalled()
     })
+
+    it('creates a sub-task under a parent card and inherits its status', async () => {
+      prisma.task.findFirst.mockResolvedValue({
+        id: 'parent-1',
+        parentId: null,
+        status: 'IN_PROGRESS',
+        archivedAt: null,
+      })
+      prisma.task.aggregate.mockResolvedValue({ _max: { position: 2 } })
+      prisma.project.update.mockResolvedValue({ taskCounter: 7 })
+      prisma.task.create.mockResolvedValue({ id: 'sub-1' })
+
+      await createTask('user-1', 'p1', { title: 'Sub task', parentId: 'parent-1' })
+
+      const data = prisma.task.create.mock.calls[0][0].data
+      expect(data.parentId).toBe('parent-1')
+      expect(data.status).toBe('IN_PROGRESS')
+      expect(data.position).toBe(3)
+      expect(prisma.task.aggregate).toHaveBeenCalledWith({
+        where: { parentId: 'parent-1' },
+        _max: { position: true },
+      })
+    })
+
+    it('rejects nesting a sub-task under another sub-task', async () => {
+      prisma.task.findFirst.mockResolvedValue({
+        id: 'sub-1',
+        parentId: 'parent-1',
+        status: 'TODO',
+        archivedAt: null,
+      })
+
+      await expect(
+        createTask('user-1', 'p1', { title: 'Too deep', parentId: 'sub-1' })
+      ).rejects.toMatchObject({ status: 400 })
+      expect(prisma.task.create).not.toHaveBeenCalled()
+    })
+
+    it('throws 404 for a parent task outside the project', async () => {
+      prisma.task.findFirst.mockResolvedValue(null)
+
+      await expect(
+        createTask('user-1', 'p1', { title: 'Sub task', parentId: 'foreign' })
+      ).rejects.toMatchObject({ status: 404 })
+    })
   })
 
   describe('getTaskById / deleteTask', () => {
@@ -200,6 +245,35 @@ describe('taskService', () => {
       await expect(updateTask('user-1', 't1', { status: 'DONEZO' })).rejects.toMatchObject({
         status: 400,
       })
+    })
+
+    it('promotes a sub-task back to the board by clearing parentId', async () => {
+      prisma.task.findFirst.mockResolvedValue({ ...doneTask, parentId: 'parent-1' })
+      prisma.task.update.mockResolvedValue({ id: 't1', parentId: null })
+
+      await updateTask('user-1', 't1', { parentId: null })
+
+      expect(prisma.task.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { parentId: null } })
+      )
+    })
+
+    it('rejects a task becoming its own parent', async () => {
+      prisma.task.findFirst.mockResolvedValue(doneTask)
+
+      await expect(updateTask('user-1', 't1', { parentId: 't1' })).rejects.toMatchObject({
+        status: 400,
+      })
+    })
+
+    it('rejects turning a task that already has sub-tasks into a sub-task', async () => {
+      prisma.task.findFirst.mockResolvedValue(doneTask)
+      prisma.task.count.mockResolvedValue(2)
+
+      await expect(
+        updateTask('user-1', 't1', { parentId: 'parent-2' })
+      ).rejects.toMatchObject({ status: 400 })
+      expect(prisma.task.update).not.toHaveBeenCalled()
     })
   })
 

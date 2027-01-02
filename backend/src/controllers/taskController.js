@@ -1,4 +1,5 @@
 import * as taskService from '../services/taskService.js'
+import * as taskAttachmentService from '../services/taskAttachmentService.js'
 
 export async function listHandler(req, res, next) {
   try {
@@ -74,6 +75,8 @@ export async function moveHandler(req, res, next) {
 export async function deleteHandler(req, res, next) {
   try {
     const result = await taskService.deleteTask(req.user.id, req.params.taskId)
+    // Files on disk outlive the DB rows (which cascade away), so clear them here.
+    await taskAttachmentService.removeTaskAttachmentDir(req.params.taskId).catch(() => {})
     res.json({ success: true, ...result })
   } catch (error) {
     next(error)
@@ -84,6 +87,32 @@ export async function assigneesHandler(req, res, next) {
   try {
     const assignees = await taskService.listAssignees()
     res.json({ success: true, assignees })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function uploadAttachmentsHandler(req, res, next) {
+  try {
+    const attachments = await taskAttachmentService.addTaskAttachments(
+      req.user.id,
+      req.params.taskId,
+      req.files || []
+    )
+    res.status(201).json({ success: true, attachments })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function deleteAttachmentHandler(req, res, next) {
+  try {
+    await taskAttachmentService.deleteTaskAttachment(
+      req.user.id,
+      req.params.taskId,
+      req.params.attachmentId
+    )
+    res.json({ success: true })
   } catch (error) {
     next(error)
   }

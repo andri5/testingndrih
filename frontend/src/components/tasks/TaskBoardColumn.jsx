@@ -10,6 +10,7 @@ export default function TaskBoardColumn({
   canWrite,
   onOpenTask,
   onAdd,
+  onAddSubtask,
 }) {
   const total = typeof count === 'number' ? count : tasks.length
   return (
@@ -60,6 +61,7 @@ export default function TaskBoardColumn({
                 index={index}
                 canWrite={canWrite}
                 onOpen={onOpenTask}
+                onAddSubtask={onAddSubtask}
               />
             ))}
             {provided.placeholder}

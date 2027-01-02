@@ -23,6 +23,14 @@ const prismaClientSingleton = () => {
           },
         },
       },
+      taskAttachment: {
+        url: {
+          needs: { url: true },
+          compute(attachment) {
+            return signAttachmentUrl(attachment.url)
+          },
+        },
+      },
     },
   })
 }

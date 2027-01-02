@@ -194,6 +194,11 @@ app.use(
   requireSignedAttachment,
   express.static(path.resolve(__dirname, '../uploads/scenario-attachments'))
 )
+app.use(
+  '/api/task-attachments',
+  requireSignedAttachment,
+  express.static(path.resolve(__dirname, '../uploads/task-attachments'))
+)
 
 // ── Combined-mode: serve built React frontend (Docker) ─────────────────────
 // When the container includes a /app/public/index.html (built frontend),

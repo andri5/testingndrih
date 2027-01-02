@@ -4,6 +4,8 @@ import {
   moveTaskLocally,
   movePayloadForDrop,
   sortBoardTasks,
+  sortedSubtasks,
+  subtaskProgress,
   taskKey,
 } from '../taskBoard.js'
 
@@ -98,6 +100,28 @@ describe('movePayloadForDrop', () => {
       destination: { droppableId: 'IN_PROGRESS', index: 2 },
     })
     expect(bottom).toEqual({ taskId: 't1', status: 'IN_PROGRESS', beforeId: 'p2', afterId: null })
+  })
+})
+
+describe('subtaskProgress / sortedSubtasks', () => {
+  const subtasks = [
+    { id: 's1', status: 'DONE', position: 1, createdAt: '2026-12-01T00:00:00Z' },
+    { id: 's2', status: 'TODO', position: 0, createdAt: '2026-12-02T00:00:00Z' },
+    { id: 's3', status: 'DONE', position: 2, createdAt: '2026-12-03T00:00:00Z' },
+  ]
+
+  it('counts done children for the progress chip', () => {
+    expect(subtaskProgress({ subtasks })).toEqual({ total: 3, done: 2 })
+  })
+
+  it('treats a card without sub-tasks as an empty list', () => {
+    expect(subtaskProgress({})).toEqual({ total: 0, done: 0 })
+    expect(subtaskProgress(null)).toEqual({ total: 0, done: 0 })
+    expect(sortedSubtasks(null)).toEqual([])
+  })
+
+  it('returns the children in board order', () => {
+    expect(sortedSubtasks({ subtasks }).map((sub) => sub.id)).toEqual(['s2', 's1', 's3'])
   })
 })
 

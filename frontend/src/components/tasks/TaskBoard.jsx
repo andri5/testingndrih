@@ -15,6 +15,7 @@ export default function TaskBoard({
   onMove,
   onOpenTask,
   onAddToColumn,
+  onAddSubtask,
 }) {
   const handleDragEnd = (dropResult) => {
     const payload = movePayloadForDrop(columns, dropResult)
@@ -33,6 +34,7 @@ export default function TaskBoard({
             canWrite={canWrite}
             onOpenTask={onOpenTask}
             onAdd={() => onAddToColumn?.(status.value)}
+            onAddSubtask={onAddSubtask}
           />
         ))}
       </div>

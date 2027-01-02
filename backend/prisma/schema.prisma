@@ -811,6 +811,8 @@ model Task {
   assigneeId  String?
   scenarioId  String?
   issueId     String?
+  /// Parent card when this task is a sub-task (one level only — sub-tasks never nest).
+  parentId    String?
 
   project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user     User      @relation("TaskCreator", fields: [userId], references: [id], onDelete: Cascade)
@@ -818,12 +820,35 @@ model Task {
   scenario Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
   issue    Issue?    @relation(fields: [issueId], references: [id], onDelete: SetNull)
 
+  parent      Task?            @relation("TaskSubtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks    Task[]           @relation("TaskSubtasks")
+  attachments TaskAttachment[]
+
   @@index([projectId, status, position])
   @@index([projectId])
   @@index([assigneeId])
   @@index([scenarioId])
   @@index([issueId])
+  @@index([parentId])
   @@map("tasks")
+}
+
+/// A file uploaded directly onto a task card (PDF/Excel/PPT/Word/CSV/image).
+model TaskAttachment {
+  id           String   @id @default(cuid())
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  createdAt    DateTime @default(now())
+  taskId       String
+  uploadedById String?
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_attachments")
 }
 
 model IssueAttachment {

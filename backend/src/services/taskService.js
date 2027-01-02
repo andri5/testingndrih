@@ -108,6 +108,20 @@ function issueOwnedScope(userId) {
   }
 }
 
+function subtaskSelect() {
+  return {
+    id: true,
+    number: true,
+    projectNumber: true,
+    title: true,
+    status: true,
+    priority: true,
+    position: true,
+    createdAt: true,
+    assignee: { select: { id: true, name: true, email: true } },
+  }
+}
+
 function taskInclude() {
   return {
     project: { select: { id: true, key: true, name: true } },
@@ -115,6 +129,45 @@ function taskInclude() {
     scenario: { select: { id: true, name: true } },
     issue: {
       select: { id: true, number: true, title: true, status: true, severity: true },
+    },
+    parent: { select: { id: true, projectNumber: true, title: true, status: true } },
+    /** Child cards — rendered as the progress list on the board card + detail drawer. */
+    subtasks: {
+      where: { archivedAt: null },
+      select: subtaskSelect(),
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    },
+  }
+}
+
+/** Detail payload: also carries the task's own files plus documents of the linked case and bug. */
+function taskDetailInclude() {
+  return {
+    ...taskInclude(),
+    attachments: { orderBy: { createdAt: 'asc' } },
+    scenario: {
+      select: {
+        id: true,
+        name: true,
+        attachments: {
+          where: { testStepId: null },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, originalName: true, mimeType: true, size: true, url: true },
+        },
+      },
+    },
+    issue: {
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        status: true,
+        severity: true,
+        attachments: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, originalName: true, mimeType: true, size: true, url: true },
+        },
+      },
     },
   }
 }
@@ -153,10 +206,10 @@ async function rebalanceColumn(projectId, status) {
 }
 
 /** A task is owned when its project belongs to the user. */
-async function getOwnedTask(userId, taskId) {
+async function getOwnedTask(userId, taskId, include = taskInclude()) {
   const task = await prisma.task.findFirst({
     where: { id: taskId, project: { userId } },
-    include: taskInclude(),
+    include,
   })
   if (!task) {
     throw Object.assign(new Error('Task not found'), { status: 404 })
@@ -205,17 +258,18 @@ export async function listTasks(
       ? []
       : [archivedFilter === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null }]
 
+  // Sub-tasks live on their parent card, so the board columns only show root tasks.
   const where = {
     AND: [
-      { projectId },
+      { projectId, parentId: null },
       ...(normalizedStatus ? [{ status: normalizedStatus }] : []),
       ...commonFilters,
       ...archivedFilters,
     ],
   }
-  const countsWhere = { AND: [{ projectId }, ...commonFilters, ...archivedFilters] }
+  const countsWhere = { AND: [{ projectId, parentId: null }, ...commonFilters, ...archivedFilters] }
   const archivedCountWhere = {
-    AND: [{ projectId }, ...commonFilters, { archivedAt: { not: null } }],
+    AND: [{ projectId, parentId: null }, ...commonFilters, { archivedAt: { not: null } }],
   }
 
   const orderBy =
@@ -255,7 +309,7 @@ export async function listTasks(
 }
 
 export async function getTaskById(userId, taskId) {
-  return getOwnedTask(userId, taskId)
+  return getOwnedTask(userId, taskId, taskDetailInclude())
 }
 
 async function resolveScenarioLink(userId, scenarioId) {
@@ -282,13 +336,44 @@ async function resolveIssueLink(userId, issueId) {
   return issue.id
 }
 
+/** A sub-task parent must be a root card of the same project — nesting stops at one level. */
+async function resolveParentTask(userId, projectId, parentId) {
+  if (!parentId) return null
+  const parent = await prisma.task.findFirst({
+    where: { id: parentId, projectId, project: { userId } },
+    select: { id: true, parentId: true, status: true, archivedAt: true },
+  })
+  if (!parent) {
+    throw Object.assign(new Error('Parent task not found'), { status: 404 })
+  }
+  if (parent.parentId) {
+    throw Object.assign(new Error('Sub-task cannot have its own sub-tasks'), { status: 400 })
+  }
+  if (parent.archivedAt) {
+    throw Object.assign(new Error('Cannot add sub-tasks to an archived task'), { status: 400 })
+  }
+  return parent
+}
+
+/** Sub-tasks are appended to the end of their sibling list instead of on top. */
+async function nextSubtaskPosition(parentId) {
+  const row = await prisma.task.aggregate({
+    where: { parentId },
+    _max: { position: true },
+  })
+  const max = row?._max?.position
+  return typeof max === 'number' ? max + 1 : 0
+}
+
 export async function createTask(userId, projectId, data = {}) {
   await assertUserCanMutate(userId)
   await assertProjectOwned(userId, projectId)
 
   const title = normalizeTitle(data.title)
   const description = normalizeDescription(data.description)
-  const status = normalizeStatus(data.status) || 'TODO'
+  const parent = await resolveParentTask(userId, projectId, data.parentId || null)
+  // A sub-task inherits the parent's status unless the caller picks one.
+  const status = normalizeStatus(data.status) || parent?.status || 'TODO'
   const priority = normalizePriority(data.priority) || 'MEDIUM'
   const dueDate = normalizeDueDate(data.dueDate)
   const scenarioId = await resolveScenarioLink(userId, data.scenarioId || null)
@@ -300,7 +385,9 @@ export async function createTask(userId, projectId, data = {}) {
     assigneeId = assignee.id
   }
 
-  const position = await nextTopPosition(projectId, status)
+  const position = parent
+    ? await nextSubtaskPosition(parent.id)
+    : await nextTopPosition(projectId, status)
 
   // Per-project sequential key (APP-1, APP-2, ...) instead of the global `number` sequence.
   const counter = await prisma.project.update({
@@ -324,6 +411,7 @@ export async function createTask(userId, projectId, data = {}) {
       scenarioId,
       issueId,
       assigneeId,
+      parentId: parent?.id ?? null,
     },
     include: taskInclude(),
   })
@@ -367,6 +455,23 @@ export async function updateTask(userId, taskId, data = {}) {
   if (data.issueId !== undefined) {
     payload.issueId = await resolveIssueLink(userId, data.issueId || null)
   }
+  if (data.parentId !== undefined) {
+    if (!data.parentId) {
+      payload.parentId = null
+    } else {
+      if (data.parentId === taskId) {
+        throw Object.assign(new Error('A task cannot be its own parent'), { status: 400 })
+      }
+      const childCount = await prisma.task.count({ where: { parentId: taskId } })
+      if (childCount > 0) {
+        throw Object.assign(new Error('Task with sub-tasks cannot become a sub-task'), {
+          status: 400,
+        })
+      }
+      const parent = await resolveParentTask(userId, existing.projectId, data.parentId)
+      payload.parentId = parent.id
+    }
+  }
   if (data.archived !== undefined) {
     if (data.archived === true) {
       const resolvedStatus = payload.status ?? existing.status
@@ -393,7 +498,7 @@ export async function updateTask(userId, taskId, data = {}) {
   return prisma.task.update({
     where: { id: taskId },
     data: payload,
-    include: taskInclude(),
+    include: taskDetailInclude(),
   })
 }
 

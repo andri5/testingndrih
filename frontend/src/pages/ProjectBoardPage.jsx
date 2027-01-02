@@ -38,6 +38,7 @@ export default function ProjectBoardPage() {
 
   const [detailTaskId, setDetailTaskId] = useState(null)
   const [createStatus, setCreateStatus] = useState(null)
+  const [createParentId, setCreateParentId] = useState(null)
   const [shareOpen, setShareOpen] = useState(false)
 
   useEffect(() => {
@@ -195,7 +196,7 @@ export default function ProjectBoardPage() {
               </button>
             ) : null}
             {canWrite ? (
-              <button type="button" onClick={() => setCreateStatus('TODO')}
+              <button type="button" onClick={() => { setCreateParentId(null); setCreateStatus('TODO') }}
                 className="inline-flex items-center gap-1.5 min-h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-semibold px-3.5 py-2 shadow-sm shadow-brand/20 transition-colors">
                 <Plus size={15} /> Task baru
               </button>
@@ -248,7 +249,14 @@ export default function ProjectBoardPage() {
               canWrite={canWrite}
               onMove={handleMove}
               onOpenTask={(task) => setDetailTaskId(task.id)}
-              onAddToColumn={(status) => setCreateStatus(status)}
+              onAddToColumn={(status) => {
+                setCreateParentId(null)
+                setCreateStatus(status)
+              }}
+              onAddSubtask={(task) => {
+                setCreateParentId(task.id)
+                setCreateStatus(task.status)
+              }}
             />
           )}
         </div>
@@ -261,16 +269,22 @@ export default function ProjectBoardPage() {
         assignees={assignees}
         onClose={() => setDetailTaskId(null)}
         onChanged={() => load({ silent: true })}
+        onOpenTask={(id) => setDetailTaskId(id)}
       />
 
       <TaskCreateModal
         open={createStatus !== null}
         projectId={projectId}
         initialStatus={createStatus || 'TODO'}
+        parentId={createParentId}
+        parentOptions={tasks}
         scenarios={scenarios}
         issues={issues}
         assignees={assignees}
-        onClose={() => setCreateStatus(null)}
+        onClose={() => {
+          setCreateStatus(null)
+          setCreateParentId(null)
+        }}
         onCreated={() => load()}
       />
 

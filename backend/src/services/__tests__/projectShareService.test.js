@@ -83,6 +83,39 @@ describe('projectShareService', () => {
       expect(select.scenario.select.attachments.select).toEqual(attachmentSelect)
     })
 
+    it('keeps sub-tasks off the columns and exposes them on their parent card', async () => {
+      prisma.projectShareLink.findUnique.mockResolvedValue({
+        id: 'share-1',
+        tokenHash: 'hash',
+        projectId: 'p1',
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 86400000),
+      })
+      prisma.project.findUnique.mockResolvedValue({ id: 'p1', key: 'APP', name: 'App' })
+      prisma.task.findMany.mockResolvedValue([])
+      prisma.projectShareLink.update.mockResolvedValue({ id: 'share-1' })
+
+      await getPublicSharedProject('tsnproj_abc')
+
+      const { where, select } = prisma.task.findMany.mock.calls[0][0]
+      expect(where).toEqual({ projectId: 'p1', archivedAt: null, parentId: null })
+      expect(select.subtasks.select).toEqual({
+        id: true,
+        projectNumber: true,
+        title: true,
+        status: true,
+        priority: true,
+      })
+      // Files uploaded straight onto the task card are shared too
+      expect(select.attachments.select).toEqual({
+        id: true,
+        originalName: true,
+        mimeType: true,
+        size: true,
+        url: true,
+      })
+    })
+
     it('rejects a revoked link with 404', async () => {
       prisma.projectShareLink.findUnique.mockResolvedValue({
         id: 'share-1',

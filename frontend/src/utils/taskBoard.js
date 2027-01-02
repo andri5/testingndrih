@@ -62,6 +62,19 @@ export function movePayloadForDrop(columns, dropResult) {
   }
 }
 
+/** Sub-tasks of a card in board order (they are not draggable, just summary rows). */
+export function sortedSubtasks(task) {
+  const list = Array.isArray(task?.subtasks) ? task.subtasks : []
+  return sortBoardTasks(list)
+}
+
+/** `{ total, done }` for the sub-task progress chip on a board card. */
+export function subtaskProgress(task) {
+  const list = Array.isArray(task?.subtasks) ? task.subtasks : []
+  const done = list.filter((sub) => sub?.status === 'DONE').length
+  return { total: list.length, done }
+}
+
 /** Optimistic local move mirroring the server midpoint math. */
 export function moveTaskLocally(tasks = [], payload) {
   const targetStatus = taskStatusMeta(payload?.status).value

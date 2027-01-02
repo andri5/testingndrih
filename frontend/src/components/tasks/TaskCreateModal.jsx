@@ -5,6 +5,7 @@ import { taskAPI } from '../../services/api'
 import CasePickerSelect from '../CasePickerSelect'
 import { TASK_STATUSES, TASK_PRIORITIES } from '../../constants/taskStatus'
 import { issueKey } from '../../utils/issueBoard'
+import { taskKey } from '../../utils/taskBoard'
 
 const EMPTY_FORM = {
   title: '',
@@ -16,13 +17,19 @@ const EMPTY_FORM = {
   tags: '',
   scenarioId: '',
   issueId: '',
+  parentId: '',
 }
 
-/** "Buat task" modal — reachable from the board header and each column "+". */
+/**
+ * "Buat task" modal — reachable from the board header, each column "+" and the
+ * card "Sub-task" shortcut (which pre-selects the parent card).
+ */
 export default function TaskCreateModal({
   open,
   projectId,
   initialStatus,
+  parentId = null,
+  parentOptions = [],
   scenarios = [],
   issues = [],
   assignees = [],
@@ -34,8 +41,8 @@ export default function TaskCreateModal({
 
   useEffect(() => {
     if (!open) return
-    setForm({ ...EMPTY_FORM, status: initialStatus || 'TODO' })
-  }, [open, initialStatus])
+    setForm({ ...EMPTY_FORM, status: initialStatus || 'TODO', parentId: parentId || '' })
+  }, [open, initialStatus, parentId])
 
   useEffect(() => {
     if (!open) return undefined
@@ -67,6 +74,7 @@ export default function TaskCreateModal({
         tags: form.tags.trim() || undefined,
         scenarioId: form.scenarioId || undefined,
         issueId: form.issueId || undefined,
+        parentId: form.parentId || undefined,
       })
       toast.success('Task tersimpan')
       onCreated?.(res.data?.task)
@@ -93,7 +101,8 @@ export default function TaskCreateModal({
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
-            <SquareKanban size={16} className="text-brand" /> Task baru
+            <SquareKanban size={16} className="text-brand" />{' '}
+            {form.parentId ? 'Sub-task baru' : 'Task baru'}
           </h2>
           <button
             type="button"
@@ -189,6 +198,30 @@ export default function TaskCreateModal({
             />
           </div>
         </div>
+
+        {parentOptions.length > 0 ? (
+          <div>
+            <label className="text-xs font-medium text-ink-muted">Task induk (opsional)</label>
+            <select
+              value={form.parentId}
+              onChange={(e) => setForm((f) => ({ ...f, parentId: e.target.value }))}
+              className="mt-1 w-full rounded-lg border border-surface-border bg-surface px-2.5 py-2 text-sm text-ink outline-none focus:ring-1 focus:ring-brand focus:border-brand"
+            >
+              <option value="">Tanpa induk (task biasa)</option>
+              {parentOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {taskKey(option) ? `${taskKey(option)} · ` : ''}
+                  {option.title}
+                </option>
+              ))}
+            </select>
+            {form.parentId ? (
+              <p className="mt-1 text-[11px] text-ink-subtle">
+                Sub-task tampil di dalam kartu induk, bukan sebagai kolom baru.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div>
           <label className="text-xs font-medium text-ink-muted">Link Case (opsional)</label>
