@@ -505,8 +505,14 @@ export async function updateTask(userId, taskId, data = {}) {
 export async function deleteTask(userId, taskId) {
   await assertUserCanMutate(userId)
   await getOwnedTask(userId, taskId)
+  // Sub-tasks cascade away in the database, but their attachment folders on disk
+  // have to be removed explicitly, so collect them before the delete runs.
+  const subtasks = (await prisma.task.findMany({
+    where: { parentId: taskId },
+    select: { id: true },
+  })) || []
   await prisma.task.delete({ where: { id: taskId } })
-  return { deleted: true }
+  return { deleted: true, deletedTaskIds: [taskId, ...subtasks.map((subtask) => subtask.id)] }
 }
 
 export async function moveTask(userId, taskId, { status, beforeId, afterId } = {}) {

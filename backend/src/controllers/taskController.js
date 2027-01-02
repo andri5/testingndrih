@@ -75,9 +75,11 @@ export async function moveHandler(req, res, next) {
 export async function deleteHandler(req, res, next) {
   try {
     const result = await taskService.deleteTask(req.user.id, req.params.taskId)
-    // Files on disk outlive the DB rows (which cascade away), so clear them here.
-    await taskAttachmentService.removeTaskAttachmentDir(req.params.taskId).catch(() => {})
-    res.json({ success: true, ...result })
+    // Files on disk outlive the DB rows (which cascade away, sub-tasks included),
+    // so clear every removed task folder here.
+    const taskIds = result.deletedTaskIds?.length ? result.deletedTaskIds : [req.params.taskId]
+    await taskAttachmentService.removeTaskAttachmentDirs(taskIds).catch(() => {})
+    res.json({ success: true, deleted: true })
   } catch (error) {
     next(error)
   }

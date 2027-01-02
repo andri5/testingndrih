@@ -135,4 +135,14 @@ export async function removeTaskAttachmentDir(taskId) {
   await fs.rm(path.join(TASK_ATTACHMENTS_DIR, taskId), { recursive: true, force: true })
 }
 
+/**
+ * Remove the attachment folders of every task that just got deleted.
+ * Sub-tasks cascade away with their parent, so their files must be cleared too.
+ * @param {string[]} taskIds
+ */
+export async function removeTaskAttachmentDirs(taskIds = []) {
+  const ids = [...new Set((Array.isArray(taskIds) ? taskIds : []).filter(Boolean))]
+  await Promise.all(ids.map((taskId) => removeTaskAttachmentDir(taskId)))
+}
+
 export { MAX_FILE_BYTES, ALLOWED_MIME, MAX_FILES_PER_TASK }

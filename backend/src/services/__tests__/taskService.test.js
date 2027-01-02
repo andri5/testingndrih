@@ -184,11 +184,26 @@ describe('taskService', () => {
 
     it('deletes a task', async () => {
       prisma.task.findFirst.mockResolvedValue({ id: 't1', project: { userId: 'user-1' } })
+      prisma.task.findMany.mockResolvedValue([])
       prisma.task.delete.mockResolvedValue({ id: 't1' })
 
       const result = await deleteTask('user-1', 't1')
 
-      expect(result).toEqual({ deleted: true })
+      expect(result).toEqual({ deleted: true, deletedTaskIds: ['t1'] })
+    })
+
+    it('returns sub-task ids that cascade away so their attachment files can be cleaned', async () => {
+      prisma.task.findFirst.mockResolvedValue({ id: 't1', project: { userId: 'user-1' } })
+      prisma.task.findMany.mockResolvedValue([{ id: 'sub-1' }, { id: 'sub-2' }])
+      prisma.task.delete.mockResolvedValue({ id: 't1' })
+
+      const result = await deleteTask('user-1', 't1')
+
+      expect(prisma.task.findMany).toHaveBeenCalledWith({
+        where: { parentId: 't1' },
+        select: { id: true },
+      })
+      expect(result).toEqual({ deleted: true, deletedTaskIds: ['t1', 'sub-1', 'sub-2'] })
     })
   })
 

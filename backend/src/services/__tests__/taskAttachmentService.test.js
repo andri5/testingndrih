@@ -24,6 +24,7 @@ import {
   addTaskAttachments,
   deleteTaskAttachment,
   removeTaskAttachmentDir,
+  removeTaskAttachmentDirs,
 } from '../taskAttachmentService.js'
 
 function upload(originalname, mimetype = 'application/octet-stream', size = 1024) {
@@ -129,5 +130,23 @@ describe('taskAttachmentService', () => {
       expect.stringContaining('t1'),
       { recursive: true, force: true }
     )
+  })
+
+  it('removes the parent folder together with every cascaded sub-task folder', async () => {
+    await removeTaskAttachmentDirs(['t1', 'sub-1', 'sub-2', 'sub-1', null])
+
+    expect(fs.rm).toHaveBeenCalledTimes(3)
+    expect(fs.rm).toHaveBeenCalledWith(expect.stringContaining('t1'), {
+      recursive: true,
+      force: true,
+    })
+    expect(fs.rm).toHaveBeenCalledWith(expect.stringContaining('sub-1'), {
+      recursive: true,
+      force: true,
+    })
+    expect(fs.rm).toHaveBeenCalledWith(expect.stringContaining('sub-2'), {
+      recursive: true,
+      force: true,
+    })
   })
 })
