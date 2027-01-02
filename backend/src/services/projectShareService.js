@@ -158,8 +158,29 @@ export async function getPublicSharedProject(rawToken) {
       createdAt: true,
       project: { select: { key: true } },
       assignee: { select: { name: true } },
-      scenario: { select: { name: true } },
-      issue: { select: { number: true, title: true, status: true, severity: true } },
+      scenario: {
+        select: {
+          name: true,
+          // Case-level documents (PDF/Excel/PPT) so the public drawer can view + download them.
+          attachments: {
+            where: { testStepId: null },
+            orderBy: { createdAt: 'asc' },
+            select: { id: true, originalName: true, mimeType: true, size: true, url: true },
+          },
+        },
+      },
+      issue: {
+        select: {
+          number: true,
+          title: true,
+          status: true,
+          severity: true,
+          attachments: {
+            orderBy: { createdAt: 'asc' },
+            select: { id: true, originalName: true, mimeType: true, size: true, url: true },
+          },
+        },
+      },
     },
   })
 

@@ -1,48 +1,16 @@
 import { useCallback, useRef, useState } from 'react'
-import {
-  Paperclip,
-  Trash2,
-  FileText,
-  FileSpreadsheet,
-  FileType,
-  Loader2,
-  Upload,
-  Eye,
-} from 'lucide-react'
+import { Paperclip, Trash2, Loader2, Upload, Eye } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { scenarioAPI } from '../services/api'
 import ExportFormatButton from './ExportFormatButton'
 import AttachmentPreviewModal from './AttachmentPreviewModal'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
-
-const ACCEPT =
-  'image/png,image/jpeg,image/webp,image/gif,application/pdf,' +
-  'application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,' +
-  'application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,' +
-  'text/csv,.doc,.docx,.xls,.xlsx,.pdf,.odt,.ods'
-
-function isImageMime(mime) {
-  return String(mime || '').startsWith('image/')
-}
-
-function fileIcon(mime, name = '') {
-  const m = String(mime || '').toLowerCase()
-  const n = String(name || '').toLowerCase()
-  if (m.includes('sheet') || m.includes('excel') || m.includes('csv') || /\.(xlsx?|csv|ods)$/.test(n)) {
-    return FileSpreadsheet
-  }
-  if (m.includes('word') || m.includes('msword') || /\.(docx?|odt)$/.test(n)) {
-    return FileType
-  }
-  return FileText
-}
-
-function formatBytes(n) {
-  if (!n && n !== 0) return ''
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`
-}
+import {
+  ATTACHMENT_ACCEPT,
+  attachmentIconMeta,
+  formatFileSize,
+  isImageMime,
+} from '../utils/attachments'
 
 /**
  * Testiny-style Attachments tab for a test case.
@@ -120,14 +88,15 @@ export default function CaseAttachmentsPanel({
         <div className="min-w-0">
           <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Attachments</h3>
           <p className="text-xs text-ink-muted mt-0.5">
-            Gambar, PDF, Excel, atau Word (maks. 16 · 8MB). Screenshot: klik area paste lalu Ctrl+V.
+            Gambar, PDF, Excel, PowerPoint, atau Word (maks. 16 · 8MB). Screenshot: klik area paste
+            lalu Ctrl+V.
           </p>
         </div>
         <div className="w-full sm:w-auto">
           <input
             ref={inputRef}
             type="file"
-            accept={ACCEPT}
+            accept={ATTACHMENT_ACCEPT}
             multiple
             className="hidden"
             onChange={(e) => handleUpload(e.target.files)}
@@ -184,13 +153,13 @@ export default function CaseAttachmentsPanel({
           <Paperclip size={22} className="mx-auto text-ink-subtle mb-2" />
           <p className="text-sm text-ink-muted">Belum ada attachment</p>
           <p className="text-xs text-ink-subtle mt-1">
-            Upload gambar, PDF, Excel (.xls/.xlsx), atau Word (.doc/.docx).
+            Upload gambar, PDF, Excel (.xls/.xlsx), PowerPoint (.ppt/.pptx), atau Word (.doc/.docx).
           </p>
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {attachments.map((a) => {
-            const Icon = fileIcon(a.mimeType, a.originalName)
+            const { Icon, tone } = attachmentIconMeta(a.mimeType, a.originalName)
             return (
               <li
                 key={a.id}
@@ -219,7 +188,7 @@ export default function CaseAttachmentsPanel({
                     className="w-16 h-16 rounded-lg bg-surface-muted flex items-center justify-center shrink-0 hover:ring-2 hover:ring-brand/40"
                     title="Preview / buka"
                   >
-                    <Icon size={22} className="text-brand" />
+                    <Icon size={22} className={tone} />
                   </button>
                 )}
                 <div className="min-w-0 flex-1">
@@ -232,7 +201,7 @@ export default function CaseAttachmentsPanel({
                     {a.originalName}
                   </button>
                   <p className="text-xs text-ink-muted mt-0.5">
-                    {formatBytes(a.size)} · {new Date(a.createdAt).toLocaleString()}
+                    {formatFileSize(a.size)} · {new Date(a.createdAt).toLocaleString()}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-3">
                     <button

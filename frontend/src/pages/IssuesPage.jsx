@@ -11,6 +11,7 @@ import IssueDetailModal from '../components/issues/IssueDetailModal'
 import IssueCreateModal from '../components/issues/IssueCreateModal'
 import IssueListItem from '../components/issues/IssueListItem'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
+import { ATTACHMENT_ACCEPT } from '../utils/attachments'
 import { SEVERITY_LEVELS } from '../constants/severity'
 import { ISSUE_STATUSES } from '../constants/issueStatus'
 import { groupIssuesByStatus, issueKey, moveIssueLocally } from '../utils/issueBoard'
@@ -597,7 +598,7 @@ export default function IssuesPage() {
       <input
         ref={extraFileRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+        accept={ATTACHMENT_ACCEPT}
         multiple
         className="hidden"
         onChange={handleExtraUpload}

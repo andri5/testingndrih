@@ -54,6 +54,35 @@ describe('projectShareService', () => {
       expect(data.counts.DONE).toBe(1)
     })
 
+    it('selects linked bug + test-case attachments so documents can be viewed/downloaded', async () => {
+      prisma.projectShareLink.findUnique.mockResolvedValue({
+        id: 'share-1',
+        tokenHash: 'hash',
+        projectId: 'p1',
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 86400000),
+      })
+      prisma.project.findUnique.mockResolvedValue({ id: 'p1', key: 'APP', name: 'App' })
+      prisma.task.findMany.mockResolvedValue([])
+      prisma.projectShareLink.update.mockResolvedValue({ id: 'share-1' })
+
+      await getPublicSharedProject('tsnproj_abc')
+
+      const { select } = prisma.task.findMany.mock.calls[0][0]
+      const attachmentSelect = {
+        id: true,
+        originalName: true,
+        mimeType: true,
+        size: true,
+        url: true,
+      }
+      expect(select.issue.select.attachments.select).toEqual(attachmentSelect)
+      expect(select.issue.select.attachments.orderBy).toEqual({ createdAt: 'asc' })
+      // Case-level files only — step attachments stay private to the case detail page
+      expect(select.scenario.select.attachments.where).toEqual({ testStepId: null })
+      expect(select.scenario.select.attachments.select).toEqual(attachmentSelect)
+    })
+
     it('rejects a revoked link with 404', async () => {
       prisma.projectShareLink.findUnique.mockResolvedValue({
         id: 'share-1',

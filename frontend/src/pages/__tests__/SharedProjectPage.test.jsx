@@ -98,6 +98,57 @@ describe('SharedProjectPage', () => {
     expect(within(drawer).queryByRole('button', { name: /Hapus/i })).toBeNull()
   })
 
+  it('lists linked bug/test-case documents with view + download actions', async () => {
+    const pdf = {
+      id: 'a1',
+      originalName: 'laporan.pdf',
+      mimeType: 'application/pdf',
+      size: 2048,
+      url: '/api/scenario-attachments/sc-1/laporan.pdf?exp=1&sig=abc',
+    }
+    const pptx = {
+      id: 'a2',
+      originalName: 'deck.pptx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      size: 4096,
+      url: '/api/issue-attachments/is-1/deck.pptx?exp=1&sig=def',
+    }
+    stubFetch(
+      makePayload({
+        tasks: [
+          makeTask({
+            scenario: { name: 'Checkout flow', attachments: [pdf] },
+            issue: {
+              number: 12,
+              title: 'Tombol bayar mati',
+              status: 'OPEN',
+              severity: 'HIGH',
+              attachments: [pptx],
+            },
+          }),
+        ],
+      })
+    )
+    renderPage()
+
+    fireEvent.click(await screen.findByText('Checkout task title'))
+    const drawer = await screen.findByRole('dialog', { name: 'Detail task' })
+
+    expect(within(drawer).getByRole('heading', { name: 'Lampiran (2)' })).toBeInTheDocument()
+    expect(within(drawer).getByText('laporan.pdf')).toBeInTheDocument()
+    expect(within(drawer).getByText('deck.pptx')).toBeInTheDocument()
+
+    // Download keeps the original filename and the signed public URL
+    const download = within(drawer).getByRole('link', { name: 'Unduh laporan.pdf' })
+    expect(download).toHaveAttribute('href', pdf.url)
+    expect(download).toHaveAttribute('download', 'laporan.pdf')
+
+    // "Lihat" opens the read-only preview; PDFs render inline
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Lihat laporan.pdf' }))
+    const preview = await screen.findByRole('dialog', { name: 'laporan.pdf' })
+    expect(preview.querySelector('iframe')).toHaveAttribute('src', pdf.url)
+  })
+
   it('closes the detail drawer with Escape', async () => {
     stubFetch()
     renderPage()

@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { AlertTriangle, Clock, Image as ImageIcon, Bug, CheckCircle2, Check } from 'lucide-react'
+import {
+  AlertTriangle,
+  Clock,
+  Image as ImageIcon,
+  Bug,
+  CheckCircle2,
+  Check,
+  Eye,
+  Download,
+} from 'lucide-react'
 import SeverityBadge from '../components/SeverityBadge'
+import AttachmentPreviewModal from '../components/AttachmentPreviewModal'
+import { attachmentIconMeta, formatFileSize, isImageMime } from '../utils/attachments'
 
 const API_BASE = '/api'
 
@@ -28,6 +39,7 @@ export default function SharedBugPage() {
   const [issue, setIssue] = useState(null)
   const [shareMeta, setShareMeta] = useState(null)
   const [lightbox, setLightbox] = useState(null)
+  const [docPreview, setDocPreview] = useState(null)
   const [developerName, setDeveloperName] = useState(readStoredName)
   const [resolutionNote, setResolutionNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -329,33 +341,70 @@ export default function SharedBugPage() {
                   <span className="text-xs font-medium text-ink-subtle">({issue.attachments.length})</span>
                 </h2>
                 <div className="grid sm:grid-cols-2 gap-3">
-                  {issue.attachments.map((a) =>
-                    String(a.mimeType || '').startsWith('image/') ? (
-                      <button
+                  {issue.attachments.map((a) => {
+                    if (isImageMime(a.mimeType)) {
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          className="rounded-lg border border-surface-border overflow-hidden bg-surface-muted text-left"
+                          onClick={() => setLightbox(a.url)}
+                        >
+                          <img
+                            src={a.url}
+                            alt={a.originalName}
+                            className="w-full max-h-56 object-contain object-top bg-surface"
+                          />
+                          <p className="px-2 py-1.5 text-[11px] text-ink-muted truncate">
+                            {a.originalName}
+                          </p>
+                        </button>
+                      )
+                    }
+                    const meta = attachmentIconMeta(a.mimeType, a.originalName)
+                    return (
+                      <div
                         key={a.id}
-                        type="button"
-                        className="rounded-lg border border-surface-border overflow-hidden bg-surface-muted text-left"
-                        onClick={() => setLightbox(a.url)}
+                        className="rounded-lg border border-surface-border p-3 flex items-center gap-3"
                       >
-                        <img
-                          src={a.url}
-                          alt={a.originalName}
-                          className="w-full max-h-56 object-contain object-top bg-surface"
-                        />
-                        <p className="px-2 py-1.5 text-[11px] text-ink-muted truncate">{a.originalName}</p>
-                      </button>
-                    ) : (
-                      <a
-                        key={a.id}
-                        href={a.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-lg border border-surface-border p-4 text-sm text-brand hover:bg-surface-muted"
-                      >
-                        📄 {a.originalName}
-                      </a>
+                        <span className="w-10 h-10 rounded-lg bg-surface-muted flex items-center justify-center shrink-0">
+                          <meta.Icon size={18} className={meta.tone} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="text-sm font-medium text-ink truncate"
+                            title={a.originalName}
+                          >
+                            {a.originalName}
+                          </p>
+                          <p className="text-[11px] text-ink-subtle">
+                            {meta.label}
+                            {a.size ? ` · ${formatFileSize(a.size)}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setDocPreview(a)}
+                            aria-label={`Lihat ${a.originalName}`}
+                            title="Lihat"
+                            className="inline-flex items-center gap-1 min-h-9 px-2.5 rounded-lg border border-surface-border text-xs font-medium text-brand hover:bg-surface-muted"
+                          >
+                            <Eye size={14} /> Lihat
+                          </button>
+                          <a
+                            href={a.url}
+                            download={a.originalName}
+                            aria-label={`Unduh ${a.originalName}`}
+                            title="Unduh"
+                            className="inline-flex items-center gap-1 min-h-9 px-2.5 rounded-lg border border-surface-border text-xs font-medium text-brand hover:bg-surface-muted"
+                          >
+                            <Download size={14} /> Unduh
+                          </a>
+                        </div>
+                      </div>
                     )
-                  )}
+                  })}
                 </div>
               </div>
             )}
@@ -454,6 +503,8 @@ export default function SharedBugPage() {
           />
         </div>
       )}
+
+      <AttachmentPreviewModal attachment={docPreview} onClose={() => setDocPreview(null)} />
     </div>
   )
 }

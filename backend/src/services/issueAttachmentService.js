@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import { prisma } from '../lib/prisma.js'
 import { assertCanMutateBugs } from '../constants/roles.js'
 import { getIssueById } from './issueService.js'
+import { ALLOWED_MIME, normalizeAttachmentMime } from '../utils/attachmentMime.js'
 
 async function assertUserCanMutateBugs(userId) {
   const user = await prisma.user.findUnique({
@@ -18,14 +19,8 @@ export const ISSUE_ATTACHMENTS_DIR = path.resolve(__dirname, '../../uploads/issu
 
 const MAX_FILES_PER_ISSUE = 8
 const MAX_FILE_BYTES = 8 * 1024 * 1024 // 8 MB
-const ALLOWED_MIME = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/jpg',
-  'image/webp',
-  'image/gif',
-  'application/pdf',
-])
+const ALLOWED_MIME_HINT =
+  'gambar (PNG/JPG/WEBP/GIF), PDF, Excel (.xls/.xlsx), PowerPoint (.ppt/.pptx), atau Word (.doc/.docx)'
 
 function safeName(originalName = 'file') {
   return String(originalName)
@@ -66,10 +61,10 @@ export async function addIssueAttachments(userId, issueId, files = []) {
 
   const created = []
   for (const file of incoming) {
-    const mime = String(file.mimetype || '').toLowerCase()
+    const mime = normalizeAttachmentMime(file.mimetype, file.originalname)
     if (!ALLOWED_MIME.has(mime)) {
       throw Object.assign(
-        new Error(`Tipe file tidak didukung: ${file.originalname}. Pakai PNG/JPG/WEBP/GIF/PDF.`),
+        new Error(`Tipe file tidak didukung: ${file.originalname}. Pakai ${ALLOWED_MIME_HINT}.`),
         { status: 400 }
       )
     }

@@ -162,6 +162,30 @@ describe('SharedBugPage', () => {
     expect(screen.queryByRole('button', { name: /Tandai Solved/i })).not.toBeInTheDocument()
   })
 
+  it('renders document attachments with view + download actions', async () => {
+    const pdf = {
+      id: 'a1',
+      originalName: 'laporan.pdf',
+      mimeType: 'application/pdf',
+      size: 2048,
+      url: '/api/issue-attachments/is-1/laporan.pdf?exp=1&sig=abc',
+    }
+    stubFetch({
+      load: () => jsonResponse(200, { issue: makeIssue({ attachments: [pdf] }), share: null }),
+    })
+    renderPage()
+
+    expect(await screen.findByText('laporan.pdf')).toBeInTheDocument()
+
+    const download = screen.getByRole('link', { name: 'Unduh laporan.pdf' })
+    expect(download).toHaveAttribute('href', pdf.url)
+    expect(download).toHaveAttribute('download', 'laporan.pdf')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat laporan.pdf' }))
+    const preview = await screen.findByRole('dialog', { name: 'laporan.pdf' })
+    expect(preview.querySelector('iframe')).toHaveAttribute('src', pdf.url)
+  })
+
   it('remembers the developer name from localStorage', async () => {
     localStorage.setItem(NAME_KEY, 'Sari Dewi')
     const fetchMock = stubFetch()

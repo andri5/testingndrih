@@ -7,6 +7,7 @@ import IssueAttachmentThumbs from './IssueAttachmentThumbs'
 import { ISSUE_STATUSES } from '../../constants/issueStatus'
 import { SEVERITY_LEVELS, severitySelectClass } from '../../constants/severity'
 import { issueKey } from '../../utils/issueBoard'
+import { ATTACHMENT_ACCEPT } from '../../utils/attachments'
 
 /** Keep in sync with backend issueService limits. */
 const TITLE_MAX_LENGTH = 200
@@ -491,7 +492,7 @@ export default function IssueDetailModal({
                   <Paperclip size={14} /> Tambah lampiran
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+                    accept={ATTACHMENT_ACCEPT}
                     multiple
                     className="hidden"
                     onChange={handleUpload}

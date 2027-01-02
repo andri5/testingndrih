@@ -6,6 +6,7 @@ import CasePickerSelect from '../CasePickerSelect'
 import { SEVERITY_LEVELS, severitySelectClass } from '../../constants/severity'
 import { ISSUE_STATUSES } from '../../constants/issueStatus'
 import { filesFromClipboardOrDrop } from '../../utils/clipboardFiles'
+import { ATTACHMENT_ACCEPT } from '../../utils/attachments'
 import { findSqlInjectionInForm, SQLI_REJECT_MESSAGE } from '../../utils/sqlInjectionGuard'
 import { FIELD_RULES, sanitizeFieldInput, validateFormFields } from '../../utils/validation'
 
@@ -232,12 +233,12 @@ export default function IssueCreateModal({
 
         <div>
           <label className="text-xs font-medium text-ink-muted flex items-center gap-1">
-            <Paperclip size={12} /> Attachment (PNG/JPG/WEBP/GIF/PDF, max 8MB)
+            <Paperclip size={12} /> Attachment (gambar, PDF, Excel, PPT, Word — max 8MB)
           </label>
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+            accept={ATTACHMENT_ACCEPT}
             multiple
             onChange={(e) => setPendingFiles((prev) => [...prev, ...(e.target.files || [])])}
             className="mt-1 block w-full text-xs text-ink-muted"

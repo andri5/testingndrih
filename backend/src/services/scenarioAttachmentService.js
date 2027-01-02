@@ -2,29 +2,19 @@ import fs from 'fs/promises'
 import path from 'path'
 import { prisma } from '../lib/prisma.js'
 import { getScenarioById } from './scenarioService.js'
+import {
+  ALLOWED_MIME,
+  isAllowedAttachmentMime,
+  normalizeAttachmentMime,
+} from '../utils/attachmentMime.js'
 
 const SCENARIO_ATTACHMENTS_DIR = path.resolve(process.cwd(), 'uploads/scenario-attachments')
 
 const MAX_FILES_PER_SCENARIO = 16
 const MAX_FILES_PER_STEP = 8
 const MAX_FILE_BYTES = 8 * 1024 * 1024 // 8 MB
-const ALLOWED_MIME = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/jpg',
-  'image/webp',
-  'image/gif',
-  'application/pdf',
-  // Excel
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.oasis.opendocument.spreadsheet',
-  'text/csv',
-  // Word
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.oasis.opendocument.text',
-])
+const ALLOWED_MIME_HINT =
+  'gambar (PNG/JPG/WEBP/GIF), PDF, Excel (.xls/.xlsx), PowerPoint (.ppt/.pptx), atau Word (.doc/.docx)'
 const IMAGE_MIME = new Set([
   'image/png',
   'image/jpeg',
@@ -32,19 +22,10 @@ const IMAGE_MIME = new Set([
   'image/webp',
   'image/gif',
 ])
-const ALLOWED_EXT = /\.(png|jpe?g|webp|gif|pdf|xlsx?|docx?|odt|ods|csv)$/i
 
 function isAllowedGeneralFile(file) {
-  const mime = String(file.mimetype || '').toLowerCase()
-  if (ALLOWED_MIME.has(mime)) return true
-  // Some browsers send octet-stream for Office files — allow by extension
-  if (
-    (mime === 'application/octet-stream' || mime === 'binary/octet-stream' || !mime) &&
-    ALLOWED_EXT.test(file.originalname || '')
-  ) {
-    return true
-  }
-  return false
+  // Browsers send `application/octet-stream` for Office files — normalize by extension
+  return isAllowedAttachmentMime(file.mimetype, file.originalname)
 }
 
 const ATTACHMENT_KINDS = new Set(['GENERAL', 'EXPECTED_RESULT'])
@@ -113,7 +94,7 @@ export async function addScenarioAttachments(userId, scenarioId, files = [], opt
 
   const created = []
   for (const file of incoming) {
-    const mime = String(file.mimetype || '').toLowerCase()
+    const mime = normalizeAttachmentMime(file.mimetype, file.originalname)
     if (kind === 'EXPECTED_RESULT') {
       if (!IMAGE_MIME.has(mime)) {
         throw Object.assign(
@@ -123,9 +104,7 @@ export async function addScenarioAttachments(userId, scenarioId, files = [], opt
       }
     } else if (!isAllowedGeneralFile(file)) {
       throw Object.assign(
-        new Error(
-          `Tipe file tidak didukung: ${file.originalname}. Pakai gambar, PDF, Excel (.xls/.xlsx), atau Word (.doc/.docx).`
-        ),
+        new Error(`Tipe file tidak didukung: ${file.originalname}. Pakai ${ALLOWED_MIME_HINT}.`),
         { status: 400 }
       )
     }

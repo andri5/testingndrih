@@ -1,47 +1,15 @@
 import { useCallback, useRef, useState } from 'react'
-import {
-  Paperclip,
-  Trash2,
-  Upload,
-  Eye,
-  Loader2,
-  FileText,
-  FileSpreadsheet,
-  FileType,
-} from 'lucide-react'
+import { Paperclip, Trash2, Upload, Eye, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { scenarioAPI } from '../services/api'
 import AttachmentPreviewModal from './AttachmentPreviewModal'
 import { filesFromClipboardOrDrop } from '../utils/clipboardFiles'
-
-const ACCEPT =
-  'image/png,image/jpeg,image/webp,image/gif,application/pdf,' +
-  'application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,' +
-  'application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,' +
-  'text/csv,.doc,.docx,.xls,.xlsx,.pdf,.odt,.ods'
-
-function isImageMime(mime) {
-  return String(mime || '').startsWith('image/')
-}
-
-function fileIcon(mime, name = '') {
-  const m = String(mime || '').toLowerCase()
-  const n = String(name || '').toLowerCase()
-  if (m.includes('sheet') || m.includes('excel') || m.includes('csv') || /\.(xlsx?|csv|ods)$/.test(n)) {
-    return FileSpreadsheet
-  }
-  if (m.includes('word') || m.includes('msword') || /\.(docx?|odt)$/.test(n)) {
-    return FileType
-  }
-  return FileText
-}
-
-function formatBytes(n) {
-  if (!n && n !== 0) return ''
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`
-}
+import {
+  ATTACHMENT_ACCEPT,
+  attachmentIconMeta,
+  formatFileSize,
+  isImageMime,
+} from '../utils/attachments'
 
 /**
  * Compact attachment list + upload/paste for a single test step.
@@ -117,7 +85,7 @@ export default function StepAttachmentsBlock({
           <input
             ref={inputRef}
             type="file"
-            accept={ACCEPT}
+            accept={ATTACHMENT_ACCEPT}
             multiple
             className="hidden"
             onChange={(e) => handleUpload(e.target.files)}
@@ -168,7 +136,7 @@ export default function StepAttachmentsBlock({
       ) : (
         <ul className="flex flex-wrap gap-2">
           {attachments.map((a) => {
-            const Icon = fileIcon(a.mimeType, a.originalName)
+            const { Icon, tone } = attachmentIconMeta(a.mimeType, a.originalName)
             return (
               <li
                 key={a.id}
@@ -188,7 +156,7 @@ export default function StepAttachmentsBlock({
                     onClick={() => setPreview(a)}
                     className="w-8 h-8 rounded bg-surface-muted flex items-center justify-center shrink-0"
                   >
-                    <Icon size={14} className="text-brand" />
+                    <Icon size={14} className={tone} />
                   </button>
                 )}
                 <button
@@ -200,7 +168,7 @@ export default function StepAttachmentsBlock({
                   <span className="block text-[11px] font-medium text-ink truncate max-w-[9rem]">
                     {a.originalName}
                   </span>
-                  <span className="block text-[10px] text-ink-subtle">{formatBytes(a.size)}</span>
+                  <span className="block text-[10px] text-ink-subtle">{formatFileSize(a.size)}</span>
                 </button>
                 <button
                   type="button"
