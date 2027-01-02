@@ -42,6 +42,8 @@ describe('attachment helpers', () => {
     expect(ATTACHMENT_ACCEPT).toContain('application/pdf')
     expect(ATTACHMENT_ACCEPT).toContain('.pdf')
     expect(ATTACHMENT_ACCEPT).toContain('.xlsx')
+    expect(ATTACHMENT_ACCEPT).toContain('text/csv')
+    expect(ATTACHMENT_ACCEPT).toContain('.csv')
     expect(ATTACHMENT_ACCEPT).toContain('.pptx')
     expect(ATTACHMENT_ACCEPT).toContain(
       'application/vnd.openxmlformats-officedocument.presentationml.presentation'
