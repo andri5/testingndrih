@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { SquareKanban } from 'lucide-react'
 import TaskBoard from '../components/tasks/TaskBoard'
+import SharedTaskDetailDrawer from '../components/tasks/SharedTaskDetailDrawer'
 import { groupTasksByStatus } from '../utils/taskBoard'
 
 const API_BASE = '/api'
@@ -14,6 +15,7 @@ export default function SharedProjectPage() {
   const [project, setProject] = useState(null)
   const [tasks, setTasks] = useState([])
   const [counts, setCounts] = useState({})
+  const [selectedTask, setSelectedTask] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -66,15 +68,28 @@ export default function SharedProjectPage() {
                   <p className="text-xs text-ink-subtle font-semibold">{project?.key}</p>
                 </div>
               </div>
-              <p className="mt-1 text-xs text-ink-muted">Papan kanban read-only (share link)</p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Papan kanban read-only (share link) — klik kartu untuk lihat detail.
+              </p>
             </header>
 
             <div className="linear-card p-3">
-              <TaskBoard columns={columns} counts={counts} canWrite={false} />
+              <TaskBoard
+                columns={columns}
+                counts={counts}
+                canWrite={false}
+                onOpenTask={setSelectedTask}
+              />
             </div>
           </>
         )}
       </div>
+
+      <SharedTaskDetailDrawer
+        task={selectedTask}
+        open={Boolean(selectedTask)}
+        onClose={() => setSelectedTask(null)}
+      />
     </div>
   )
 }
